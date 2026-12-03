@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Worthique (워티크) — 나의 명품 자산 기록</title>
+<meta name="description" content="워티크(Worthique)는 내가 가진 명품의 가치를 기록하는 앱입니다. 보유 품목, 구매 기록, 시세를 한곳에 남기고 시간에 따라 달라지는 가치를 확인하세요.">
+<meta property="og:title" content="Worthique (워티크) — 나의 명품 자산 기록">
+<meta property="og:description" content="내가 가진 명품의 가치를 기록하는 앱, 워티크.">
+<meta property="og:type" content="website">
+<link rel="icon" href="logo.png" type="image/png">
+<link rel="apple-touch-icon" href="logo.png">
+<style>
+  @font-face {
+    font-family: "Worthique Serif";
+    src: url("fonts/CormorantGaramond-500.ttf") format("truetype");
+    font-weight: 500; font-style: normal; font-display: swap;
+  }
+  :root {
+    --bg: #FAF7F2; --card: #FFFFFF; --ink: #141414; --sub: #5E584F;
+    --line: #E8DFCF; --gold: #C5A46D; --gold-deep: #9E7E47;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh;
+    background:
+      radial-gradient(1200px 520px at 50% -120px, #FFFDFA 0%, rgba(255,253,250,0) 62%),
+      var(--bg);
+    color: var(--ink);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+      "Malgun Gothic", "Noto Sans KR", sans-serif;
+    line-height: 1.75; font-size: 16px;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 0 22px;
+  }
+  .page { width: 100%; max-width: 560px; padding: 9vh 0 56px; text-align: center; }
+
+  .mark { width: 96px; height: 96px; border-radius: 24px; display: block; margin: 0 auto 26px;
+          box-shadow: 0 10px 30px rgba(20,20,20,.14), 0 0 0 1px var(--line); }
+
+  .word {
+    font-family: "Worthique Serif", "Cormorant Garamond", Didot, "Times New Roman", serif;
+    font-weight: 500; font-size: 44px; letter-spacing: .16em; text-indent: .16em;
+    margin: 0; color: #11100F; line-height: 1.1;
+  }
+  .tagline {
+    margin: 12px 0 0; font-size: 12px; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--gold-deep);
+  }
+  .rule { width: 46px; height: 1px; background: var(--gold); margin: 26px auto 0; }
+
+  h1.ko { margin: 26px 0 0; font-size: 21px; font-weight: 600; letter-spacing: -0.01em; }
+  .lead { margin: 12px 0 0; font-size: 15.5px; color: var(--sub); }
+  .lead strong { color: #2A2A28; font-weight: 600; }
+
+  .links { margin: 38px 0 0; display: grid; gap: 10px; text-align: left; }
+  .links a {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 17px 20px; text-decoration: none; color: var(--ink);
+    box-shadow: 0 2px 10px rgba(20,20,20,.035);
+    transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+  }
+  .links a:hover, .links a:focus-visible {
+    border-color: var(--gold); transform: translateY(-1px);
+    box-shadow: 0 8px 22px rgba(197,164,109,.18); outline: none;
+  }
+  .links .label { display: block; font-size: 15.5px; font-weight: 600; }
+  .links .desc { display: block; font-size: 13px; color: var(--sub); margin-top: 2px; }
+  .links .arrow { color: var(--gold-deep); font-size: 15px; flex: none; }
+
+  .contact { margin: 34px 0 0; font-size: 14px; color: var(--sub); }
+  .contact a { color: var(--gold-deep); text-decoration: none; border-bottom: 1px solid rgba(158,126,71,.35); }
+  .contact a:hover { border-bottom-color: var(--gold-deep); }
+
+  footer { margin-top: auto; padding: 26px 0 30px; font-size: 12.5px; color: #8B8479; text-align: center; }
+  footer .sep { margin: 0 6px; color: var(--line); }
+
+  @media (max-width: 420px) {
+    .page { padding-top: 7vh; }
+    .mark { width: 84px; height: 84px; border-radius: 21px; }
+    .word { font-size: 34px; }
+    h1.ko { font-size: 19px; }
+    .links a { padding: 15px 17px; }
+  }
+</style>
+</head>
+<body>
+  <div class="page">
+    <img class="mark" src="logo.png" alt="Worthique W logo" width="96" height="96">
+    <p class="word">WORTHIQUE</p>
+    <p class="tagline">The Value of What You Love</p>
+    <div class="rule"></div>
+
+    <h1 class="ko">나의 명품 자산 기록</h1>
+    <p class="lead">내가 가진 것의 가치를, 조용히 기록합니다.<br>
+      <strong>워티크</strong>는 보유 품목과 구매 기록, 그리고 시간에 따라 달라지는 가치를 한곳에 남기는 앱입니다.</p>
+
+    <nav class="links" aria-label="정책 및 안내">
+      <a href="privacy-policy.html">
+        <span>
+          <span class="label">개인정보처리방침</span>
+          <span class="desc">어떤 정보를 어떤 목적으로 다루는지</span>
+        </span>
+        <span class="arrow" aria-hidden="true">→</span>
+      </a>
+      <a href="terms-of-service.html">
+        <span>
+          <span class="label">이용약관</span>
+          <span class="desc">서비스 이용 조건과 권리·의무</span>
+        </span>
+        <span class="arrow" aria-hidden="true">→</span>
+      </a>
+      <a href="account-deletion.html">
+        <span>
+          <span class="label">계정 및 데이터 삭제</span>
+          <span class="desc">앱 안에서, 또는 이메일로 요청하기</span>
+        </span>
+        <span class="arrow" aria-hidden="true">→</span>
+      </a>
+    </nav>
+
+    <p class="contact">문의 <a href="mailto:jisun0914@naver.com">jisun0914@naver.com</a></p>
+  </div>
+
+  <footer>
+    워티크(Worthique) · 박지선 (개인 개발자)
+    <span class="sep">|</span> © 2026 Worthique
+  </footer>
+</body>
+</html>
