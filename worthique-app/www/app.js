@@ -581,9 +581,11 @@
     const dates = new Set();
     items.forEach((it) => { if (it.purchase_date) dates.add(String(it.purchase_date).slice(0, 10)); });
     state.history.forEach((h) => { if (h.recorded_on) dates.add(String(h.recorded_on).slice(0, 10)); });
+    const today = todayStr();
+    dates.add(today); // 마지막 점은 항상 '오늘' 시점의 현재 정가 합계
     const sorted = [...dates].sort();
 
-    return sorted.map((d) => {
+    const points = sorted.map((d) => {
       let purchase = 0;
       let current = 0;
       items.forEach((it) => {
@@ -601,6 +603,15 @@
       });
       return { date: d, purchase: purchase, value: current };
     });
+
+    // 오늘 점의 값은 히어로 합계와 같은 '현재 공식 정가 합계' 기준으로 맞춘다.
+    const last = points[points.length - 1];
+    if (last && last.date === today) {
+      last.value = items.reduce((sum, it) => {
+        return sum + (it.current_price != null && it.current_price !== "" ? Number(it.current_price) : Number(it.purchase_price || 0));
+      }, 0);
+    }
+    return points;
   }
 
   function renderPortfolioChart() {
