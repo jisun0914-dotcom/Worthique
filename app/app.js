@@ -13,7 +13,11 @@
   const CFG = window.WORTHIQUE_CONFIG || {};
   const BRANDS = window.WORTHIQUE_BRANDS || [];
   const QUICK_BRANDS = window.WORTHIQUE_QUICK_BRANDS || [];
+  const CATALOG = window.WORTHIQUE_CATALOG || [];
   const BUCKET = CFG.STORAGE_BUCKET || "worthique-photos";
+  const CATALOG_HINT = CATALOG.length
+    ? `브랜드를 고르면 인기 모델 ${CATALOG.length}개의 2026년 공식 정가가 함께 뜹니다.`
+    : "브랜드를 입력하고 제품명을 직접 적어 주세요.";
 
   const $ = (id) => document.getElementById(id);
 
@@ -35,6 +39,7 @@
     formPhotoPreviewUrl: "",
     formSourceType: "미확인",
     formLastChecked: "",
+    formCatalogPrice: null,
     wishPhotoFile: null,
     purchaseWishId: null,
     loading: false
@@ -1144,7 +1149,10 @@
     state.formPhotoPreviewUrl = "";
     state.formSourceType = "미확인";
     state.formLastChecked = "";
+    state.formCatalogPrice = null;
     $("lookupStatus").textContent = "가격을 확인하지 못하면 비워 두세요. 앱은 임의의 가격을 만들지 않습니다.";
+    const hint = $("catalogHint");
+    if (hint) hint.textContent = CATALOG_HINT;
     renderQuickChips("fBrand", "quickBrandChips");
     updateFormPhotoPreview();
   }
@@ -1187,6 +1195,9 @@
     state.formPhotoPreviewUrl = photoUrl(it.photo_path) || "";
     state.formSourceType = it.price_source || "미확인";
     state.formLastChecked = it.last_checked || "";
+    state.formCatalogPrice = null;
+    const editHint = $("catalogHint");
+    if (editHint) editHint.textContent = CATALOG_HINT;
     updateFormPhotoPreview();
     renderQuickChips("fBrand", "quickBrandChips");
   }
@@ -1444,6 +1455,139 @@
     wrap.innerHTML = QUICK_BRANDS.map((b) => `
       <button type="button" class="chip ${current === b ? "active" : ""}" data-quick-brand="${esc(b)}" data-target="${esc(inputId)}">${esc(b)}</button>
     `).join("");
+  }
+
+  /* ------------------------------------------------------ 카탈로그 자동완성 */
+  const normText = (v) => String(v || "").toLowerCase().replace(/\s+/g, "");
+
+  function catalogBasisLabel(basis) {
+    if (basis === "공식몰") return "공식 온라인 스토어";
+    if (basis === "보도") return "공식 가격 보도";
+    if (basis === "매장가") return "공식 매장가";
+    return basis || "공식";
+  }
+
+  function catalogForBrand(brand) {
+    const bk = normText(brand);
+    if (!bk) return [];
+    const info = BRANDS.find((b) => b.name === brand);
+    const aliases = [normText(brand)];
+    if (info && info.en) aliases.push(normText(info.en));
+    return CATALOG.filter((it) => {
+      const ib = normText(it.brand);
+      const ien = normText(it.en);
+      return aliases.some((a) => a && (ib === a || ib.indexOf(a) >= 0 || a.indexOf(ib) >= 0 || (ien && ien.indexOf(a) >= 0)));
+    });
+  }
+
+  function searchCatalog(query, brand) {
+    const q = normText(query);
+    const byBrand = catalogForBrand(brand);
+    const pool = byBrand.length ? byBrand : CATALOG;
+    if (!q) return pool.slice(0, 20);
+    const scored = [];
+    pool.forEach((it) => {
+      const name = normText(it.name);
+      const spec = normText(it.spec);
+      const en = normText(it.en);
+      const ib = normText(it.brand);
+      let score = -1;
+      if (name.indexOf(q) === 0) score = 0;
+      else if (name.indexOf(q) >= 0) score = 1;
+      else if (spec.indexOf(q) >= 0) score = 2;
+      else if (en.indexOf(q) >= 0 || ib.indexOf(q) >= 0) score = 3;
+      else if (normText(it.category).indexOf(q) >= 0) score = 4;
+      if (score >= 0) scored.push({ it, score });
+    });
+    scored.sort((a, b) => a.score - b.score);
+    return scored.slice(0, 20).map((x) => x.it);
+  }
+
+  function renderProductSuggest(listEl, items, onPick) {
+    if (!items.length) {
+      listEl.innerHTML = `<div class="suggest-item product-suggest-item">
+        <span class="psi-empty">카탈로그에 없는 제품이에요. 제품명을 그대로 적으면 됩니다.</span>
+      </div>`;
+      listEl.classList.add("open");
+      return;
+    }
+    listEl.innerHTML = items.map((it) => `
+      <div class="suggest-item product-suggest-item" data-cat-id="${esc(it.id)}">
+        <span class="psi-main">
+          <span class="psi-name">${esc(it.name)}</span>
+          <span class="psi-spec">${esc(it.brand)} · ${esc(it.spec)}</span>
+        </span>
+        <span class="psi-price num">${Number(it.current_price).toLocaleString("ko-KR")}원</span>
+      </div>
+    `).join("");
+    listEl.classList.add("open");
+    listEl.querySelectorAll("[data-cat-id]").forEach((el) => {
+      const item = items.find((x) => x.id === el.dataset.catId);
+      if (!item) return;
+      el.addEventListener("pointerdown", (ev) => {
+        // 마우스로 누를 때 입력란 포커스를 잃지 않게 (터치 스크롤은 그대로 둔다)
+        if (ev.pointerType === "mouse") ev.preventDefault();
+      });
+      el.addEventListener("click", () => {
+        onPick(item);
+        listEl.classList.remove("open");
+      });
+    });
+  }
+
+  function bindProductSuggest(nameInputId, brandInputId, listId, onPick) {
+    const input = $(nameInputId);
+    const listEl = $(listId);
+    if (!input || !listEl) return;
+    let current = [];
+
+    function refresh() {
+      const brand = $(brandInputId) ? $(brandInputId).value : "";
+      current = searchCatalog(input.value, brand);
+      renderProductSuggest(listEl, current, onPick);
+    }
+
+    input.addEventListener("focus", refresh);
+    input.addEventListener("input", refresh);
+    input.addEventListener("blur", () => setTimeout(() => listEl.classList.remove("open"), 220));
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { listEl.classList.remove("open"); return; }
+      if (e.key === "Enter" && listEl.classList.contains("open") && current.length) {
+        e.preventDefault();
+        onPick(current[0]);
+        listEl.classList.remove("open");
+      }
+    });
+  }
+
+  function applyCatalogToItemForm(item) {
+    $("fBrand").value = item.brand;
+    $("fName").value = item.name;
+    $("fSpec").value = item.spec;
+    $("fCurrentPrice").value = Number(item.current_price).toLocaleString("ko-KR");
+    state.formSourceType = "공식 홈페이지";
+    state.formLastChecked = item.checked_at;
+    state.formCatalogPrice = Number(item.current_price);
+
+    const home = getBrandInfo(item.brand).home || item.source || "";
+    if (home && !$("fSourceUrl").value.trim()) $("fSourceUrl").value = home;
+
+    $("lookupStatus").innerHTML =
+      `<strong class="up">카탈로그 정가 ${esc(fmtKRW(item.current_price))}</strong> · ` +
+      `${esc(catalogBasisLabel(item.basis))} ${esc(formatDate(item.checked_at))} 확인`;
+
+    const hint = $("catalogHint");
+    if (hint) hint.textContent = "카탈로그 정가를 채웠어요. 다르면 직접 고쳐 주세요.";
+    renderQuickChips("fBrand", "quickBrandChips");
+    showToast("카탈로그에서 불러왔어요.");
+  }
+
+  function applyCatalogToWishForm(item) {
+    $("wBrand").value = item.brand;
+    $("wName").value = item.name;
+    $("wSpec").value = item.spec;
+    renderQuickChips("wBrand", "quickWishBrandChips");
+    showToast("카탈로그에서 불러왔어요.");
   }
 
   function bindBrandSuggest(inputId, listId, chipsId) {
@@ -1871,6 +2015,42 @@
     bindBrandSuggest("wBrand", "wishBrandSuggestList", "quickWishBrandChips");
     renderQuickChips("fBrand", "quickBrandChips");
     renderQuickChips("wBrand", "quickWishBrandChips");
+
+    // 브랜드를 다른 브랜드로 바꾸면, 남아 있던 카탈로그 가격은 지웁니다.
+    $("fBrand").addEventListener("input", () => {
+      if (state.formCatalogPrice === null) return;
+      const picked = CATALOG.find((it) => it.brand === $("fBrand").value.trim()
+        && Number(it.current_price) === state.formCatalogPrice);
+      if (picked) return;
+      state.formCatalogPrice = null;
+      state.formSourceType = "미확인";
+      state.formLastChecked = "";
+      $("fCurrentPrice").value = "";
+      $("lookupStatus").textContent = "가격을 확인하지 못하면 비워 두세요. 앱은 임의의 가격을 만들지 않습니다.";
+      const hint = $("catalogHint");
+      if (hint) hint.textContent = CATALOG_HINT;
+    });
+
+    // 제품명 카탈로그 자동완성
+    const hintEl = $("catalogHint");
+    if (hintEl) hintEl.textContent = CATALOG_HINT;
+    bindProductSuggest("fName", "fBrand", "productSuggestList", applyCatalogToItemForm);
+    bindProductSuggest("wName", "wBrand", "wishProductSuggestList", applyCatalogToWishForm);
+
+    // 카탈로그 가격을 손으로 고치면 출처는 '직접 입력'으로 바뀝니다.
+    const priceEl = $("fCurrentPrice");
+    if (priceEl) {
+      priceEl.addEventListener("input", () => {
+        const v = parseNumInput(priceEl.value);
+        if (state.formCatalogPrice === null) return;
+        if (v !== state.formCatalogPrice) {
+          state.formSourceType = "직접 입력";
+          state.formLastChecked = "";
+          state.formCatalogPrice = null;
+          $("lookupStatus").textContent = "직접 입력한 가격은 '직접 입력'으로 기록됩니다.";
+        }
+      });
+    }
 
     // 위시리스트
     $("btnOpenWishModal").addEventListener("click", () => {

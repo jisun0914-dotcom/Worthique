@@ -516,6 +516,69 @@ body {
 .suggest-item:last-child { border-bottom: none; }
 .suggest-item:hover { background: var(--bg); }
 
+/* 제품명 카탈로그 자동완성 */
+.form-hint {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  word-break: keep-all;
+}
+.suggest-list.product-suggest {
+  max-height: 288px;
+  border-top: 1px solid var(--border-strong);
+  border-radius: 0 0 14px 14px;
+  left: 0;
+  right: auto;
+  width: max(100%, 300px);
+  max-width: calc(100vw - 40px);
+  overscroll-behavior: contain;
+}
+.suggest-item.product-suggest-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  text-align: left;
+}
+.suggest-item.product-suggest-item .psi-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.suggest-item.product-suggest-item .psi-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.suggest-item.product-suggest-item .psi-spec {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.suggest-item.product-suggest-item .psi-price {
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--gold-dark);
+  white-space: nowrap;
+}
+.suggest-item.product-suggest-item .psi-empty {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 4px 2px;
+  line-height: 1.5;
+}
+
 .photo-upload-box {
   display: flex;
   align-items: center;

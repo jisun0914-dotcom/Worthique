@@ -230,7 +230,11 @@
             <div class="form-row-2">
               <div class="form-group">
                 <label class="form-label" for="fName">제품명</label>
-                <input class="form-input" id="fName" placeholder="예: 러브 브레이슬릿" required />
+                <div class="brand-suggest">
+                  <input class="form-input" id="fName" placeholder="예: 러브 브레이슬릿" required autocomplete="off" />
+                  <div class="suggest-list product-suggest" id="productSuggestList"></div>
+                </div>
+                <div class="form-hint" id="catalogHint">브랜드를 고르면 인기 모델과 2026년 공식 정가가 함께 뜹니다.</div>
               </div>
               <div class="form-group">
                 <label class="form-label" for="fSpec">스펙</label>
@@ -423,7 +427,10 @@
         <div class="form-row-2">
           <div class="form-group">
             <label class="form-label" for="wName">제품명</label>
-            <input class="form-input" id="wName" placeholder="예: 알함브라 펜던트" required />
+            <div class="brand-suggest">
+              <input class="form-input" id="wName" placeholder="예: 알함브라 펜던트" required autocomplete="off" />
+              <div class="suggest-list product-suggest" id="wishProductSuggestList"></div>
+            </div>
           </div>
           <div class="form-group">
             <label class="form-label" for="wSpec">스펙</label>
@@ -531,6 +538,7 @@
   <script src="vendor/supabase.js"></script>
   <script src="config.js"></script>
   <script src="brands.js"></script>
+  <script src="catalog.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
