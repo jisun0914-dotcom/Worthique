@@ -913,43 +913,6 @@
   }
 
   /* ---------------------------------------------------------------- 상세 */
-  // 상세 '정가 추이': 구매일·구매가 점 하나만 남아 빈 그래프 가운데 점처럼 보이지 않도록,
-  // 현재 정가가 있으면 (마지막 확인일 || 오늘) 시점의 점을 이어 붙인다. 날짜가 겹치면 한 점으로 정리.
-  function buildItemPriceSeries(it) {
-    const purchaseDate = it.purchase_date ? String(it.purchase_date).slice(0, 10) : "";
-    const purchasePrice = Number(it.purchase_price || 0);
-    const byDate = new Map();
-
-    if (purchaseDate) {
-      byDate.set(purchaseDate, { date: purchaseDate, purchase: purchasePrice, value: purchasePrice });
-    }
-
-    const hist = state.history
-      .filter((h) => h.item_id === it.id && h.recorded_on)
-      .sort((a, b) => String(a.recorded_on).localeCompare(String(b.recorded_on)));
-    hist.forEach((h) => {
-      const d = String(h.recorded_on).slice(0, 10);
-      const v = Number(h.price);
-      if (!d || !isFinite(v)) return;
-      byDate.set(d, { date: d, purchase: purchasePrice, value: v });
-    });
-
-    const cur = it.current_price == null ? null : Number(it.current_price);
-    if (cur != null && isFinite(cur)) {
-      let target = String(it.last_checked || "").slice(0, 10) || todayStr();
-      const lastHistDate = hist.length ? String(hist[hist.length - 1].recorded_on).slice(0, 10) : "";
-      const today = todayStr();
-      if (lastHistDate && target < lastHistDate) target = lastHistDate;
-      if (purchaseDate && target < purchaseDate) target = today > purchaseDate ? today : purchaseDate;
-      byDate.set(target, { date: target, purchase: purchasePrice, value: cur });
-    }
-
-    const series = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
-    // 구매일과 확인일이 같은 날이라 한 점뿐이면, 그 점은 현재 정가를 보여 준다.
-    if (series.length === 1 && cur != null && isFinite(cur)) series[0].value = cur;
-    return series;
-  }
-
   function openItemDetail(id) {
     const it = state.items.find((x) => x.id === id);
     if (!it) return;
@@ -981,13 +944,6 @@
 
       <div class="hero-diff ${ret.cls}-pill num" style="margin-bottom:14px;">
         ${ret.diff == null ? "정가를 확인하면 상승률이 표시됩니다" : (ret.diff > 0 ? `▲ ${esc(fmtSignedKRW(ret.diff))} (+${ret.pct}%)` : (ret.diff < 0 ? `▼ ${esc(fmtSignedKRW(ret.diff))} (${ret.pct}%)` : "구매가와 동일"))}
-      </div>
-
-      <div class="card" style="box-shadow:none; padding:14px; margin-bottom:14px;">
-        <div class="card-header" style="margin-bottom:6px;">
-          <span class="card-title">정가 추이</span>
-        </div>
-        <div id="itemChart"></div>
       </div>
 
       <div style="font-size:12px; color:var(--text-sub); margin-bottom:12px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
@@ -1045,9 +1001,6 @@
     attachCommaFormatter($("dNewPrice"));
     bindDetailEvents(it);
     openModal("detailModal");
-
-    // 상세 그래프
-    drawChart($("itemChart"), buildItemPriceSeries(it), { emptyText: "가격 기록이 아직 없어요." });
   }
 
   function bindDetailEvents(it) {
