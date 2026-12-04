@@ -1,0 +1,2109 @@
+/**
+ * Worthique (워티크) — 모바일 앱 본체
+ * ---------------------------------------------------------------
+ * · 로그인: Supabase Google OAuth (웹: 같은 창 / 앱: 시스템 브라우저 + 딥링크)
+ * · 데이터: Supabase Postgres + RLS (본인 행만)
+ * · 사진  : 비공개 버킷 worthique-photos, 1시간 임시 링크로만 표시
+ * · 백업  : JSON 내려받기 (공유 시트 → 다운로드 → 복사 순서로 시도)
+ * · 계정 삭제: delete_my_account() RPC
+ */
+(function () {
+  "use strict";
+
+  const CFG = window.WORTHIQUE_CONFIG || {};
+  const BRANDS = window.WORTHIQUE_BRANDS || [];
+  const QUICK_BRANDS = window.WORTHIQUE_QUICK_BRANDS || [];
+  const CATALOG = window.WORTHIQUE_CATALOG || [];
+  const BUCKET = CFG.STORAGE_BUCKET || "worthique-photos";
+  const CATALOG_HINT = CATALOG.length
+    ? `브랜드를 고르면 인기 모델 ${CATALOG.length}개의 2026년 공식 정가가 함께 뜹니다.`
+    : "브랜드를 입력하고 제품명을 직접 적어 주세요.";
+
+  const $ = (id) => document.getElementById(id);
+
+  /* ---------------------------------------------------------------- 상태 */
+  const state = {
+    user: null,
+    profile: null,
+    items: [],
+    wishlist: [],
+    docs: [],
+    history: [],
+    alerts: [],
+    urls: {},              // storage path → signed URL
+    tab: "overview",
+    brandFilter: "전체",
+    sortBy: "return",
+    formPhotoFile: null,
+    formPhotoPath: "",     // 수정 모드에서 기존 경로
+    formPhotoPreviewUrl: "",
+    formSourceType: "미확인",
+    formLastChecked: "",
+    formCatalogPrice: null,
+    wishPhotoFile: null,
+    purchaseWishId: null,
+    loading: false
+  };
+
+  let sb = null;          // Supabase client
+  let initialised = false;
+
+  /* ---------------------------------------------------------------- 유틸 */
+  const esc = (v) =>
+    String(v === null || v === undefined ? "" : v).replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+
+  function fmtKRW(n) {
+    if (n === null || n === undefined || n === "" || isNaN(n)) return "미확인";
+    return Number(n).toLocaleString("ko-KR") + "원";
+  }
+
+  function fmtSignedKRW(n) {
+    if (n > 0) return "+" + n.toLocaleString("ko-KR") + "원";
+    if (n < 0) return n.toLocaleString("ko-KR") + "원";
+    return "0원";
+  }
+
+  function parseNumInput(val) {
+    const s = String(val || "").replace(/[^\d]/g, "");
+    return s ? parseInt(s, 10) : null;
+  }
+
+  function uuid() {
+    try {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+      const b = new Uint8Array(16);
+      crypto.getRandomValues(b);
+      b[6] = (b[6] & 0x0f) | 0x40;
+      b[8] = (b[8] & 0x3f) | 0x80;
+      const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+      return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+    } catch (e) {
+      return `p-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+  }
+
+  function todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function formatDate(iso) {
+    if (!iso) return "—";
+    const s = String(iso).slice(0, 10);
+    const [y, m, d] = s.split("-");
+    return y && m && d ? `${y}. ${m}. ${d}` : s;
+  }
+
+  function formatDateTime(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (isNaN(d)) return String(iso).slice(0, 16).replace("T", " ");
+    const pad = (x) => String(x).padStart(2, "0");
+    return `${d.getFullYear()}. ${pad(d.getMonth() + 1)}. ${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function getBrandInfo(name) {
+    return BRANDS.find((b) => b.name === name) || { name: name, en: name || "W", home: "", color: "#C5A46D" };
+  }
+
+  function showToast(msg) {
+    const t = $("toast");
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(window.__toastTimer);
+    window.__toastTimer = setTimeout(() => t.classList.remove("show"), 2400);
+  }
+
+  function attachCommaFormatter(el) {
+    if (!el) return;
+    el.addEventListener("input", () => {
+      const raw = el.value.replace(/[^\d]/g, "");
+      el.value = raw ? Number(raw).toLocaleString("ko-KR") : "";
+    });
+  }
+
+  function openModal(id) { const el = $(id); if (el) el.classList.add("open"); }
+  function closeModal(id) { const el = $(id); if (el) el.classList.remove("open"); }
+
+  function askConfirm(opts) {
+    $("confirmTitle").textContent = opts.title || "확인";
+    $("confirmBody").innerHTML = opts.body || "";
+    const ok = $("btnConfirmOk");
+    ok.textContent = opts.okLabel || "확인";
+    ok.className = "btn " + (opts.gold ? "btn-gold" : "btn-danger");
+    ok.style.flex = "1";
+    ok.onclick = async () => {
+      closeModal("confirmModal");
+      try {
+        await opts.onOk();
+      } catch (e) {
+        showToast(errorMessage(e));
+      }
+    };
+    openModal("confirmModal");
+  }
+
+  function errorMessage(e) {
+    if (!e) return "알 수 없는 오류가 발생했어요.";
+    if (typeof e === "string") return e;
+    const msg = e.message || e.error_description || e.details || "";
+    if (/JWT|session|refresh token/i.test(msg)) return "로그인이 만료되었어요. 다시 로그인해 주세요.";
+    if (/row-level security|violates row-level/i.test(msg)) return "권한이 없어 처리하지 못했어요. 다시 로그인해 주세요.";
+    if (/fetch|network|Failed to fetch/i.test(msg)) return "네트워크에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+    if (/PGRST205|Could not find the table|relation .* does not exist/i.test(msg)) {
+      return "서버 준비가 아직 끝나지 않았어요. Supabase SQL Editor에서 supabase/schema.sql 을 실행해 주세요.";
+    }
+    if (/provider is not enabled|Unsupported provider|validation_failed/i.test(msg)) {
+      return "구글 로그인이 아직 켜지지 않았어요. Supabase → Authentication → Providers 에서 Google 을 켜 주세요.";
+    }
+    if (/redirect.*not allowed|Invalid redirect/i.test(msg)) {
+      return "로그인 후 돌아올 주소가 Supabase에 등록되지 않았어요. Redirect URLs 를 확인해 주세요.";
+    }
+    if (/maximum allowed size|too large|exceeded the maximum|Payload too large/i.test(msg)) {
+      return "파일이 너무 커요. 사진·서류는 5MB 이하로 올려 주세요.";
+    }
+    if (/mime type|content type/i.test(msg)) {
+      return "올릴 수 없는 파일 형식이에요. 사진(JPG·PNG) 또는 PDF 를 선택해 주세요.";
+    }
+    return msg || "처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+  }
+
+  /* -------------------------------------------------------------- 네이티브 */
+  function isNative() {
+    return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  }
+
+  function plugin(name) {
+    try {
+      return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[name]) || null;
+    } catch (e) { return null; }
+  }
+
+  function authRedirectUrl() {
+    if (isNative()) return CFG.NATIVE_REDIRECT_URL || "app.worthique.mobile://login-callback";
+    // index.html 로 열든 폴더 주소로 열든 같은 리디렉션 주소가 되게 합니다.
+    const path = window.location.pathname.replace(/index\.html?$/i, "");
+    return window.location.origin + path;
+  }
+
+  /* ---------------------------------------------------------------- 초기화 */
+  async function init() {
+    if (initialised) return;
+    initialised = true;
+
+    $("appVersion").textContent = CFG.APP_VERSION || "0.1.0";
+
+    if (!CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY) {
+      $("bootScreen").classList.add("hidden");
+      $("setupScreen").classList.remove("hidden");
+      return;
+    }
+
+    try {
+      sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {
+        auth: {
+          flowType: "pkce",
+          detectSessionInUrl: false,
+          persistSession: true,
+          autoRefreshToken: true
+        }
+      });
+    } catch (e) {
+      $("bootScreen").classList.add("hidden");
+      $("setupScreen").classList.remove("hidden");
+      return;
+    }
+
+    bindUi();
+    registerDeepLink();
+
+    const fromLink = await consumeAuthCallback(window.location.href);
+    const { data } = await sb.auth.getSession();
+    const session = data && data.session;
+
+    if (state.user) {
+      // 딥링크/리디렉션으로 이미 로그인 처리됨
+    } else if (session) {
+      await enterApp(session.user);
+    } else if (!fromLink) {
+      showAuth();
+    }
+
+    sb.auth.onAuthStateChange((event, sess) => {
+      if (event === "SIGNED_OUT") {
+        state.user = null;
+        showAuth();
+      } else if (event === "SIGNED_IN" && sess && sess.user && (!state.user || state.user.id !== sess.user.id)) {
+        enterApp(sess.user);
+      }
+    });
+  }
+
+  function showAuth() {
+    $("bootScreen").classList.add("hidden");
+    $("setupScreen").classList.add("hidden");
+    $("appShell").classList.add("hidden");
+    $("authScreen").classList.remove("hidden");
+  }
+
+  async function enterApp(user) {
+    state.user = user;
+    $("bootScreen").classList.add("hidden");
+    $("setupScreen").classList.add("hidden");
+    $("authScreen").classList.add("hidden");
+    $("appShell").classList.remove("hidden");
+    renderAccount();
+    await loadAll();
+    renderAll();
+  }
+
+  /* ------------------------------------------------------------------ 인증 */
+  async function signInWithGoogle() {
+    const btn = $("btnGoogleLogin");
+    const errEl = $("authError");
+    errEl.classList.add("hidden");
+    btn.disabled = true;
+    btn.style.opacity = "0.7";
+    try {
+      const { data, error } = await sb.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: authRedirectUrl(),
+          skipBrowserRedirect: true,
+          queryParams: { prompt: "select_account" }
+        }
+      });
+      if (error) throw error;
+      if (!data || !data.url) throw new Error("로그인 주소를 받지 못했어요.");
+
+      const Browser = plugin("Browser");
+      if (isNative() && Browser) {
+        await Browser.open({ url: data.url, presentationStyle: "popover" });
+      } else {
+        window.location.href = data.url;
+      }
+    } catch (e) {
+      errEl.textContent = errorMessage(e);
+      errEl.classList.remove("hidden");
+    } finally {
+      btn.disabled = false;
+      btn.style.opacity = "";
+    }
+  }
+
+  function registerDeepLink() {
+    const App = plugin("App");
+    if (!App || !App.addListener) return;
+
+    // 앱이 딥링크로 "처음" 열린 경우: 이벤트를 놓칠 수 있어 시작 주소를 한 번 확인합니다.
+    if (App.getLaunchUrl) {
+      App.getLaunchUrl().then((res) => {
+        if (res && res.url) consumeAuthCallback(res.url);
+      }).catch(() => {});
+    }
+
+    App.addListener("appUrlOpen", async (ev) => {
+      const url = ev && ev.url;
+      if (!url) return;
+      const ok = await consumeAuthCallback(url);
+      if (ok) {
+        const Browser = plugin("Browser");
+        if (Browser && Browser.close) { try { await Browser.close(); } catch (e) {} }
+      }
+    });
+  }
+
+  /** 로그인 결과(code)를 세션으로 교환합니다. 이미 처리했으면 false. */
+  async function consumeAuthCallback(rawUrl) {
+    if (!rawUrl || !sb) return false;
+    let code = null, errDesc = null;
+    try {
+      const u = new URL(rawUrl);
+      code = u.searchParams.get("code");
+      errDesc = u.searchParams.get("error_description") || u.searchParams.get("error");
+      if (!code && u.hash) {
+        const hp = new URLSearchParams(u.hash.replace(/^#/, ""));
+        code = hp.get("code");
+        if (!hp.get("access_token")) code = code || null;
+      }
+    } catch (e) {
+      return false;
+    }
+
+    if (errDesc) {
+      const errEl = $("authError");
+      if (errEl) {
+        errEl.textContent = "로그인하지 못했어요. " + decodeURIComponent(errDesc);
+        errEl.classList.remove("hidden");
+      }
+      return false;
+    }
+    if (!code) return false;
+
+    try {
+      const { data, error } = await sb.auth.exchangeCodeForSession(code);
+      if (error) throw error;
+      if (isNative() && window.location.protocol !== "http" && window.location.protocol !== "https") {
+        // 딥링크로 돌아온 경우: 앱 화면으로 복귀
+      }
+      if (window.location.search.includes("code=")) {
+        window.history.replaceState({}, "", window.location.pathname);
+      }
+      if (data && data.session && data.session.user) {
+        await enterApp(data.session.user);
+        showToast("로그인했어요.");
+        return true;
+      }
+      return true;
+    } catch (e) {
+      const errEl = $("authError");
+      if (errEl) {
+        errEl.textContent = errorMessage(e);
+        errEl.classList.remove("hidden");
+      }
+      showAuth();
+      return false;
+    }
+  }
+
+  async function signOut() {
+    try { await sb.auth.signOut(); } catch (e) {}
+    state.user = null;
+    state.profile = null;
+    state.items = [];
+    state.wishlist = [];
+    state.docs = [];
+    state.history = [];
+    state.alerts = [];
+    state.urls = {};
+    showAuth();
+  }
+
+  /* ---------------------------------------------------------------- 데이터 */
+  async function loadAll() {
+    if (!state.user) return;
+    state.loading = true;
+    try {
+      const uid = state.user.id;
+      const [itemsRes, wishRes, docsRes, histRes, alertsRes, profileRes] = await Promise.all([
+        sb.from("items").select("*").order("purchase_date", { ascending: false }).order("created_at", { ascending: false }),
+        sb.from("wishlist").select("*").order("created_at", { ascending: false }),
+        sb.from("item_documents").select("*").order("created_at", { ascending: true }),
+        sb.from("price_history").select("*").order("recorded_on", { ascending: true }).order("created_at", { ascending: true }),
+        sb.from("alerts").select("*").order("created_at", { ascending: false }).limit(50),
+        sb.from("profiles").select("*").eq("id", uid).maybeSingle()
+      ]);
+
+      const firstError = [itemsRes, wishRes, docsRes, histRes, alertsRes, profileRes].find((r) => r.error);
+      if (firstError) throw firstError.error;
+
+      state.items = itemsRes.data || [];
+      state.wishlist = wishRes.data || [];
+      state.docs = docsRes.data || [];
+      state.history = histRes.data || [];
+      state.alerts = alertsRes.data || [];
+
+      if (profileRes.data) {
+        state.profile = profileRes.data;
+      } else {
+        const nick = (state.user.user_metadata && (state.user.user_metadata.full_name || state.user.user_metadata.name)) || "";
+        const { data: created } = await sb.from("profiles")
+          .upsert({ id: uid, nickname: nick || "워티크 사용자" }, { onConflict: "id" })
+          .select().maybeSingle();
+        state.profile = created || { id: uid, nickname: nick, alert_master: true };
+      }
+
+      await refreshSignedUrls();
+    } catch (e) {
+      showToast(errorMessage(e));
+    } finally {
+      state.loading = false;
+    }
+  }
+
+  async function refreshSignedUrls(extraPaths) {
+    const paths = new Set(extraPaths || []);
+    state.items.forEach((i) => i.photo_path && paths.add(i.photo_path));
+    state.wishlist.forEach((w) => w.photo_path && paths.add(w.photo_path));
+    state.docs.forEach((d) => d.file_path && paths.add(d.file_path));
+
+    const missing = [...paths].filter((p) => !state.urls[p]);
+    for (let i = 0; i < missing.length; i += 50) {
+      const chunk = missing.slice(i, i + 50);
+      const { data, error } = await sb.storage.from(BUCKET).createSignedUrls(chunk, 3600);
+      if (error) continue;
+      (data || []).forEach((d) => {
+        if (d && d.signedUrl) state.urls[d.path] = d.signedUrl;
+      });
+    }
+  }
+
+  function photoUrl(path) {
+    if (!path) return "";
+    return state.urls[path] || "";
+  }
+
+  /* ---------------------------------------------------------------- 이미지 */
+  function compressImage(file, maxSide, cb) {
+    const reader = new FileReader();
+    reader.onerror = () => cb(null);
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onerror = () => cb(null);
+      img.onload = () => {
+        let w = img.width, h = img.height;
+        if (w > maxSide || h > maxSide) {
+          if (w >= h) { h = Math.round((h * maxSide) / w); w = maxSide; }
+          else { w = Math.round((w * maxSide) / h); h = maxSide; }
+        }
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          cb(canvas.toDataURL("image/jpeg", 0.8));
+        } catch (err) {
+          cb(null);
+        }
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    const parts = dataUrl.split(",");
+    const mime = (parts[0].match(/:(.*?);/) || [])[1] || "image/jpeg";
+    const bin = atob(parts[1]);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  }
+
+  async function uploadFile(path, blobOrFile, contentType) {
+    const { error } = await sb.storage.from(BUCKET).upload(path, blobOrFile, {
+      contentType: contentType || (blobOrFile && blobOrFile.type) || "application/octet-stream",
+      upsert: true,
+      cacheControl: "3600"
+    });
+    if (error) throw error;
+    delete state.urls[path];
+  }
+
+  async function removePaths(paths) {
+    const list = (paths || []).filter(Boolean);
+    if (!list.length) return;
+    try { await sb.storage.from(BUCKET).remove(list); } catch (e) {}
+    list.forEach((p) => delete state.urls[p]);
+  }
+
+  /* ---------------------------------------------------------------- 렌더링 */
+  function renderAll() {
+    if (state.user) renderAccount();
+    renderOverview();
+    renderVault();
+    renderWishlist();
+    renderSettings();
+    renderAlertsBadge();
+  }
+
+  function renderAccount() {
+    const u = state.user || {};
+    const meta = u.user_metadata || {};
+    const name = (state.profile && state.profile.nickname) || meta.full_name || meta.name || "워티크 사용자";
+    $("accountName").textContent = name;
+    $("accountEmail").textContent = u.email || "";
+    const av = $("accountAvatar");
+    if (meta.avatar_url) {
+      av.innerHTML = `<img src="${esc(meta.avatar_url)}" alt="" referrerpolicy="no-referrer"/>`;
+    } else {
+      av.textContent = String(name).trim().charAt(0) || "W";
+    }
+  }
+
+  function renderOverview() {
+    const items = state.items;
+    let totalPurchase = 0;
+    let totalCurrent = 0;
+    let unconfirmed = 0;
+    let confirmedPurchase = 0;
+
+    items.forEach((it) => {
+      const p = Number(it.purchase_price || 0);
+      totalPurchase += p;
+      if (it.current_price !== null && it.current_price !== undefined) {
+        totalCurrent += Number(it.current_price);
+        confirmedPurchase += p;
+      } else {
+        totalCurrent += p;
+        unconfirmed += 1;
+      }
+    });
+
+    $("heroBasisLabel").textContent = unconfirmed > 0
+      ? `현재 공식 정가 합계 (정가 미확인 ${unconfirmed}점은 구매가 기준)`
+      : "현재 공식 정가 합계";
+    $("heroTotal").textContent = fmtKRW(totalCurrent);
+
+    const diff = totalCurrent - totalPurchase;
+    const base = totalPurchase > 0 ? totalPurchase : 0;
+    const pct = base > 0 ? ((diff / base) * 100).toFixed(1) : "0.0";
+    const heroDiff = $("heroDiff");
+    if (!items.length) {
+      heroDiff.className = "hero-diff flat-pill num";
+      heroDiff.textContent = "등록된 제품이 없습니다";
+    } else if (diff > 0) {
+      heroDiff.className = "hero-diff up-pill num";
+      heroDiff.textContent = `▲ ${fmtSignedKRW(diff)} (+${pct}%)`;
+    } else if (diff < 0) {
+      heroDiff.className = "hero-diff down-pill num";
+      heroDiff.textContent = `▼ ${fmtSignedKRW(diff)} (${pct}%)`;
+    } else {
+      heroDiff.className = "hero-diff flat-pill num";
+      heroDiff.textContent = "구매금액과 동일 (0.0%)";
+    }
+
+    $("metricPurchase").textContent = fmtKRW(totalPurchase);
+    $("metricCount").textContent = `${items.length}점`;
+
+    renderPortfolioChart();
+    renderOverviewHighlights();
+    renderRecentAlerts();
+  }
+
+  function buildPortfolioSeries() {
+    const items = state.items;
+    if (!items.length) return [];
+    const dates = new Set();
+    items.forEach((it) => { if (it.purchase_date) dates.add(String(it.purchase_date).slice(0, 10)); });
+    state.history.forEach((h) => { if (h.recorded_on) dates.add(String(h.recorded_on).slice(0, 10)); });
+    const sorted = [...dates].sort();
+
+    return sorted.map((d) => {
+      let purchase = 0;
+      let current = 0;
+      items.forEach((it) => {
+        const pd = String(it.purchase_date || "").slice(0, 10);
+        if (pd > d) return;
+        const p = Number(it.purchase_price || 0);
+        purchase += p;
+        const hist = state.history
+          .filter((h) => h.item_id === it.id && String(h.recorded_on).slice(0, 10) <= d)
+          .sort((a, b) => String(a.recorded_on).localeCompare(String(b.recorded_on)));
+        let val = p;
+        if (hist.length) val = Number(hist[hist.length - 1].price);
+        else if (it.current_price != null) val = Number(it.current_price);
+        current += val;
+      });
+      return { date: d, purchase: purchase, value: current };
+    });
+  }
+
+  function renderPortfolioChart() {
+    const series = buildPortfolioSeries();
+    drawChart($("portfolioChart"), series, { emptyText: "제품을 등록하면 정가 추이 그래프가 표시됩니다." });
+  }
+
+  function drawChart(container, series, opts) {
+    if (!container) return;
+    const options = opts || {};
+    if (!series || !series.length) {
+      container.innerHTML = `<div class="empty-state" style="padding:20px 10px;">
+        <div class="empty-desc" style="margin:0;">${esc(options.emptyText || "가격 기록이 아직 없어요.")}</div>
+      </div>`;
+      return;
+    }
+
+    const W = 520, H = 165, padL = 10, padR = 10, padT = 14, padB = 26;
+    const innerW = W - padL - padR;
+    const innerH = H - padT - padB;
+    const vals = [];
+    series.forEach((p) => {
+      if (p.value != null) vals.push(p.value);
+      if (p.purchase != null) vals.push(p.purchase);
+    });
+    let minV = Math.min(...vals);
+    let maxV = Math.max(...vals);
+    if (minV === maxV) {
+      minV = Math.max(0, minV * 0.92);
+      maxV = maxV * 1.08 + 100000;
+    } else {
+      const span = maxV - minV;
+      minV = Math.max(0, minV - span * 0.14);
+      maxV = maxV + span * 0.14;
+    }
+
+    const xAt = (i) => (series.length === 1 ? padL + innerW / 2 : padL + (i / (series.length - 1)) * innerW);
+    const yAt = (v) => padT + innerH - ((v - minV) / (maxV - minV)) * innerH;
+
+    const valPts = series.map((p, i) => ({ x: xAt(i), y: yAt(p.value), v: p.value })).filter((p) => p.v != null);
+    const purPts = series.map((p, i) => ({ x: xAt(i), y: yAt(p.purchase), v: p.purchase }));
+
+    const valD = valPts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+    const purD = purPts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+
+    const first = valPts[0] ? valPts[0].v : 0;
+    const last = valPts[valPts.length - 1] ? valPts[valPts.length - 1].v : 0;
+    const color = last > first ? "#D9383A" : (last < first ? "#2268D8" : "#C5A46D");
+
+    let areaD = "";
+    if (valPts.length >= 2) {
+      areaD = valD
+        + ` L${valPts[valPts.length - 1].x.toFixed(1)},${(padT + innerH).toFixed(1)}`
+        + ` L${valPts[0].x.toFixed(1)},${(padT + innerH).toFixed(1)} Z`;
+    }
+    const gid = "g" + Math.random().toString(36).slice(2, 8);
+    const latest = series[series.length - 1];
+
+    container.innerHTML = `
+      <div class="chart-meta num">
+        <span>${esc(formatDate(latest.date))} 기준</span>
+        <strong>${esc(fmtKRW(latest.value))}</strong>
+      </div>
+      <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="정가 추이 그래프">
+        <defs>
+          <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${color}" stop-opacity="0.16"/>
+            <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <line x1="${padL}" y1="${padT + innerH}" x2="${W - padR}" y2="${padT + innerH}" stroke="#E8DFCF" stroke-width="1"/>
+        ${purD ? `<path d="${purD}" fill="none" stroke="#C5A46D" stroke-width="1.5" stroke-dasharray="4 4"/>` : ""}
+        ${areaD ? `<path d="${areaD}" fill="url(#${gid})"/>` : ""}
+        ${valD ? `<path d="${valD}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
+        ${valPts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="${color}" stroke="#fff" stroke-width="1.5"/>`).join("")}
+        <text x="${padL}" y="${H - 6}" font-size="10" fill="#938B7E">${esc(formatDate(series[0].date))}</text>
+        <text x="${W - padR}" y="${H - 6}" font-size="10" fill="#938B7E" text-anchor="end">${esc(formatDate(latest.date))}</text>
+      </svg>
+    `;
+  }
+
+  function itemReturn(it) {
+    const pur = Number(it.purchase_price || 0);
+    const cur = it.current_price;
+    if (cur == null || pur <= 0) return { diff: null, pct: null, cls: "flat", html: `<span class="flat">0.0%</span>` };
+    const diff = Number(cur) - pur;
+    const pct = ((diff / pur) * 100).toFixed(1);
+    let html = `<span class="flat num">0.0%</span>`;
+    let cls = "flat";
+    if (diff > 0) { cls = "up"; html = `<span class="up num">+${pct}% (${esc(fmtSignedKRW(diff))})</span>`; }
+    else if (diff < 0) { cls = "down"; html = `<span class="down num">${pct}% (${esc(fmtSignedKRW(diff))})</span>`; }
+    return { diff, pct, cls, html };
+  }
+
+  function itemThumbHtml(it) {
+    const url = photoUrl(it.photo_path);
+    if (url) return `<img src="${esc(url)}" alt="${esc(it.name)}"/>`;
+    const info = getBrandInfo(it.brand);
+    return `<span>${esc(String(info.en || it.brand || "W").slice(0, 2))}</span>`;
+  }
+
+  function buildItemCardHtml(it) {
+    const ret = itemReturn(it);
+    const memo = it.memo ? String(it.memo).replace(/#/g, "").trim() : "";
+    return `
+      <div class="item-card" data-open-item="${esc(it.id)}" role="button" tabindex="0">
+        <div class="item-top-row">
+          <div class="item-thumb">${itemThumbHtml(it)}</div>
+          <div class="item-main">
+            <div class="item-brand">${esc(it.brand)}</div>
+            <div class="item-name">${esc(it.name)}</div>
+            ${it.spec ? `<div class="item-sub">${esc(it.spec)}</div>` : ""}
+            ${memo ? `<div class="item-sub" style="color:var(--text-muted); font-size:11px; margin-top:2px;">${esc(memo)}</div>` : ""}
+          </div>
+        </div>
+        <div class="item-bottom-row">
+          <div class="item-purchase-fixed num">구매 <strong>${esc(fmtKRW(it.purchase_price))}</strong></div>
+          <div class="item-right">
+            <span class="item-price num">${esc(fmtKRW(it.current_price != null ? it.current_price : it.purchase_price))}</span>
+            <span class="item-return">${ret.html}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function sortByReturnDesc(arr) {
+    return [...arr].sort((a, b) => {
+      const ra = a.current_price != null && a.purchase_price > 0 ? (a.current_price - a.purchase_price) / a.purchase_price : -999;
+      const rb = b.current_price != null && b.purchase_price > 0 ? (b.current_price - b.purchase_price) / b.purchase_price : -999;
+      return rb - ra;
+    });
+  }
+
+  function renderOverviewHighlights() {
+    const items = sortByReturnDesc(state.items);
+    const topWrap = $("overviewTopList");
+    const brandWrap = $("overviewBrandSummary");
+
+    if (!items.length) {
+      topWrap.innerHTML = `<div class="empty-state" style="padding:18px 10px;">
+        <div class="empty-desc">제품을 등록하면 가장 많이 오른 TOP 3가 표시됩니다.</div>
+        <button class="btn btn-gold btn-sm" data-goto="add">첫 제품 등록하기</button>
+      </div>`;
+      brandWrap.innerHTML = `<div class="card-sub">등록된 브랜드가 없습니다.</div>`;
+      return;
+    }
+
+    topWrap.innerHTML = items.slice(0, 3).map(buildItemCardHtml).join("");
+
+    const byBrand = {};
+    items.forEach((it) => {
+      const b = it.brand || "기타";
+      if (!byBrand[b]) byBrand[b] = { brand: b, count: 0, purchase: 0, current: 0 };
+      byBrand[b].count += 1;
+      const p = Number(it.purchase_price || 0);
+      const c = it.current_price != null ? Number(it.current_price) : p;
+      byBrand[b].purchase += p;
+      byBrand[b].current += c;
+    });
+
+    const rows = Object.values(byBrand).sort((a, b) => b.current - a.current);
+    brandWrap.innerHTML = rows.map((row) => {
+      const diff = row.current - row.purchase;
+      const pct = row.purchase > 0 ? ((diff / row.purchase) * 100).toFixed(1) : "0.0";
+      const pctHtml = diff > 0
+        ? `<span class="up num">+${pct}%</span>`
+        : (diff < 0 ? `<span class="down num">${pct}%</span>` : `<span class="flat num">0.0%</span>`);
+      return `
+        <div class="switch-row" style="cursor:pointer;" data-filter-brand="${esc(row.brand)}" role="button" tabindex="0">
+          <div>
+            <strong>${esc(row.brand)}</strong>
+            <span class="card-sub" style="margin-left:6px;">${row.count}점</span>
+          </div>
+          <div style="text-align:right;">
+            <div class="num" style="font-size:14px; font-weight:700;">${esc(fmtKRW(row.current))}</div>
+            <div style="font-size:12px; font-weight:600;">${pctHtml}</div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderRecentAlerts() {
+    const alerts = state.alerts;
+    const card = $("recentAlertsCard");
+    const list = $("recentAlertsList");
+    if (!alerts.length) { card.style.display = "none"; return; }
+    card.style.display = "block";
+    list.innerHTML = alerts.slice(0, 3).map((a) => `
+      <div style="padding:8px 0; border-bottom:1px solid var(--bg-soft); font-size:13px;">
+        ${a.change_pct != null ? `<div class="up" style="font-weight:700;">▲ +${esc(a.change_pct)}% 가격 인상</div>` : ""}
+        <div style="margin-top:2px;">${esc(a.title)}</div>
+        ${a.body ? `<div class="card-sub" style="margin-top:2px;">${esc(a.body)}</div>` : ""}
+        <div class="card-sub" style="margin-top:2px;">${esc(formatDateTime(a.created_at))}</div>
+      </div>
+    `).join("");
+  }
+
+  function renderAlertsBadge() {
+    const unread = state.alerts.filter((a) => !a.read_at).length;
+    const badge = $("alertBadge");
+    badge.textContent = unread;
+    badge.style.display = unread > 0 ? "flex" : "none";
+  }
+
+  function renderVault() {
+    const items = state.items;
+    const chipsWrap = $("brandFilterChips");
+    const owned = [];
+    items.forEach((it) => { if (it.brand && !owned.includes(it.brand)) owned.push(it.brand); });
+    if (state.brandFilter !== "전체" && !owned.includes(state.brandFilter)) state.brandFilter = "전체";
+
+    chipsWrap.innerHTML = ["전체", ...owned].map((n) => `
+      <button class="chip ${state.brandFilter === n ? "active" : ""}" data-brand-filter="${esc(n)}" type="button">${esc(n)}</button>
+    `).join("");
+
+    let filtered = state.brandFilter === "전체" ? [...items] : items.filter((it) => it.brand === state.brandFilter);
+
+    if (state.sortBy === "return") {
+      filtered = sortByReturnDesc(filtered);
+    } else if (state.sortBy === "price") {
+      filtered.sort((a, b) => (b.current_price != null ? b.current_price : b.purchase_price) - (a.current_price != null ? a.current_price : a.purchase_price));
+    }
+
+    $("vaultCountText").textContent = `보유 제품 ${filtered.length}점`;
+    const wrap = $("vaultList");
+
+    if (!filtered.length) {
+      wrap.innerHTML = `
+        <div class="card empty-state" style="grid-column:1/-1;">
+          <div class="empty-icon">💎</div>
+          <div class="empty-title">${items.length ? "이 브랜드의 제품이 없어요" : "등록된 제품이 없어요"}</div>
+          <div class="empty-desc">소장 중인 제품을 등록하고 공식 정가 변동을 확인해 보세요.</div>
+          <button class="btn btn-gold btn-sm" data-goto="add">제품 등록하기</button>
+        </div>`;
+      return;
+    }
+    wrap.innerHTML = filtered.map(buildItemCardHtml).join("");
+  }
+
+  function renderWishlist() {
+    const list = state.wishlist;
+    const wrap = $("wishList");
+    if (!list.length) {
+      wrap.innerHTML = `
+        <div class="card empty-state" style="grid-column:1/-1;">
+          <div class="empty-icon">🤍</div>
+          <div class="empty-title">위시리스트가 비어 있어요</div>
+          <div class="empty-desc">정가 인상 소식을 받고 싶은 제품을 담아두세요.</div>
+        </div>`;
+      return;
+    }
+
+    wrap.innerHTML = list.map((w) => {
+      const isOn = w.alert_enabled !== false;
+      const url = photoUrl(w.photo_path);
+      const thumb = url
+        ? `<img src="${esc(url)}" alt="${esc(w.name)}"/>`
+        : `<span>${esc(String(getBrandInfo(w.brand).en || w.brand || "W").slice(0, 2))}</span>`;
+      return `
+        <div class="card" style="margin-bottom:0; padding:14px;">
+          <div style="display:flex; gap:12px; align-items:center;">
+            <div class="item-thumb">${thumb}</div>
+            <div class="item-main">
+              <div class="item-brand">${esc(w.brand)}</div>
+              <div class="item-name">${esc(w.name)}</div>
+              ${w.spec ? `<div class="item-sub">${esc(w.spec)}</div>` : ""}
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding-top:10px; border-top:1px solid var(--bg-soft); gap:8px;">
+            <button type="button" data-wish-toggle="${esc(w.id)}" style="display:inline-flex; align-items:center; gap:7px; background:none; border:none; padding:4px 0; cursor:pointer; font-size:12px; font-weight:600; color:${isOn ? "var(--gold-dark)" : "var(--text-muted)"};">
+              <span class="toggle-btn ${isOn ? "on" : ""}" style="width:36px; height:20px; pointer-events:none;"></span>
+              <span>${isOn ? "인상 알림 받기" : "알림 받지 않기"}</span>
+            </button>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-gold btn-sm" data-wish-move="${esc(w.id)}" type="button">구매 완료</button>
+              <button class="btn btn-danger btn-sm" data-wish-delete="${esc(w.id)}" type="button">삭제</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderSettings() {
+    const alertOn = !state.profile || state.profile.alert_master !== false;
+    $("togglePriceAlert").classList.toggle("on", alertOn);
+
+    $("brandLinksWrap").innerHTML = BRANDS.map((b) => `
+      <div class="switch-row" style="padding:10px 0;">
+        <div style="min-width:0;">
+          <strong style="font-size:13px;">${esc(b.name)}</strong>
+          <span class="card-sub" style="margin-left:6px;">${esc(b.en)}</span>
+        </div>
+        <a class="source-link" href="${esc(b.home)}" target="_blank" rel="noopener" style="font-size:12px; white-space:nowrap;">공식몰 ↗</a>
+      </div>
+    `).join("");
+  }
+
+  /* ---------------------------------------------------------------- 상세 */
+  function openItemDetail(id) {
+    const it = state.items.find((x) => x.id === id);
+    if (!it) return;
+    const body = $("detailModalBody");
+    const ret = itemReturn(it);
+    const home = it.source_url || getBrandInfo(it.brand).home;
+    const docs = state.docs.filter((d) => d.item_id === id);
+
+    body.innerHTML = `
+      <div class="modal-head">
+        <div style="min-width:0;">
+          <div class="item-brand">${esc(it.brand)}</div>
+          <h3 class="card-title" style="font-size:18px; margin:2px 0 0;">${esc(it.name)}</h3>
+        </div>
+        <button class="modal-close" data-close="detailModal" type="button">✕</button>
+      </div>
+
+      <div style="display:flex; gap:14px; align-items:center; margin-bottom:14px;">
+        <div class="item-thumb" style="width:76px; height:76px;">${itemThumbHtml(it)}</div>
+        <div style="font-size:13px; color:var(--text-sub); line-height:1.6; min-width:0;">
+          ${it.spec ? `<div>스펙: <strong>${esc(it.spec)}</strong></div>` : ""}
+          <div>구매일: <strong class="num">${esc(formatDate(it.purchase_date))}</strong></div>
+          ${it.purchase_place ? `<div>구매처: <strong>${esc(it.purchase_place)}</strong></div>` : ""}
+          <div>구매가격: <strong class="num">${esc(fmtKRW(it.purchase_price))}</strong></div>
+          <div>현재 정가: <strong class="num">${it.current_price != null ? esc(fmtKRW(it.current_price)) : "미확인"}</strong></div>
+          ${it.memo ? `<div>메모: <strong>${esc(String(it.memo).replace(/#/g, "").trim())}</strong></div>` : ""}
+        </div>
+      </div>
+
+      <div class="hero-diff ${ret.cls}-pill num" style="margin-bottom:14px;">
+        ${ret.diff == null ? "정가를 확인하면 상승률이 표시됩니다" : (ret.diff > 0 ? `▲ ${esc(fmtSignedKRW(ret.diff))} (+${ret.pct}%)` : (ret.diff < 0 ? `▼ ${esc(fmtSignedKRW(ret.diff))} (${ret.pct}%)` : "구매가와 동일"))}
+      </div>
+
+      <div class="card" style="box-shadow:none; padding:14px; margin-bottom:14px;">
+        <div class="card-header" style="margin-bottom:6px;">
+          <span class="card-title">정가 추이</span>
+        </div>
+        <div id="itemChart"></div>
+      </div>
+
+      <div style="font-size:12px; color:var(--text-sub); margin-bottom:12px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+        <span>마지막 확인: <strong>${esc(it.last_checked ? formatDate(it.last_checked) : "없음")}</strong> (${esc(it.price_source || "미확인")})</span>
+        ${home ? `<a class="source-link" href="${esc(home)}" target="_blank" rel="noopener">공식 홈페이지 출처 ↗</a>` : ""}
+      </div>
+
+      <div class="card" style="box-shadow:none; padding:14px; margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span class="card-title">공식 정가 업데이트</span>
+          <button class="btn btn-gold btn-sm" id="btnDetailLookup" type="button">정가 확인</button>
+        </div>
+        <div id="detailLookupMsg" class="card-sub" style="margin-bottom:8px;"></div>
+        <div style="display:flex; gap:8px;">
+          <input class="form-input num" id="dNewPrice" inputmode="numeric" value="${it.current_price != null ? esc(Number(it.current_price).toLocaleString("ko-KR")) : ""}" placeholder="현재 정가 입력 (원)" />
+          <button class="btn btn-primary btn-sm" id="btnSavePricePoint" type="button" style="width:auto; white-space:nowrap;">저장</button>
+        </div>
+      </div>
+
+      <div class="card" style="box-shadow:none; padding:14px; margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+          <span class="card-title">영수증 · 보증서 보관</span>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <select class="form-select" id="dDocType" style="width:auto; padding:6px 8px; font-size:12px;">
+              <option value="receipt">영수증</option>
+              <option value="warranty">보증서</option>
+              <option value="certificate">정품카드</option>
+              <option value="other">기타</option>
+            </select>
+            <input type="file" id="dDocInput" accept="image/*,application/pdf" style="display:none;" />
+            <button type="button" class="btn btn-outline btn-sm" id="btnAddDoc">+ 사진 추가</button>
+          </div>
+        </div>
+        ${docs.length ? `<div class="doc-grid">${docs.map((d) => {
+          const u = photoUrl(d.file_path);
+          const isPdf = /\.pdf$/i.test(d.file_path);
+          const label = { receipt: "영수증", warranty: "보증서", certificate: "정품카드", repair: "수선", other: "기타" }[d.doc_type] || "서류";
+          return `<div class="doc-tile">
+            ${isPdf
+              ? `<a href="${esc(u || "#")}" target="_blank" rel="noopener" style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--gold-dark);text-decoration:none;">PDF</a>`
+              : (u ? `<img src="${esc(u)}" alt="${esc(label)}" data-doc-preview="${esc(u)}"/>` : `<span style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-size:10px;color:var(--text-muted);">불러오는 중</span>`)}
+            <button type="button" class="doc-del" data-doc-delete="${esc(d.id)}" data-item="${esc(it.id)}">✕</button>
+            <span class="doc-type">${esc(label)}</span>
+          </div>`;
+        }).join("")}</div>`
+        : `<div class="card-sub">구매 영수증이나 정품 보증서 사진을 올려두면 필요할 때 바로 꺼내볼 수 있어요.</div>`}
+      </div>
+
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-outline" style="flex:1;" data-edit-item="${esc(it.id)}" type="button">수정</button>
+        <button class="btn btn-danger" style="flex:1;" data-delete-item="${esc(it.id)}" type="button">삭제</button>
+      </div>
+    `;
+
+    attachCommaFormatter($("dNewPrice"));
+    bindDetailEvents(it);
+    openModal("detailModal");
+
+    // 상세 그래프
+    const hist = state.history
+      .filter((h) => h.item_id === it.id)
+      .sort((a, b) => String(a.recorded_on).localeCompare(String(b.recorded_on)));
+    const series = [
+      { date: it.purchase_date, purchase: it.purchase_price, value: it.purchase_price },
+      ...hist.map((h) => ({ date: h.recorded_on, purchase: it.purchase_price, value: h.price }))
+    ];
+    drawChart($("itemChart"), series, { emptyText: "가격 기록이 아직 없어요." });
+  }
+
+  function bindDetailEvents(it) {
+    const addBtn = $("btnAddDoc");
+    const input = $("dDocInput");
+    if (addBtn && input) {
+      addBtn.addEventListener("click", () => input.click());
+      input.addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        addBtn.disabled = true;
+        addBtn.textContent = "올리는 중…";
+        const docType = ($("dDocType") && $("dDocType").value) || "receipt";
+        try {
+          await addDocument(it, file, docType);
+          await loadAll();
+          renderAll();
+          openItemDetail(it.id);
+          showToast("서류를 보관했어요.");
+        } catch (err) {
+          showToast(errorMessage(err));
+          addBtn.disabled = false;
+          addBtn.textContent = "+ 사진 추가";
+        }
+      });
+    }
+
+    let detailSource = it.price_source || "직접 입력";
+    const lookupBtn = $("btnDetailLookup");
+    if (lookupBtn) {
+      lookupBtn.addEventListener("click", async () => {
+        const msg = $("detailLookupMsg");
+        msg.textContent = "공식 홈페이지를 확인하는 중…";
+        const result = await lookupOfficialPrice(it);
+        if (result.found) {
+          $("dNewPrice").value = Number(result.price).toLocaleString("ko-KR");
+          msg.innerHTML = `<strong class="up">확인됨: ${esc(fmtKRW(result.price))}</strong>`;
+          detailSource = result.source || "공식 홈페이지";
+        } else {
+          msg.innerHTML = `${esc(result.reason || "자동 확인이 어려워요. 직접 입력해 주세요.")} ${result.url ? `<a class="source-link" href="${esc(result.url)}" target="_blank" rel="noopener">공식 사이트 ↗</a>` : ""}`;
+          detailSource = "직접 입력";
+        }
+      });
+    }
+
+    const saveBtn = $("btnSavePricePoint");
+    if (saveBtn) {
+      saveBtn.addEventListener("click", async () => {
+        const val = parseNumInput($("dNewPrice").value);
+        if (val === null) { showToast("현재 정가를 입력해 주세요."); return; }
+        saveBtn.disabled = true;
+        try {
+          await recordPrice(it, val, detailSource === "공식 홈페이지" ? "공식 홈페이지" : "직접 입력", it.source_url || getBrandInfo(it.brand).home);
+          await loadAll();
+          renderAll();
+          openItemDetail(it.id);
+          showToast("정가를 기록했어요.");
+        } catch (err) {
+          showToast(errorMessage(err));
+          saveBtn.disabled = false;
+        }
+      });
+    }
+  }
+
+  async function recordPrice(item, price, source, url) {
+    const uid = state.user.id;
+    const today = todayStr();
+    const { error: hErr } = await sb.from("price_history").insert({
+      item_id: item.id,
+      user_id: uid,
+      price: price,
+      source: source || "직접 입력",
+      source_url: url || null,
+      recorded_on: today
+    });
+    if (hErr) throw hErr;
+
+    const { error: uErr } = await sb.from("items").update({
+      current_price: price,
+      price_source: source || "직접 입력",
+      source_url: url || null,
+      last_checked: today
+    }).eq("id", item.id);
+    if (uErr) throw uErr;
+
+    const alertsOn = !state.profile || state.profile.alert_master !== false;
+    const old = item.current_price;
+    if (alertsOn && old != null && Number(price) > Number(old)) {
+      const diff = Number(price) - Number(old);
+      const pct = old > 0 ? ((diff / old) * 100).toFixed(1) : "0.0";
+      // 알림 기록은 실패해도 가격 저장 자체는 유지합니다.
+      try {
+        await sb.from("alerts").insert({
+          user_id: uid,
+          item_id: item.id,
+          title: `${item.brand} ${item.name} 정가가 ${fmtKRW(old)} → ${fmtKRW(price)} 으로 올랐어요.`,
+          body: `+${fmtSignedKRW(diff)} (+${pct}%) · ${source || "직접 입력"}`,
+          change_pct: Number(pct)
+        });
+      } catch (e) { /* 알림함 기록 실패는 무시 */ }
+    }
+  }
+
+  async function addDocument(item, file, docType) {
+    const uid = state.user.id;
+    const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
+    const ext = isPdf ? "pdf" : "jpg";
+    const path = `${uid}/items/${item.id}/docs/${uuid()}.${ext}`;
+
+    let payload = file;
+    let contentType = file.type || (isPdf ? "application/pdf" : "image/jpeg");
+    if (!isPdf) {
+      const dataUrl = await new Promise((resolve) => compressImage(file, 1600, resolve));
+      if (dataUrl) { payload = dataUrlToBlob(dataUrl); contentType = "image/jpeg"; }
+    }
+    await uploadFile(path, payload, contentType);
+
+    const { error } = await sb.from("item_documents").insert({
+      item_id: item.id,
+      user_id: uid,
+      doc_type: docType || "receipt",
+      file_path: path,
+      note: null
+    });
+    if (error) throw error;
+  }
+
+  /* -------------------------------------------------------------- 제품 폼 */
+  function resetItemForm() {
+    $("editItemId").value = "";
+    $("formTitle").textContent = "새 제품 등록";
+    $("btnSubmitItem").textContent = "보석함에 등록하기";
+    $("btnCancelEdit").style.display = "none";
+    $("itemForm").reset();
+    $("fPurchaseDate").value = todayStr();
+    $("fBrand").value = "";
+    state.formPhotoFile = null;
+    state.formPhotoPath = "";
+    state.formPhotoPreviewUrl = "";
+    state.formSourceType = "미확인";
+    state.formLastChecked = "";
+    state.formCatalogPrice = null;
+    $("lookupStatus").textContent = "가격을 확인하지 못하면 비워 두세요. 앱은 임의의 가격을 만들지 않습니다.";
+    const hint = $("catalogHint");
+    if (hint) hint.textContent = CATALOG_HINT;
+    renderQuickChips("fBrand", "quickBrandChips");
+    updateFormPhotoPreview();
+  }
+
+  function updateFormPhotoPreview() {
+    const box = $("fPhotoPreview");
+    const clearBtn = $("btnClearPhoto");
+    if (state.formPhotoPreviewUrl) {
+      box.innerHTML = `<img src="${esc(state.formPhotoPreviewUrl)}" alt="미리보기"/>`;
+      clearBtn.style.display = "inline-flex";
+    } else {
+      box.textContent = "사진 없음";
+      clearBtn.style.display = "none";
+    }
+  }
+
+  function startEditItem(id) {
+    const it = state.items.find((x) => x.id === id);
+    if (!it) return;
+    closeModal("detailModal");
+    switchTab("add");
+
+    $("editItemId").value = it.id;
+    $("formTitle").textContent = "제품 정보 수정";
+    $("btnSubmitItem").textContent = "수정 저장하기";
+    $("btnCancelEdit").style.display = "inline-flex";
+
+    $("fBrand").value = it.brand || "";
+    $("fName").value = it.name || "";
+    $("fSpec").value = it.spec || "";
+    $("fPurchaseDate").value = String(it.purchase_date || "").slice(0, 10) || todayStr();
+    $("fPurchasePrice").value = it.purchase_price != null ? Number(it.purchase_price).toLocaleString("ko-KR") : "";
+    $("fCurrentPrice").value = it.current_price != null ? Number(it.current_price).toLocaleString("ko-KR") : "";
+    $("fSourceUrl").value = it.source_url || "";
+    $("fPurchasePlace").value = it.purchase_place || "";
+    $("fMemo").value = it.memo || "";
+
+    state.formPhotoFile = null;
+    state.formPhotoPath = it.photo_path || "";
+    state.formPhotoPreviewUrl = photoUrl(it.photo_path) || "";
+    state.formSourceType = it.price_source || "미확인";
+    state.formLastChecked = it.last_checked || "";
+    state.formCatalogPrice = null;
+    const editHint = $("catalogHint");
+    if (editHint) editHint.textContent = CATALOG_HINT;
+    updateFormPhotoPreview();
+    renderQuickChips("fBrand", "quickBrandChips");
+  }
+
+  async function submitItemForm(e) {
+    e.preventDefault();
+    const uid = state.user.id;
+    const editId = $("editItemId").value;
+    const brand = $("fBrand").value.trim();
+    const name = $("fName").value.trim();
+    const purchasePrice = parseNumInput($("fPurchasePrice").value);
+    const currentPrice = parseNumInput($("fCurrentPrice").value);
+
+    if (!brand) { showToast("브랜드를 입력해 주세요."); return; }
+    if (!name) { showToast("제품명을 입력해 주세요."); return; }
+    if (purchasePrice === null) { showToast("구매가격을 입력해 주세요."); return; }
+
+    const btn = $("btnSubmitItem");
+    btn.disabled = true;
+    btn.textContent = editId ? "저장 중…" : "등록 중…";
+
+    try {
+      const payload = {
+        brand: brand,
+        name: name,
+        spec: $("fSpec").value.trim() || null,
+        purchase_date: $("fPurchaseDate").value || todayStr(),
+        purchase_price: purchasePrice,
+        current_price: currentPrice,
+        purchase_place: $("fPurchasePlace").value.trim() || null,
+        memo: $("fMemo").value.trim() || null,
+        price_source: currentPrice !== null ? (state.formSourceType === "공식 홈페이지" ? "공식 홈페이지" : "직접 입력") : "미확인",
+        source_url: $("fSourceUrl").value.trim() || getBrandInfo(brand).home || null,
+        last_checked: currentPrice !== null ? (state.formLastChecked || todayStr()) : null
+      };
+
+      let itemId = editId;
+      const oldItem = editId ? state.items.find((x) => x.id === editId) : null;
+
+      if (editId) {
+        const { error } = await sb.from("items").update(payload).eq("id", editId);
+        if (error) throw error;
+      } else {
+        const { data, error } = await sb.from("items").insert({ ...payload, user_id: uid }).select("id").single();
+        if (error) throw error;
+        itemId = data.id;
+      }
+
+      // 사진 업로드 (새 파일을 고른 경우에만)
+      if (state.formPhotoFile) {
+        try {
+          const path = `${uid}/items/${itemId}/cover.jpg`;
+          const dataUrl = await new Promise((resolve) => compressImage(state.formPhotoFile, 1600, resolve));
+          const blob = dataUrl ? dataUrlToBlob(dataUrl) : state.formPhotoFile;
+          await uploadFile(path, blob, dataUrl ? "image/jpeg" : (state.formPhotoFile.type || "image/jpeg"));
+          const { error } = await sb.from("items").update({ photo_path: path }).eq("id", itemId);
+          if (error) throw error;
+        } catch (photoErr) {
+          showToast("제품은 저장됐지만 사진은 올리지 못했어요. 다시 시도해 주세요.");
+        }
+      } else if (editId && oldItem && state.formPhotoPath !== oldItem.photo_path) {
+        await sb.from("items").update({ photo_path: state.formPhotoPath || null }).eq("id", itemId);
+        if (!state.formPhotoPath && oldItem.photo_path) await removePaths([oldItem.photo_path]);
+      }
+
+      // 새 제품이면 구매 시점과 현재 정가를 이력에 남깁니다.
+      if (!editId) {
+        await sb.from("price_history").insert({
+          item_id: itemId, user_id: uid,
+          price: purchasePrice, source: "구매 당시 기록", recorded_on: payload.purchase_date
+        });
+        if (currentPrice !== null && (currentPrice !== purchasePrice || payload.last_checked !== payload.purchase_date)) {
+          await sb.from("price_history").insert({
+            item_id: itemId, user_id: uid,
+            price: currentPrice, source: payload.price_source,
+            source_url: payload.source_url, recorded_on: payload.last_checked || todayStr()
+          });
+        }
+      } else if (oldItem && currentPrice !== null && Number(currentPrice) !== Number(oldItem.current_price)) {
+        await sb.from("price_history").insert({
+          item_id: itemId, user_id: uid,
+          price: currentPrice, source: payload.price_source,
+          source_url: payload.source_url, recorded_on: payload.last_checked || todayStr()
+        });
+      }
+
+      resetItemForm();
+      await loadAll();
+      state.brandFilter = "전체";
+      renderAll();
+      switchTab("vault");
+      showToast(editId ? "수정했어요." : "보석함에 담았어요.");
+    } catch (err) {
+      showToast(errorMessage(err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = editId ? "수정 저장하기" : "보석함에 등록하기";
+    }
+  }
+
+  async function deleteItem(id) {
+    const it = state.items.find((x) => x.id === id);
+    if (!it) return;
+    askConfirm({
+      title: "제품 삭제",
+      body: `<strong>${esc(it.brand)} ${esc(it.name)}</strong>을(를) 보석함에서 뺄까요?<br/>사진과 영수증·보증서도 함께 삭제되며 되돌릴 수 없어요.`,
+      okLabel: "삭제",
+      onOk: async () => {
+        const paths = [it.photo_path, ...state.docs.filter((d) => d.item_id === id).map((d) => d.file_path)];
+        const { error } = await sb.from("items").delete().eq("id", id);
+        if (error) throw error;
+        await removePaths(paths);
+        closeModal("detailModal");
+        await loadAll();
+        renderAll();
+        showToast("삭제했어요.");
+      }
+    });
+  }
+
+  /* ---------------------------------------------------------- 위시리스트 */
+  async function addWishlist(e) {
+    e.preventDefault();
+    const uid = state.user.id;
+    const brand = $("wBrand").value.trim();
+    const name = $("wName").value.trim();
+    if (!brand || !name) return;
+
+    const btn = e.target.querySelector('button[type="submit"]');
+    if (btn) { btn.disabled = true; btn.textContent = "담는 중…"; }
+    try {
+      const { data, error } = await sb.from("wishlist").insert({
+        user_id: uid,
+        brand: brand,
+        name: name,
+        spec: $("wSpec").value.trim() || null,
+        alert_enabled: true
+      }).select("id").single();
+      if (error) throw error;
+
+      if (state.wishPhotoFile) {
+        const path = `${uid}/wishlist/${data.id}.jpg`;
+        const dataUrl = await new Promise((resolve) => compressImage(state.wishPhotoFile, 1200, resolve));
+        const blob = dataUrl ? dataUrlToBlob(dataUrl) : state.wishPhotoFile;
+        await uploadFile(path, blob, dataUrl ? "image/jpeg" : (state.wishPhotoFile.type || "image/jpeg"));
+        await sb.from("wishlist").update({ photo_path: path }).eq("id", data.id);
+      }
+
+      $("wishForm").reset();
+      state.wishPhotoFile = null;
+      $("wPhotoPreview").textContent = "사진 없음";
+      renderQuickChips("wBrand", "quickWishBrandChips");
+      closeModal("wishModal");
+      await loadAll();
+      renderAll();
+      showToast("위시리스트에 담았어요.");
+    } catch (err) {
+      showToast(errorMessage(err));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "위시리스트에 담기"; }
+    }
+  }
+
+  async function toggleWishAlert(id, next) {
+    try {
+      const { error } = await sb.from("wishlist").update({ alert_enabled: next }).eq("id", id);
+      if (error) throw error;
+      const w = state.wishlist.find((x) => x.id === id);
+      if (w) w.alert_enabled = next;
+      renderWishlist();
+      showToast(next ? "인상 알림을 켰어요." : "인상 알림을 껐어요.");
+    } catch (e) {
+      showToast(errorMessage(e));
+    }
+  }
+
+  async function deleteWish(id) {
+    try {
+      const w = state.wishlist.find((x) => x.id === id);
+      const { error } = await sb.from("wishlist").delete().eq("id", id);
+      if (error) throw error;
+      if (w && w.photo_path) await removePaths([w.photo_path]);
+      await loadAll();
+      renderAll();
+      showToast("삭제했어요.");
+    } catch (e) {
+      showToast(errorMessage(e));
+    }
+  }
+
+  function openPurchaseModal(id) {
+    const w = state.wishlist.find((x) => x.id === id);
+    if (!w) return;
+    state.purchaseWishId = id;
+    $("purchaseItemName").textContent = `${w.brand} · ${w.name}`;
+    $("pPurchaseDate").value = todayStr();
+    $("pPurchasePrice").value = "";
+    $("pPurchasePlace").value = "";
+    openModal("purchaseModal");
+    setTimeout(() => $("pPurchasePrice").focus(), 200);
+  }
+
+  async function completePurchase(e) {
+    e.preventDefault();
+    const uid = state.user.id;
+    const id = state.purchaseWishId;
+    const w = state.wishlist.find((x) => x.id === id);
+    if (!w) return;
+    const price = parseNumInput($("pPurchasePrice").value);
+    if (price === null) { showToast("구매가격을 입력해 주세요."); return; }
+
+    const btn = e.target.querySelector('button[type="submit"]');
+    if (btn) { btn.disabled = true; btn.textContent = "옮기는 중…"; }
+    try {
+      const payload = {
+        user_id: uid,
+        brand: w.brand,
+        name: w.name,
+        spec: w.spec || null,
+        purchase_date: $("pPurchaseDate").value || todayStr(),
+        purchase_price: price,
+        purchase_place: $("pPurchasePlace").value.trim() || null,
+        photo_path: w.photo_path || null,
+        price_source: "미확인"
+      };
+      const { data, error } = await sb.from("items").insert(payload).select("id").single();
+      if (error) throw error;
+
+      await sb.from("price_history").insert({
+        item_id: data.id, user_id: uid, price: price,
+        source: "위시리스트에서 구매 등록", recorded_on: payload.purchase_date
+      });
+
+      const { error: delErr } = await sb.from("wishlist").delete().eq("id", id);
+      if (delErr) throw delErr;
+
+      closeModal("purchaseModal");
+      await loadAll();
+      state.brandFilter = "전체";
+      renderAll();
+      switchTab("vault");
+      showToast("보석함으로 옮겼어요.");
+    } catch (err) {
+      showToast(errorMessage(err));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "보석함으로 옮기기"; }
+    }
+  }
+
+  /* ------------------------------------------------------------ 브랜드 자동완성 */
+  function renderQuickChips(inputId, chipsId) {
+    const wrap = $(chipsId);
+    if (!wrap) return;
+    const current = ($(inputId) && $(inputId).value.trim()) || "";
+    wrap.innerHTML = QUICK_BRANDS.map((b) => `
+      <button type="button" class="chip ${current === b ? "active" : ""}" data-quick-brand="${esc(b)}" data-target="${esc(inputId)}">${esc(b)}</button>
+    `).join("");
+  }
+
+  /* ------------------------------------------------------ 카탈로그 자동완성 */
+  const normText = (v) => String(v || "").toLowerCase().replace(/\s+/g, "");
+
+  function catalogBasisLabel(basis) {
+    if (basis === "공식몰") return "공식 온라인 스토어";
+    if (basis === "보도") return "공식 가격 보도";
+    if (basis === "매장가") return "공식 매장가";
+    return basis || "공식";
+  }
+
+  function catalogForBrand(brand) {
+    const bk = normText(brand);
+    if (!bk) return [];
+    const info = BRANDS.find((b) => b.name === brand);
+    const aliases = [normText(brand)];
+    if (info && info.en) aliases.push(normText(info.en));
+    return CATALOG.filter((it) => {
+      const ib = normText(it.brand);
+      const ien = normText(it.en);
+      return aliases.some((a) => a && (ib === a || ib.indexOf(a) >= 0 || a.indexOf(ib) >= 0 || (ien && ien.indexOf(a) >= 0)));
+    });
+  }
+
+  function searchCatalog(query, brand) {
+    const q = normText(query);
+    const byBrand = catalogForBrand(brand);
+    const pool = byBrand.length ? byBrand : CATALOG;
+    if (!q) return pool.slice(0, 20);
+    const scored = [];
+    pool.forEach((it) => {
+      const name = normText(it.name);
+      const spec = normText(it.spec);
+      const en = normText(it.en);
+      const ib = normText(it.brand);
+      let score = -1;
+      if (name.indexOf(q) === 0) score = 0;
+      else if (name.indexOf(q) >= 0) score = 1;
+      else if (spec.indexOf(q) >= 0) score = 2;
+      else if (en.indexOf(q) >= 0 || ib.indexOf(q) >= 0) score = 3;
+      else if (normText(it.category).indexOf(q) >= 0) score = 4;
+      if (score >= 0) scored.push({ it, score });
+    });
+    scored.sort((a, b) => a.score - b.score);
+    return scored.slice(0, 20).map((x) => x.it);
+  }
+
+  function renderProductSuggest(listEl, items, onPick) {
+    if (!items.length) {
+      listEl.innerHTML = `<div class="suggest-item product-suggest-item">
+        <span class="psi-empty">카탈로그에 없는 제품이에요. 제품명을 그대로 적으면 됩니다.</span>
+      </div>`;
+      listEl.classList.add("open");
+      return;
+    }
+    listEl.innerHTML = items.map((it) => `
+      <div class="suggest-item product-suggest-item" data-cat-id="${esc(it.id)}">
+        <span class="psi-main">
+          <span class="psi-name">${esc(it.name)}</span>
+          <span class="psi-spec">${esc(it.brand)} · ${esc(it.spec)}</span>
+        </span>
+        <span class="psi-price num">${Number(it.current_price).toLocaleString("ko-KR")}원</span>
+      </div>
+    `).join("");
+    listEl.classList.add("open");
+    listEl.querySelectorAll("[data-cat-id]").forEach((el) => {
+      const item = items.find((x) => x.id === el.dataset.catId);
+      if (!item) return;
+      el.addEventListener("pointerdown", (ev) => {
+        // 마우스로 누를 때 입력란 포커스를 잃지 않게 (터치 스크롤은 그대로 둔다)
+        if (ev.pointerType === "mouse") ev.preventDefault();
+      });
+      el.addEventListener("click", () => {
+        onPick(item);
+        listEl.classList.remove("open");
+      });
+    });
+  }
+
+  function bindProductSuggest(nameInputId, brandInputId, listId, onPick) {
+    const input = $(nameInputId);
+    const listEl = $(listId);
+    if (!input || !listEl) return;
+    let current = [];
+
+    function refresh() {
+      const brand = $(brandInputId) ? $(brandInputId).value : "";
+      current = searchCatalog(input.value, brand);
+      renderProductSuggest(listEl, current, onPick);
+    }
+
+    input.addEventListener("focus", refresh);
+    input.addEventListener("input", refresh);
+    input.addEventListener("blur", () => setTimeout(() => listEl.classList.remove("open"), 220));
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { listEl.classList.remove("open"); return; }
+      if (e.key === "Enter" && listEl.classList.contains("open") && current.length) {
+        e.preventDefault();
+        onPick(current[0]);
+        listEl.classList.remove("open");
+      }
+    });
+  }
+
+  function applyCatalogToItemForm(item) {
+    $("fBrand").value = item.brand;
+    $("fName").value = item.name;
+    $("fSpec").value = item.spec;
+    $("fCurrentPrice").value = Number(item.current_price).toLocaleString("ko-KR");
+    state.formSourceType = "공식 홈페이지";
+    state.formLastChecked = item.checked_at;
+    state.formCatalogPrice = Number(item.current_price);
+
+    const home = getBrandInfo(item.brand).home || item.source || "";
+    if (home && !$("fSourceUrl").value.trim()) $("fSourceUrl").value = home;
+
+    $("lookupStatus").innerHTML =
+      `<strong class="up">카탈로그 정가 ${esc(fmtKRW(item.current_price))}</strong> · ` +
+      `${esc(catalogBasisLabel(item.basis))} ${esc(formatDate(item.checked_at))} 확인`;
+
+    const hint = $("catalogHint");
+    if (hint) hint.textContent = "카탈로그 정가를 채웠어요. 다르면 직접 고쳐 주세요.";
+    renderQuickChips("fBrand", "quickBrandChips");
+    showToast("카탈로그에서 불러왔어요.");
+  }
+
+  function applyCatalogToWishForm(item) {
+    $("wBrand").value = item.brand;
+    $("wName").value = item.name;
+    $("wSpec").value = item.spec;
+    renderQuickChips("wBrand", "quickWishBrandChips");
+    showToast("카탈로그에서 불러왔어요.");
+  }
+
+  function bindBrandSuggest(inputId, listId, chipsId) {
+    const input = $(inputId);
+    const listEl = $(listId);
+    if (!input || !listEl) return;
+
+    function markChips() {
+      const val = input.value.trim();
+      $(chipsId).querySelectorAll(".chip").forEach((c) => {
+        c.classList.toggle("active", c.dataset.quickBrand === val);
+      });
+    }
+
+    input.addEventListener("input", () => {
+      const q = input.value.trim().toLowerCase();
+      if (!q) { listEl.classList.remove("open"); markChips(); return; }
+      const matches = BRANDS
+        .filter((b) => b.name.toLowerCase().includes(q) || b.en.toLowerCase().includes(q))
+        .slice(0, 8);
+      if (!matches.length) {
+        listEl.innerHTML = `<div class="suggest-item" data-pick="${esc(input.value.trim())}">
+          <span><strong>${esc(input.value.trim())}</strong> 직접 입력</span><span class="card-sub">새 브랜드</span>
+        </div>`;
+      } else {
+        listEl.innerHTML = matches.map((b) => `
+          <div class="suggest-item" data-pick="${esc(b.name)}">
+            <strong>${esc(b.name)}</strong><span class="card-sub">${esc(b.en)}</span>
+          </div>
+        `).join("");
+      }
+      listEl.classList.add("open");
+      listEl.querySelectorAll(".suggest-item").forEach((el) => {
+        el.addEventListener("mousedown", (ev) => {
+          ev.preventDefault();
+          input.value = el.dataset.pick;
+          listEl.classList.remove("open");
+          markChips();
+        });
+        el.addEventListener("touchstart", () => {
+          input.value = el.dataset.pick;
+          listEl.classList.remove("open");
+          markChips();
+        }, { passive: true });
+      });
+      markChips();
+    });
+
+    input.addEventListener("blur", () => setTimeout(() => listEl.classList.remove("open"), 180));
+  }
+
+  /* -------------------------------------------------------------- 백업/계정 */
+  async function exportBackup() {
+    const uid = state.user.id;
+    const backup = {
+      app: "Worthique",
+      version: CFG.APP_VERSION || "0.1.0",
+      exported_at: new Date().toISOString(),
+      user: { id: uid, email: state.user.email },
+      profile: state.profile,
+      items: state.items,
+      item_documents: state.docs,
+      wishlist: state.wishlist,
+      price_history: state.history,
+      alerts: state.alerts,
+      note: "사진 파일은 백업에 포함되지 않습니다. 사진은 앱의 보석함에서 확인해 주세요."
+    };
+    const json = JSON.stringify(backup, null, 2);
+    const filename = `worthique-backup-${todayStr()}.json`;
+    const blob = new Blob([json], { type: "application/json" });
+
+    $("exportBody").innerHTML = `
+      <p style="margin:0 0 10px;">보석함의 모든 기록을 JSON 파일로 내려받습니다. 사진 파일은 포함되지 않습니다.</p>
+      <div class="card-sub" style="margin-bottom:12px;">항목 ${state.items.length}점 · 위시리스트 ${state.wishlist.length}개 · 서류 ${state.docs.length}장</div>
+      <div id="exportActions" style="display:flex; flex-direction:column; gap:8px;">
+        <button class="btn btn-primary" id="btnDoExport" type="button">파일로 저장 / 공유</button>
+        <button class="btn btn-outline" id="btnCopyExport" type="button">JSON 복사</button>
+      </div>
+      <div id="exportResult" class="card-sub" style="margin-top:10px;"></div>
+    `;
+    openModal("exportModal");
+
+    $("btnDoExport").addEventListener("click", async () => {
+      try {
+        const file = new File([blob], filename, { type: "application/json" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: "Worthique 백업" });
+          $("exportResult").textContent = "공유 시트로 내보냈어요.";
+          return;
+        }
+      } catch (e) { /* 공유 취소 → 다운로드 시도 */ }
+
+      try {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        $("exportResult").textContent = "다운로드를 시작했어요. 저장되지 않으면 아래 'JSON 복사'를 이용해 주세요.";
+      } catch (e) {
+        $("exportResult").textContent = "이 기기에서는 파일 저장이 지원되지 않아요. 'JSON 복사'를 이용해 주세요.";
+      }
+    });
+
+    $("btnCopyExport").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(json);
+        $("exportResult").textContent = "JSON을 복사했어요. 메모·메일 등에 붙여 넣어 보관하세요.";
+      } catch (e) {
+        $("exportResult").textContent = "복사가 차단되었어요. 화면의 파일 저장을 이용해 주세요.";
+      }
+    });
+  }
+
+  async function deleteAccount() {
+    askConfirm({
+      title: "계정 삭제",
+      body: `정말 계정을 삭제할까요?<br/><br/>
+        · 보석함의 모든 제품, 위시리스트, 사진, 영수증·보증서가 <strong>즉시</strong> 삭제됩니다.<br/>
+        · 되돌릴 수 없습니다.<br/><br/>
+        필요하면 먼저 <strong>데이터 백업(JSON)</strong>을 받아 두세요.`,
+      okLabel: "계정 삭제",
+      onOk: async () => {
+        const { error } = await sb.rpc("delete_my_account");
+        if (error) throw error;
+        try { await sb.auth.signOut(); } catch (e) {}
+        state.user = null;
+        state.profile = null;
+        state.items = [];
+        state.wishlist = [];
+        state.docs = [];
+        state.history = [];
+        state.alerts = [];
+        state.urls = {};
+        showAuth();
+        showToast("계정과 데이터를 삭제했어요.");
+      }
+    });
+  }
+
+  async function toggleAlertMaster() {
+    if (!state.user) return;
+    const next = !(state.profile && state.profile.alert_master !== false);
+    try {
+      const { error } = await sb.from("profiles").upsert({ id: state.user.id, alert_master: next }, { onConflict: "id" });
+      if (error) throw error;
+      state.profile = { ...(state.profile || { id: state.user.id }), alert_master: next };
+      renderSettings();
+      showToast(next ? "가격 인상 알림을 켰어요." : "가격 인상 알림을 껐어요.");
+    } catch (e) {
+      showToast(errorMessage(e));
+    }
+  }
+
+  async function lookupOfficialPrice(item) {
+    const brandHome = getBrandInfo(item.brand).home;
+    const url = item.source_url || brandHome;
+    if (!CFG.PRICE_LOOKUP_URL) {
+      return {
+        found: false,
+        url: url,
+        reason: "자동 가격 확인이 아직 연결되지 않았어요. 공식 홈페이지에서 확인한 뒤 직접 입력해 주세요."
+      };
+    }
+    try {
+      const res = await fetch(CFG.PRICE_LOOKUP_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brand: item.brand, name: item.name, spec: item.spec, url: url })
+      });
+      const data = await res.json();
+      if (data && data.found && data.price) {
+        return { found: true, price: Number(data.price), source: data.source || "공식 홈페이지", url: data.source_url || url };
+      }
+      return { found: false, url: data.source_url || url, reason: data.reason || "공식 페이지에서 가격을 찾지 못했어요. 직접 입력해 주세요." };
+    } catch (e) {
+      return { found: false, url, reason: "가격 확인 서버에 연결하지 못했어요. 직접 입력해 주세요." };
+    }
+  }
+
+  function openAlertsModal() {
+    const list = $("alertsModalList");
+    if (!state.alerts.length) {
+      list.innerHTML = `<div class="empty-state"><div class="empty-desc">아직 가격 인상 알림이 없어요.</div></div>`;
+    } else {
+      list.innerHTML = state.alerts.map((a) => `
+        <div style="padding:12px 0; border-bottom:1px solid var(--bg-soft);">
+          ${a.change_pct != null ? `<div class="up" style="font-size:12px; font-weight:700;">▲ +${esc(a.change_pct)}%</div>` : ""}
+          <div style="font-size:14px; margin:4px 0;">${esc(a.title)}</div>
+          ${a.body ? `<div class="card-sub">${esc(a.body)}</div>` : ""}
+          <div class="card-sub">${esc(formatDateTime(a.created_at))}</div>
+        </div>
+      `).join("");
+    }
+    openModal("alertsModal");
+    const unread = state.alerts.filter((a) => !a.read_at).map((a) => a.id);
+    if (unread.length) {
+      sb.from("alerts").update({ read_at: new Date().toISOString() }).in("id", unread).then(() => {
+        state.alerts = state.alerts.map((a) => (unread.includes(a.id) ? { ...a, read_at: new Date().toISOString() } : a));
+        renderAlertsBadge();
+        renderRecentAlerts();
+      });
+    }
+  }
+
+  /* ---------------------------------------------------------------- 탭/이벤트 */
+  function switchTab(tab) {
+    state.tab = tab;
+    document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+    const el = $("tab-" + tab);
+    if (el) el.classList.add("active");
+    document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (tab === "add" && !$("editItemId").value) {
+      renderQuickChips("fBrand", "quickBrandChips");
+    }
+  }
+
+  function bindUi() {
+    $("btnGoogleLogin").addEventListener("click", signInWithGoogle);
+
+    document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+    $("btnRefresh").addEventListener("click", async () => {
+      await loadAll();
+      renderAll();
+      showToast("새로고침했어요.");
+    });
+
+    $("btnAlerts").addEventListener("click", openAlertsModal);
+    $("btnViewAllAlerts").addEventListener("click", openAlertsModal);
+    $("btnCloseAlertsModal").addEventListener("click", () => closeModal("alertsModal"));
+    $("btnCloseConfirm").addEventListener("click", () => closeModal("confirmModal"));
+    $("btnConfirmCancel").addEventListener("click", () => closeModal("confirmModal"));
+    $("btnCloseDocPreview").addEventListener("click", () => closeModal("docPreviewModal"));
+    $("btnCloseExport").addEventListener("click", () => closeModal("exportModal"));
+    $("btnCloseLegal").addEventListener("click", () => {
+      closeModal("legalModal");
+      $("legalFrame").src = "about:blank";
+    });
+    $("btnCloseWishModal").addEventListener("click", () => closeModal("wishModal"));
+    $("btnClosePurchaseModal").addEventListener("click", () => closeModal("purchaseModal"));
+
+    // 모달 바깥을 누르면 닫기
+    document.querySelectorAll(".modal-backdrop").forEach((bd) => {
+      bd.addEventListener("click", (e) => {
+        if (e.target === bd && bd.id !== "confirmModal") bd.classList.remove("open");
+      });
+    });
+
+    // 문서 전체 클릭 위임
+    document.addEventListener("click", (e) => {
+      const goto = e.target.closest("[data-goto]");
+      if (goto) { switchTab(goto.dataset.goto); return; }
+
+      const openItem = e.target.closest("[data-open-item]");
+      if (openItem) { openItemDetail(openItem.dataset.openItem); return; }
+
+      const filterBrand = e.target.closest("[data-filter-brand]");
+      if (filterBrand) {
+        state.brandFilter = filterBrand.dataset.filterBrand;
+        switchTab("vault");
+        renderVault();
+        return;
+      }
+
+      const chip = e.target.closest("[data-brand-filter]");
+      if (chip) {
+        state.brandFilter = chip.dataset.brandFilter;
+        renderVault();
+        return;
+      }
+
+      const quick = e.target.closest("[data-quick-brand]");
+      if (quick) {
+        const target = $(quick.dataset.target);
+        if (target) {
+          target.value = quick.dataset.quickBrand;
+          target.dispatchEvent(new Event("input"));
+          target.focus();
+        }
+        return;
+      }
+
+      const wishToggle = e.target.closest("[data-wish-toggle]");
+      if (wishToggle) {
+        const w = state.wishlist.find((x) => x.id === wishToggle.dataset.wishToggle);
+        if (w) toggleWishAlert(w.id, !(w.alert_enabled !== false));
+        return;
+      }
+
+      const wishMove = e.target.closest("[data-wish-move]");
+      if (wishMove) { openPurchaseModal(wishMove.dataset.wishMove); return; }
+
+      const wishDelete = e.target.closest("[data-wish-delete]");
+      if (wishDelete) {
+        const w = state.wishlist.find((x) => x.id === wishDelete.dataset.wishDelete);
+        if (!w) return;
+        askConfirm({
+          title: "위시리스트에서 빼기",
+          body: `<strong>${esc(w.brand)} ${esc(w.name)}</strong>을(를) 위시리스트에서 뺄까요?`,
+          okLabel: "빼기",
+          onOk: async () => { await deleteWish(w.id); }
+        });
+        return;
+      }
+
+      const docPreview = e.target.closest("[data-doc-preview]");
+      if (docPreview) {
+        $("docPreviewImg").src = docPreview.dataset.docPreview;
+        openModal("docPreviewModal");
+        return;
+      }
+
+      const docDelete = e.target.closest("[data-doc-delete]");
+      if (docDelete) {
+        const docId = docDelete.dataset.docDelete;
+        const itemId = docDelete.dataset.item;
+        askConfirm({
+          title: "서류 삭제",
+          body: "이 영수증·보증서 사진을 삭제할까요? 되돌릴 수 없어요.",
+          okLabel: "삭제",
+          onOk: async () => {
+            const doc = state.docs.find((d) => d.id === docId);
+            const { error } = await sb.from("item_documents").delete().eq("id", docId);
+            if (error) throw error;
+            if (doc && doc.file_path) await removePaths([doc.file_path]);
+            await loadAll();
+            renderAll();
+            openItemDetail(itemId);
+            showToast("삭제했어요.");
+          }
+        });
+        return;
+      }
+
+      const editBtn = e.target.closest("[data-edit-item]");
+      if (editBtn) { startEditItem(editBtn.dataset.editItem); return; }
+
+      const delBtn = e.target.closest("[data-delete-item]");
+      if (delBtn) { deleteItem(delBtn.dataset.deleteItem); return; }
+
+      const legal = e.target.closest("[data-legal]");
+      if (legal) {
+        e.preventDefault();
+        $("legalTitle").textContent = legal.dataset.legal.indexOf("privacy") >= 0 ? "개인정보처리방침" : "이용약관";
+        $("legalFrame").src = legal.dataset.legal;
+        openModal("legalModal");
+        return;
+      }
+
+      const closeBtn = e.target.closest("[data-close]");
+      if (closeBtn) { closeModal(closeBtn.dataset.close); return; }
+    });
+
+    // 키보드 접근
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const t = e.target;
+      if (t && t.matches && t.matches("[data-open-item],[data-filter-brand],[data-export],[role='button']")) {
+        if (t.getAttribute("role") === "button") { e.preventDefault(); t.click(); }
+      }
+    });
+
+    // 정렬
+    $("vaultSort").addEventListener("change", (e) => { state.sortBy = e.target.value; renderVault(); });
+
+    // 숫자 콤마
+    ["fPurchasePrice", "fCurrentPrice", "pPurchasePrice"].forEach((id) => attachCommaFormatter($(id)));
+
+    // 제품 폼 사진
+    $("btnPickPhoto").addEventListener("click", () => $("fPhotoInput").click());
+    $("fPhotoInput").addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      state.formPhotoFile = f;
+      if (state.formPhotoPreviewUrl && state.formPhotoPreviewUrl.startsWith("blob:")) URL.revokeObjectURL(state.formPhotoPreviewUrl);
+      state.formPhotoPreviewUrl = URL.createObjectURL(f);
+      updateFormPhotoPreview();
+    });
+    $("btnClearPhoto").addEventListener("click", () => {
+      state.formPhotoFile = null;
+      state.formPhotoPath = "";
+      state.formPhotoPreviewUrl = "";
+      $("fPhotoInput").value = "";
+      updateFormPhotoPreview();
+    });
+
+    $("itemForm").addEventListener("submit", submitItemForm);
+    $("btnCancelEdit").addEventListener("click", () => { resetItemForm(); switchTab("vault"); });
+
+    // 정가 확인 (등록 폼)
+    $("btnLookupOfficial").addEventListener("click", async () => {
+      const brand = $("fBrand").value.trim();
+      const name = $("fName").value.trim();
+      const spec = $("fSpec").value.trim();
+      const statusEl = $("lookupStatus");
+      if (!brand) { showToast("브랜드를 먼저 입력해 주세요."); return; }
+      statusEl.textContent = `${brand} 공식 홈페이지를 확인하는 중…`;
+
+      const result = await lookupOfficialPrice({
+        brand, name, spec,
+        source_url: $("fSourceUrl").value.trim() || getBrandInfo(brand).home
+      });
+
+      state.formLastChecked = todayStr();
+      if (! $("fSourceUrl").value.trim() && getBrandInfo(brand).home) {
+        $("fSourceUrl").value = getBrandInfo(brand).home;
+      }
+      if (result.found) {
+        $("fCurrentPrice").value = Number(result.price).toLocaleString("ko-KR");
+        state.formSourceType = "공식 홈페이지";
+        statusEl.innerHTML = `<strong class="up">정가 확인: ${esc(fmtKRW(result.price))}</strong>`;
+      } else {
+        state.formSourceType = "직접 입력";
+        statusEl.innerHTML = `${esc(result.reason || "자동 확인이 어려워요. 직접 입력해 주세요.")} ${result.url ? `<a class="source-link" href="${esc(result.url)}" target="_blank" rel="noopener">공식 사이트 ↗</a>` : ""}`;
+      }
+    });
+
+    // 브랜드 자동완성
+    bindBrandSuggest("fBrand", "brandSuggestList", "quickBrandChips");
+    bindBrandSuggest("wBrand", "wishBrandSuggestList", "quickWishBrandChips");
+    renderQuickChips("fBrand", "quickBrandChips");
+    renderQuickChips("wBrand", "quickWishBrandChips");
+
+    // 브랜드를 다른 브랜드로 바꾸면, 남아 있던 카탈로그 가격은 지웁니다.
+    $("fBrand").addEventListener("input", () => {
+      if (state.formCatalogPrice === null) return;
+      const picked = CATALOG.find((it) => it.brand === $("fBrand").value.trim()
+        && Number(it.current_price) === state.formCatalogPrice);
+      if (picked) return;
+      state.formCatalogPrice = null;
+      state.formSourceType = "미확인";
+      state.formLastChecked = "";
+      $("fCurrentPrice").value = "";
+      $("lookupStatus").textContent = "가격을 확인하지 못하면 비워 두세요. 앱은 임의의 가격을 만들지 않습니다.";
+      const hint = $("catalogHint");
+      if (hint) hint.textContent = CATALOG_HINT;
+    });
+
+    // 제품명 카탈로그 자동완성
+    const hintEl = $("catalogHint");
+    if (hintEl) hintEl.textContent = CATALOG_HINT;
+    bindProductSuggest("fName", "fBrand", "productSuggestList", applyCatalogToItemForm);
+    bindProductSuggest("wName", "wBrand", "wishProductSuggestList", applyCatalogToWishForm);
+
+    // 카탈로그 가격을 손으로 고치면 출처는 '직접 입력'으로 바뀝니다.
+    const priceEl = $("fCurrentPrice");
+    if (priceEl) {
+      priceEl.addEventListener("input", () => {
+        const v = parseNumInput(priceEl.value);
+        if (state.formCatalogPrice === null) return;
+        if (v !== state.formCatalogPrice) {
+          state.formSourceType = "직접 입력";
+          state.formLastChecked = "";
+          state.formCatalogPrice = null;
+          $("lookupStatus").textContent = "직접 입력한 가격은 '직접 입력'으로 기록됩니다.";
+        }
+      });
+    }
+
+    // 위시리스트
+    $("btnOpenWishModal").addEventListener("click", () => {
+      renderQuickChips("wBrand", "quickWishBrandChips");
+      openModal("wishModal");
+    });
+    $("btnPickWishPhoto").addEventListener("click", () => $("wPhotoInput").click());
+    $("wPhotoInput").addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      state.wishPhotoFile = f;
+      $("wPhotoPreview").innerHTML = `<img src="${esc(URL.createObjectURL(f))}" alt="위시"/>`;
+    });
+    $("wishForm").addEventListener("submit", addWishlist);
+    $("purchaseForm").addEventListener("submit", completePurchase);
+
+    // 설정
+    $("togglePriceAlert").addEventListener("click", toggleAlertMaster);
+    $("btnExportJson").addEventListener("click", exportBackup);
+    $("btnImportHelp").addEventListener("click", () => {
+      askConfirm({
+        title: "백업 파일 안내",
+        body: `백업은 JSON 파일로 내려받습니다. 사진 파일은 포함되지 않아요.<br/><br/>
+          지금은 <strong>내려받기만</strong> 지원하며, 백업 파일을 다시 앱으로 불러오는 기능은 다음 버전에서 제공할 예정입니다.`,
+        okLabel: "알겠어요",
+        gold: true,
+        onOk: async () => {}
+      });
+    });
+    $("btnLogout").addEventListener("click", () => {
+      askConfirm({
+        title: "로그아웃",
+        body: "이 기기에서 로그아웃할까요? 보석함은 클라우드에 그대로 남아 있어요.",
+        okLabel: "로그아웃",
+        gold: true,
+        onOk: async () => { await signOut(); showToast("로그아웃했어요."); }
+      });
+    });
+    $("btnDeleteAccount").addEventListener("click", deleteAccount);
+
+    // 앱으로 돌아왔을 때 최신 데이터
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && state.user && !state.loading) {
+        loadAll().then(renderAll).catch(() => {});
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------ 시작 */
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+  window.WorthiqueApp = { refresh: () => loadAll().then(renderAll), state };
+})();

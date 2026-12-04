@@ -1,0 +1,20 @@
+{
+  "name": "Worthique (워티크)",
+  "short_name": "Worthique",
+  "description": "사랑하는 것의 가치를 기록하는 보석함",
+  "lang": "ko",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF7F2",
+  "theme_color": "#FAF7F2",
+  "icons": [
+    {
+      "src": "logo.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

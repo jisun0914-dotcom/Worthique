@@ -1,0 +1,17 @@
+{
+  "appId": "app.worthique.mobile",
+  "appName": "Worthique",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#FAF7F2",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "Browser": {
+      "presentationStyle": "popover"
+    }
+  }
+}

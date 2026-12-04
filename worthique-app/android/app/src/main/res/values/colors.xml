@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 워티크 브랜드 컬러 (기획서 1.3 디자인 시스템) -->
+    <color name="colorPrimary">#11100F</color>
+    <color name="colorPrimaryDark">#11100F</color>
+    <color name="colorAccent">#C5A46D</color>
+    <color name="worthiqueIvory">#FAF7F2</color>
+</resources>

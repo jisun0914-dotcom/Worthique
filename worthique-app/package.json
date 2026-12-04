@@ -1,0 +1,24 @@
+{
+  "name": "worthique-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Worthique (워티크) — 모바일 웹 + Capacitor Android",
+  "scripts": {
+    "serve": "npx --yes http-server www -p 5173 -c-1",
+    "cap:sync": "cap sync android",
+    "cap:copy": "cap copy android",
+    "android:open": "cap open android",
+    "android:apk": "cd android && ./gradlew assembleDebug",
+    "android:aab": "cd android && ./gradlew bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/core": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.0.0"
+  }
+}
