@@ -183,7 +183,7 @@
   }
 
   function authRedirectUrl() {
-    if (isNative()) return CFG.NATIVE_REDIRECT_URL || "app.worthique.mobile://login-callback";
+    if (isNative()) return CFG.NATIVE_REDIRECT_URL || "kr.worthique.app://login-callback";
     // index.html 로 열든 폴더 주소로 열든 같은 리디렉션 주소가 되게 합니다.
     const path = window.location.pathname.replace(/index\.html?$/i, "");
     return window.location.origin + path;

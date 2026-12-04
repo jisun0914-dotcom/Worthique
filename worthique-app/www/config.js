@@ -21,10 +21,10 @@ window.WORTHIQUE_CONFIG = {
 
   // 앱 정보
   APP_VERSION: "0.1.0",
-  APP_ID: "app.worthique.mobile",
+  APP_ID: "kr.worthique.app",
   // 안드로이드 구글 로그인 결과를 돌려받는 딥링크
   // Supabase > Authentication > URL Configuration 의 Redirect URLs 에도 같은 값을 넣습니다.
-  NATIVE_REDIRECT_URL: "app.worthique.mobile://login-callback",
+  NATIVE_REDIRECT_URL: "kr.worthique.app://login-callback",
 
   // 약관·처리방침 (앱 안에 포함된 파일)
   PRIVACY_URL: "legal/privacy-policy.html",

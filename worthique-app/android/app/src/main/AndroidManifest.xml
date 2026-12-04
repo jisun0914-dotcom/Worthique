@@ -24,14 +24,14 @@
             </intent-filter>
 
             <!-- 구글 로그인 결과를 돌려받는 딥링크
-                 app.worthique.mobile://login-callback?code=...   (기본)
-                 app.worthique.mobile://auth-callback?code=...    (예전 주소도 함께 허용) -->
+                 kr.worthique.app://login-callback?code=...   (기본)
+                 kr.worthique.app://auth-callback?code=...    (예전 주소도 함께 허용) -->
             <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="app.worthique.mobile" android:host="login-callback" />
-                <data android:scheme="app.worthique.mobile" android:host="auth-callback" />
+                <data android:scheme="kr.worthique.app" android:host="login-callback" />
+                <data android:scheme="kr.worthique.app" android:host="auth-callback" />
             </intent-filter>
 
         </activity>

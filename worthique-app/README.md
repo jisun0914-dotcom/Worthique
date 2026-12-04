@@ -21,7 +21,7 @@ worthique-app/
 ├── supabase/
 │   ├── schema.sql           표·RLS·Storage·계정 삭제 RPC
 │   └── README.md            서버 준비 6단계
-├── android/                 Capacitor 9 Android 프로젝트 (appId app.worthique.mobile)
+├── android/                 Capacitor 9 Android 프로젝트 (appId kr.worthique.app)
 │   └── app/src/main/assets/public/   www 의 사본 (cap sync 가 갱신)
 ├── resources/               앱 아이콘·스플래시 원본과 생성 스크립트
 ├── package.json
@@ -70,13 +70,13 @@ Supabase > Authentication > URL Configuration > **Redirect URLs** 에 아래 세
 ```
 https://jisun0914-dotcom.github.io/Worthique/**
 http://localhost:5173/**
-app.worthique.mobile://login-callback
+kr.worthique.app://login-callback
 ```
 
 - **Site URL** 은 `https://jisun0914-dotcom.github.io/Worthique/` 로 두면 됩니다(이미 GitHub Pages 가 켜져 있음).
 - Google Cloud Console 의 **승인된 리디렉션 URI** 에는 Supabase 콜백 하나만 넣습니다:
   `https://aitzwkshtgmvoyympoep.supabase.co/auth/v1/callback`
-- 안드로이드 앱은 `app.worthique.mobile://login-callback` 로 돌아옵니다
+- 안드로이드 앱은 `kr.worthique.app://login-callback` 로 돌아옵니다
   (`auth-callback` 주소도 매니페스트에서 함께 받도록 해 두었습니다).
 
 ## 3. 웹에서 먼저 확인하기
@@ -102,7 +102,7 @@ npm run serve        # http://localhost:5173
 4. Authentication → URL Configuration 의 Redirect URLs 에 추가
    - `http://localhost:5173/**`
    - `https://<실제 도메인>/**`
-   - `app.worthique.mobile://login-callback` ← 안드로이드 앱 로그인 복귀
+   - `kr.worthique.app://login-callback` ← 안드로이드 앱 로그인 복귀
 5. Project Settings → API 의 URL·키 확인 (이미 `www/config.js` 에 들어 있음)
 6. 안드로이드: `npx cap sync android`
 
@@ -176,7 +176,7 @@ python3 resources/generate-icons.py
   PDF 는 원본 그대로 올립니다(5MB 제한).
 - **정직한 가격**: 자동 조회가 없거나 실패하면 빈칸으로 두고 직접 입력을 안내합니다. 임의 가격을 만들지 않습니다.
 - **계정 삭제**: 사진 → `auth.users` 행 순서로 지우고, 나머지 표는 `on delete cascade` 로 함께 사라집니다.
-- **딥링크 로그인**: 웹은 같은 창 리디렉션, 앱은 `app.worthique.mobile://login-callback` 로 돌아옵니다
+- **딥링크 로그인**: 웹은 같은 창 리디렉션, 앱은 `kr.worthique.app://login-callback` 로 돌아옵니다
   (`AndroidManifest.xml` 의 intent-filter + `@capacitor/app`).
 - **오프라인**: 마지막으로 받은 데이터를 화면에 유지합니다. 서버 쓰기는 실패 시 토스트로 알립니다.
 

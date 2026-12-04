@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Worthique</string>
     <string name="title_activity_main">Worthique</string>
-    <string name="package_name">app.worthique.mobile</string>
-    <string name="custom_url_scheme">app.worthique.mobile</string>
+    <string name="package_name">kr.worthique.app</string>
+    <string name="custom_url_scheme">kr.worthique.app</string>
 </resources>

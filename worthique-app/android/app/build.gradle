@@ -19,10 +19,10 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "app.worthique.mobile"
+    namespace = "kr.worthique.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "app.worthique.mobile"
+        applicationId "kr.worthique.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

@@ -1,4 +1,4 @@
-package app.worthique.mobile;
+package kr.worthique.app;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
