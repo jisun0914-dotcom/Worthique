@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#FAF7F2" />
+  <meta name="color-scheme" content="light" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>Worthique (워티크)</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="apple-touch-icon" href="logo.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Worthique" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ====================================================================
+       부팅 (세션 확인 중)
+       ==================================================================== -->
+  <div class="boot-screen" id="bootScreen">
+    <div class="boot-mark"><img src="logo.png" alt="Worthique" /></div>
+    <div class="boot-text">보석함을 여는 중…</div>
+  </div>
+
+  <!-- ====================================================================
+       설정 안내 (Supabase 키가 아직 없을 때)
+       ==================================================================== -->
+  <section class="auth-screen hidden" id="setupScreen">
+    <div class="auth-inner">
+      <div class="auth-mark"><img src="logo.png" alt="Worthique" /></div>
+      <h1 class="auth-title">Worthique</h1>
+      <div class="auth-sub">워티크</div>
+      <p class="auth-slogan">The Value of What You Love.</p>
+
+      <p class="auth-lead">
+        아직 Supabase 주소와 키가 연결되지 않았어요.<br />
+        <strong>www/config.js</strong> 두 줄을 채우면 바로 시작할 수 있습니다.
+      </p>
+
+      <div class="card" style="text-align:left;">
+        <div class="card-title" style="margin-bottom:8px;">연결 방법</div>
+        <div style="font-size:13px; line-height:1.7; color:var(--text-sub);">
+          1. <strong>supabase/README.md</strong> 대로 프로젝트를 만들고 <strong>schema.sql</strong> 을 실행<br />
+          2. 대시보드 → Project Settings → API 에서 <strong>URL</strong> 과 <strong>anon public</strong> 키 복사<br />
+          3. <strong>www/config.js</strong> 의 <code>SUPABASE_URL</code>, <code>SUPABASE_ANON_KEY</code> 에 붙여 넣기<br />
+          4. 안드로이드 앱이면 <code>npx cap sync android</code> 로 다시 복사
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================
+       로그인
+       ==================================================================== -->
+  <section class="auth-screen hidden" id="authScreen">
+    <div class="auth-inner">
+      <div class="auth-mark"><img src="logo.png" alt="Worthique" /></div>
+      <h1 class="auth-title">Worthique</h1>
+      <div class="auth-sub">워티크</div>
+      <p class="auth-slogan">The Value of What You Love.</p>
+
+      <p class="auth-lead">
+        사랑해서 산 물건이 지금 얼마의 가치인지,<br />
+        공식 정가로 조용히 기록하는 보석함.
+      </p>
+
+      <button class="btn-google" id="btnGoogleLogin" type="button">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#4285F4" d="M45.1 24.5c0-1.6-.14-3.1-.4-4.5H24v8.5h11.8c-.5 2.7-2.05 5-4.4 6.6v5.5h7.1c4.2-3.9 6.6-9.6 6.6-16.1z"/>
+          <path fill="#34A853" d="M24 46c6 0 11-2 14.6-5.4l-7.1-5.5c-2 1.35-4.5 2.15-7.5 2.15-5.8 0-10.7-3.9-12.5-9.1H4.2v5.7C7.8 41.1 15.3 46 24 46z"/>
+          <path fill="#FBBC05" d="M11.5 28.15c-.45-1.35-.7-2.8-.7-4.15s.25-2.8.7-4.15v-5.7H4.2C2.8 17.1 2 20.4 2 24s.8 6.9 2.2 9.85l7.3-5.7z"/>
+          <path fill="#EA4335" d="M24 10.85c3.3 0 6.2 1.15 8.5 3.35l6.3-6.3C35 4.3 30 2 24 2 15.3 2 7.8 6.9 4.2 14.15l7.3 5.7c1.8-5.2 6.7-9 12.5-9z"/>
+        </svg>
+        Google로 계속하기
+      </button>
+
+      <div class="auth-error hidden" id="authError"></div>
+
+      <p class="auth-note">
+        로그인하면 보석함이 클라우드에 안전하게 저장되고,<br />
+        기기를 바꿔도 그대로 이어집니다.
+      </p>
+
+      <div class="auth-legal">
+        <a href="legal/privacy-policy.html" data-legal="legal/privacy-policy.html">개인정보처리방침</a>
+        <a href="legal/terms-of-service.html" data-legal="legal/terms-of-service.html">이용약관</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================
+       본 화면
+       ==================================================================== -->
+  <div class="hidden" id="appShell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-lockup">
+          <div class="brand-logo" aria-hidden="true" style="border:none; overflow:hidden; background:transparent;">
+            <img src="logo.png" alt="Worthique" style="width:100%; height:100%; object-fit:cover; display:block;" />
+          </div>
+          <div>
+            <div class="brand-title-row">
+              <h1 class="brand-title">Worthique</h1>
+              <span class="brand-subtitle">워티크</span>
+            </div>
+            <div class="brand-slogan">The Value of What You Love.</div>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button class="icon-btn" id="btnRefresh" aria-label="새로고침" title="새로고침">↻</button>
+          <button class="icon-btn" id="btnAlerts" aria-label="가격 인상 알림">
+            🔔
+            <span class="badge-dot" id="alertBadge" style="display:none;">0</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- 1. 자산현황 -->
+      <section id="tab-overview" class="tab-pane active">
+        <div class="dashboard-grid">
+          <div>
+            <div class="card">
+              <div class="hero-label" id="heroBasisLabel">현재 공식 정가 합계</div>
+              <div class="hero-value num" id="heroTotal">0원</div>
+              <div class="hero-diff flat-pill num" id="heroDiff">등록된 제품이 없습니다</div>
+              <div class="hero-metrics">
+                <div>
+                  <span class="metric-label">총 구매금액</span>
+                  <span class="metric-val num" id="metricPurchase">0원</span>
+                </div>
+                <div>
+                  <span class="metric-label">보유 제품</span>
+                  <span class="metric-val num" id="metricCount">0점</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">정가 추이</h2>
+                  <div class="card-sub">구매가(점선)와 확인된 정가</div>
+                </div>
+              </div>
+              <div id="portfolioChart"></div>
+            </div>
+
+            <div class="card" id="recentAlertsCard" style="display:none;">
+              <div class="card-header">
+                <h2 class="card-title">최근 가격 인상 알림</h2>
+                <button class="btn btn-outline btn-sm" id="btnViewAllAlerts">전체 보기</button>
+              </div>
+              <div id="recentAlertsList"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">가장 많이 오른 TOP 3</h2>
+                  <div class="card-sub">구매가 대비 정가 상승률 기준</div>
+                </div>
+                <button class="btn btn-outline btn-sm" data-goto="vault">전체 보기</button>
+              </div>
+              <div class="items-grid" id="overviewTopList"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">브랜드별 합계</h2>
+                  <div class="card-sub">현재 공식 정가 기준</div>
+                </div>
+              </div>
+              <div id="overviewBrandSummary"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 나의 보석함 -->
+      <section id="tab-vault" class="tab-pane">
+        <div class="chips-scroll" id="brandFilterChips"></div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <span class="card-sub num" id="vaultCountText">보유 제품 0점</span>
+          <select class="form-select" id="vaultSort" style="width:auto; padding:6px 10px; font-size:12px;">
+            <option value="return">많이 오른순 (%)</option>
+            <option value="recent">최근 구매순</option>
+            <option value="price">현재가순</option>
+          </select>
+        </div>
+        <div class="items-grid" id="vaultList"></div>
+      </section>
+
+      <!-- 3. 위시리스트 -->
+      <section id="tab-wish" class="tab-pane">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px;">
+          <div>
+            <h2 class="card-title" style="margin:0;">위시리스트</h2>
+            <div class="card-sub">정가 인상 소식을 받고 싶은 제품을 가볍게 담아두세요.</div>
+          </div>
+          <button class="btn btn-gold btn-sm" id="btnOpenWishModal">+ 추가</button>
+        </div>
+        <div class="items-grid" id="wishList"></div>
+      </section>
+
+      <!-- 4. 제품등록 -->
+      <section id="tab-add" class="tab-pane">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title" id="formTitle">새 제품 등록</h2>
+          </div>
+
+          <form id="itemForm">
+            <input type="hidden" id="editItemId" value="" />
+
+            <div class="form-group">
+              <label class="form-label" for="fBrand">브랜드</label>
+              <div class="brand-suggest">
+                <input class="form-input" id="fBrand" placeholder="브랜드 입력 또는 아래에서 선택" autocomplete="off" required />
+                <div class="suggest-list" id="brandSuggestList"></div>
+              </div>
+              <div class="chips-scroll" id="quickBrandChips" style="margin-top:8px; margin-bottom:0; padding-bottom:2px;"></div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="fName">제품명</label>
+                <input class="form-input" id="fName" placeholder="예: 러브 브레이슬릿" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="fSpec">스펙</label>
+                <input class="form-input" id="fSpec" placeholder="예: 17호 핑골 4다이아" />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="fPurchaseDate">구매일</label>
+                <input class="form-input" id="fPurchaseDate" type="date" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="fPurchasePrice">구매가격 (원)</label>
+                <input class="form-input num" id="fPurchasePrice" inputmode="numeric" placeholder="9,800,000" required />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="fPurchasePlace">구매처</label>
+                <input class="form-input" id="fPurchasePlace" placeholder="예: 갤러리아 압구정" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="fMemo">메모</label>
+                <input class="form-input" id="fMemo" placeholder="예: 크리스마스 선물" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">사진</label>
+              <div class="photo-upload-box">
+                <div class="photo-preview" id="fPhotoPreview">사진 없음</div>
+                <div>
+                  <input type="file" id="fPhotoInput" accept="image/*" style="display:none;" />
+                  <button type="button" class="btn btn-outline btn-sm" id="btnPickPhoto">사진 선택</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnClearPhoto" style="display:none; margin-left:4px;">삭제</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="lookup-box">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                <span style="font-size:13px; font-weight:700;">현재 공식 정가</span>
+                <button type="button" class="btn btn-gold btn-sm" id="btnLookupOfficial">정가 확인</button>
+              </div>
+              <input class="form-input" id="fSourceUrl" placeholder="공식 제품 URL (선택)" style="font-size:12px; padding:8px 10px; margin-bottom:8px;" />
+              <input class="form-input num" id="fCurrentPrice" inputmode="numeric" placeholder="현재 공식 판매가격 (원) — 확인 불가 시 직접 입력" />
+              <div class="lookup-status" id="lookupStatus">
+                가격을 확인하지 못하면 비워 두세요. 앱은 임의의 가격을 만들지 않습니다.
+              </div>
+            </div>
+
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="btn btn-outline" id="btnCancelEdit" style="display:none; width:34%;">취소</button>
+              <button type="submit" class="btn btn-primary" id="btnSubmitItem">보석함에 등록하기</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- 5. 설정 / 계정 -->
+      <section id="tab-settings" class="tab-pane">
+        <div class="card">
+          <div class="account-row">
+            <div class="account-avatar" id="accountAvatar">W</div>
+            <div style="min-width:0;">
+              <div style="font-size:15px; font-weight:700;" id="accountName">워티크 사용자</div>
+              <div class="card-sub" id="accountEmail" style="word-break:break-all;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header" style="margin-bottom:4px;">
+            <h2 class="card-title">알림</h2>
+          </div>
+          <div class="switch-row">
+            <div>
+              <div style="font-size:14px; font-weight:600;">가격 인상 알림</div>
+              <div class="card-sub">담아 둔 제품의 정가가 오르면 앱 알림함에 기록합니다.</div>
+            </div>
+            <button class="toggle-btn on" id="togglePriceAlert" aria-label="가격 인상 알림 토글"></button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header" style="margin-bottom:4px;">
+            <h2 class="card-title">데이터</h2>
+          </div>
+          <div class="link-row" id="btnExportJson" role="button" tabindex="0">
+            <span>데이터 백업 (JSON)</span>
+            <span class="chev">↓</span>
+          </div>
+          <div class="link-row" id="btnImportHelp" role="button" tabindex="0">
+            <span>백업 파일 안내</span>
+            <span class="chev">›</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header" style="margin-bottom:4px;">
+            <h2 class="card-title">공식 한국 홈페이지</h2>
+          </div>
+          <div id="brandLinksWrap"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header" style="margin-bottom:4px;">
+            <h2 class="card-title">계정</h2>
+          </div>
+          <div class="link-row" id="btnLogout" role="button" tabindex="0">
+            <span>로그아웃</span>
+            <span class="chev">›</span>
+          </div>
+          <div class="link-row danger" id="btnDeleteAccount" role="button" tabindex="0">
+            <span>계정 삭제</span>
+            <span class="chev">›</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header" style="margin-bottom:4px;">
+            <h2 class="card-title">정보</h2>
+          </div>
+          <a class="link-row" href="legal/privacy-policy.html" data-legal="legal/privacy-policy.html">
+            <span>개인정보처리방침</span><span class="chev">›</span>
+          </a>
+          <a class="link-row" href="legal/terms-of-service.html" data-legal="legal/terms-of-service.html">
+            <span>이용약관</span><span class="chev">›</span>
+          </a>
+          <div class="link-row" style="cursor:default;">
+            <span>버전</span><span class="card-sub num" id="appVersion">0.1.0</span>
+          </div>
+        </div>
+
+        <p style="font-size:11.5px; line-height:1.65; color:var(--text-muted); padding:0 4px 8px; word-break:keep-all;">
+          Worthique는 각 브랜드와 제휴·후원 관계가 없습니다. 모든 브랜드명은 제품 식별 목적으로만 사용됩니다.
+          표시되는 가격은 각 브랜드 공식 홈페이지 기준이며, 실제 판매가와 다를 수 있습니다.
+        </p>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-tab="overview">
+        <span class="nav-icon">📈</span>
+        <span>자산현황</span>
+      </button>
+      <button class="nav-btn" data-tab="vault">
+        <span class="nav-icon">💎</span>
+        <span>나의 보석함</span>
+      </button>
+      <button class="nav-btn" data-tab="wish">
+        <span class="nav-icon">🤍</span>
+        <span>위시리스트</span>
+      </button>
+      <button class="nav-btn" data-tab="add">
+        <span class="nav-icon">➕</span>
+        <span>제품등록</span>
+      </button>
+      <button class="nav-btn" data-tab="settings">
+        <span class="nav-icon">⚙️</span>
+        <span>설정</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ====================================================================
+       모달들
+       ==================================================================== -->
+  <div class="modal-backdrop" id="detailModal">
+    <div class="modal-sheet" id="detailModalBody"></div>
+  </div>
+
+  <div class="modal-backdrop" id="wishModal">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 class="card-title" style="margin:0;">위시리스트 추가</h3>
+        <button class="modal-close" id="btnCloseWishModal" type="button">✕</button>
+      </div>
+      <form id="wishForm">
+        <div class="form-group">
+          <label class="form-label" for="wBrand">브랜드</label>
+          <div class="brand-suggest">
+            <input class="form-input" id="wBrand" placeholder="브랜드 입력 또는 아래에서 선택" autocomplete="off" required />
+            <div class="suggest-list" id="wishBrandSuggestList"></div>
+          </div>
+          <div class="chips-scroll" id="quickWishBrandChips" style="margin-top:8px; margin-bottom:0; padding-bottom:2px;"></div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="wName">제품명</label>
+            <input class="form-input" id="wName" placeholder="예: 알함브라 펜던트" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="wSpec">스펙</label>
+            <input class="form-input" id="wSpec" placeholder="선택 입력" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">사진</label>
+          <div class="photo-upload-box">
+            <div class="photo-preview" id="wPhotoPreview">사진 없음</div>
+            <div>
+              <input type="file" id="wPhotoInput" accept="image/*" style="display:none;" />
+              <button type="button" class="btn btn-outline btn-sm" id="btnPickWishPhoto">사진 선택</button>
+            </div>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">위시리스트에 담기</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="purchaseModal">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 class="card-title" style="margin:0;">구매 완료</h3>
+        <button class="modal-close" id="btnClosePurchaseModal" type="button">✕</button>
+      </div>
+      <p class="card-sub" id="purchaseItemName" style="margin-bottom:14px;"></p>
+      <form id="purchaseForm">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="pPurchaseDate">구매일</label>
+            <input class="form-input" id="pPurchaseDate" type="date" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pPurchasePrice">구매가격 (원)</label>
+            <input class="form-input num" id="pPurchasePrice" inputmode="numeric" placeholder="9,800,000" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="pPurchasePlace">구매처</label>
+          <input class="form-input" id="pPurchasePlace" placeholder="예: 갤러리아 압구정" />
+        </div>
+        <button type="submit" class="btn btn-primary">보석함으로 옮기기</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="docPreviewModal">
+    <div class="modal-sheet" style="max-width:540px; text-align:center;">
+      <div class="modal-head">
+        <h3 class="card-title" style="margin:0;">영수증 · 보증서</h3>
+        <button class="modal-close" id="btnCloseDocPreview" type="button">✕</button>
+      </div>
+      <img id="docPreviewImg" src="" alt="영수증·보증서" style="width:100%; max-height:66vh; object-fit:contain; border-radius:12px; background:var(--bg);" />
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="alertsModal">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 class="card-title" style="margin:0;">가격 인상 알림</h3>
+        <button class="modal-close" id="btnCloseAlertsModal" type="button">✕</button>
+      </div>
+      <div id="alertsModalList"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 class="card-title" style="margin:0;" id="confirmTitle">확인</h3>
+        <button class="modal-close" id="btnCloseConfirm" type="button">✕</button>
+      </div>
+      <div id="confirmBody" style="font-size:13.5px; line-height:1.65; color:var(--text-sub);"></div>
+      <div style="display:flex; gap:8px; margin-top:18px;">
+        <button class="btn btn-outline" id="btnConfirmCancel" style="flex:1;">취소</button>
+        <button class="btn btn-danger" id="btnConfirmOk" style="flex:1;">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="legalModal">
+    <div class="modal-sheet" style="max-width:760px; padding-bottom:18px;">
+      <div class="modal-head">
+        <h3 class="card-title" style="margin:0;" id="legalTitle">약관</h3>
+        <button class="modal-close" id="btnCloseLegal" type="button">✕</button>
+      </div>
+      <iframe id="legalFrame" title="약관" style="width:100%; height:68vh; border:0; border-radius:12px; background:#fff;"></iframe>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="exportModal">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 class="card-title" style="margin:0;">데이터 백업</h3>
+        <button class="modal-close" id="btnCloseExport" type="button">✕</button>
+      </div>
+      <div id="exportBody" style="font-size:13px; line-height:1.6; color:var(--text-sub);"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="vendor/supabase.js"></script>
+  <script src="config.js"></script>
+  <script src="brands.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
