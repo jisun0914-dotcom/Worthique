@@ -424,11 +424,23 @@
     }
   }
 
+  /* 사진 값은 두 가지 형태일 수 있습니다.
+     · Storage 경로  : {user_id}/items/{id}/cover.jpg  → 1시간 서명 URL 로 변환해서 표시
+     · 바로 쓰는 주소 : data:image/jpeg;base64,... / https://...  → 그대로 표시
+     (실물 사진을 Storage 없이 DB 컬럼에 담은 경우가 두 번째입니다) */
+  function isDirectPhotoSrc(path) {
+    return typeof path === "string" && /^(data:image\/|https?:\/\/|blob:)/i.test(path);
+  }
+
   async function refreshSignedUrls(extraPaths) {
-    const paths = new Set(extraPaths || []);
-    state.items.forEach((i) => i.photo_path && paths.add(i.photo_path));
-    state.wishlist.forEach((w) => w.photo_path && paths.add(w.photo_path));
-    state.docs.forEach((d) => d.file_path && paths.add(d.file_path));
+    const paths = new Set();
+    const add = (p) => {
+      if (p && !isDirectPhotoSrc(p)) paths.add(p);
+    };
+    (extraPaths || []).forEach(add);
+    state.items.forEach((i) => add(i.photo_path));
+    state.wishlist.forEach((w) => add(w.photo_path));
+    state.docs.forEach((d) => add(d.file_path));
 
     const missing = [...paths].filter((p) => !state.urls[p]);
     for (let i = 0; i < missing.length; i += 50) {
@@ -443,6 +455,7 @@
 
   function photoUrl(path) {
     if (!path) return "";
+    if (isDirectPhotoSrc(path)) return path;
     return state.urls[path] || "";
   }
 
@@ -495,7 +508,7 @@
   }
 
   async function removePaths(paths) {
-    const list = (paths || []).filter(Boolean);
+    const list = (paths || []).filter((p) => p && !isDirectPhotoSrc(p));
     if (!list.length) return;
     try { await sb.storage.from(BUCKET).remove(list); } catch (e) {}
     list.forEach((p) => delete state.urls[p]);
