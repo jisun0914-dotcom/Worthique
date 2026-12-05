@@ -29,7 +29,6 @@
     wishlist: [],
     docs: [],
     history: [],
-    alerts: [],
     urls: {},              // storage path → signed URL
     tab: "overview",
     brandFilter: "전체",
@@ -1023,7 +1022,6 @@
     state.wishlist = [];
     state.docs = [];
     state.history = [];
-    state.alerts = [];
     state.urls = {};
     showAuth();
   }
@@ -1034,23 +1032,21 @@
     state.loading = true;
     try {
       const uid = state.user.id;
-      const [itemsRes, wishRes, docsRes, histRes, alertsRes, profileRes] = await Promise.all([
+      const [itemsRes, wishRes, docsRes, histRes, profileRes] = await Promise.all([
         sb.from("items").select("*").order("purchase_date", { ascending: false }).order("created_at", { ascending: false }),
         sb.from("wishlist").select("*").order("created_at", { ascending: false }),
         sb.from("item_documents").select("*").order("created_at", { ascending: true }),
         sb.from("price_history").select("*").order("recorded_on", { ascending: true }).order("created_at", { ascending: true }),
-        sb.from("alerts").select("*").order("created_at", { ascending: false }).limit(50),
         sb.from("profiles").select("*").eq("id", uid).maybeSingle()
       ]);
 
-      const firstError = [itemsRes, wishRes, docsRes, histRes, alertsRes, profileRes].find((r) => r.error);
+      const firstError = [itemsRes, wishRes, docsRes, histRes, profileRes].find((r) => r.error);
       if (firstError) throw firstError.error;
 
       state.items = itemsRes.data || [];
       state.wishlist = wishRes.data || [];
       state.docs = docsRes.data || [];
       state.history = histRes.data || [];
-      state.alerts = alertsRes.data || [];
 
       if (profileRes.data) {
         state.profile = profileRes.data;
@@ -1059,7 +1055,7 @@
         const { data: created } = await sb.from("profiles")
           .upsert({ id: uid, nickname: nick || "워티크 사용자" }, { onConflict: "id" })
           .select().maybeSingle();
-        state.profile = created || { id: uid, nickname: nick, alert_master: true };
+        state.profile = created || { id: uid, nickname: nick };
       }
 
       await refreshSignedUrls();
@@ -1167,7 +1163,6 @@
     renderVault();
     renderWishlist();
     renderSettings();
-    renderAlertsBadge();
   }
 
   function renderAccount() {
@@ -1231,7 +1226,6 @@
 
     renderPortfolioChart();
     renderOverviewHighlights();
-    renderRecentAlerts();
   }
 
   function buildPortfolioSeries() {
@@ -1454,29 +1448,6 @@
     }).join("");
   }
 
-  function renderRecentAlerts() {
-    const alerts = state.alerts;
-    const card = $("recentAlertsCard");
-    const list = $("recentAlertsList");
-    if (!alerts.length) { card.style.display = "none"; return; }
-    card.style.display = "block";
-    list.innerHTML = alerts.slice(0, 3).map((a) => `
-      <div style="padding:8px 0; border-bottom:1px solid var(--bg-soft); font-size:13px;">
-        ${a.change_pct != null ? `<div class="up" style="font-weight:700;">▲ +${esc(a.change_pct)}% 가격 인상</div>` : ""}
-        <div style="margin-top:2px;">${esc(a.title)}</div>
-        ${a.body ? `<div class="card-sub" style="margin-top:2px;">${esc(a.body)}</div>` : ""}
-        <div class="card-sub" style="margin-top:2px;">${esc(formatDateTime(a.created_at))}</div>
-      </div>
-    `).join("");
-  }
-
-  function renderAlertsBadge() {
-    const unread = state.alerts.filter((a) => !a.read_at).length;
-    const badge = $("alertBadge");
-    badge.textContent = unread;
-    badge.style.display = unread > 0 ? "flex" : "none";
-  }
-
   function renderVault() {
     const items = state.items;
     const chipsWrap = $("brandFilterChips");
@@ -1561,9 +1532,6 @@
   }
 
   function renderSettings() {
-    const alertOn = !state.profile || state.profile.alert_master !== false;
-    $("togglePriceAlert").classList.toggle("on", alertOn);
-
     $("brandLinksWrap").innerHTML = BRANDS.map((b) => `
       <div class="switch-row" style="padding:10px 0;">
         <div style="min-width:0;">
@@ -1751,23 +1719,6 @@
       last_checked: today
     }).eq("id", item.id);
     if (uErr) throw uErr;
-
-    const alertsOn = !state.profile || state.profile.alert_master !== false;
-    const old = item.current_price;
-    if (alertsOn && old != null && Number(price) > Number(old)) {
-      const diff = Number(price) - Number(old);
-      const pct = old > 0 ? ((diff / old) * 100).toFixed(1) : "0.0";
-      // 알림 기록은 실패해도 가격 저장 자체는 유지합니다.
-      try {
-        await sb.from("alerts").insert({
-          user_id: uid,
-          item_id: item.id,
-          title: `${item.brand} ${item.name} 정가가 ${fmtKRW(old)} → ${fmtKRW(price)} 으로 올랐어요.`,
-          body: `+${fmtSignedKRW(diff)} (+${pct}%) · ${source || "직접 입력"}`,
-          change_pct: Number(pct)
-        });
-      } catch (e) { /* 알림함 기록 실패는 무시 */ }
-    }
   }
 
   async function addDocument(item, file, docType) {
@@ -2379,7 +2330,6 @@
       item_documents: state.docs,
       wishlist: state.wishlist,
       price_history: state.history,
-      alerts: state.alerts,
       note: "사진 파일은 백업에 포함되지 않습니다. 사진은 앱의 보석함에서 확인해 주세요."
     };
     const json = JSON.stringify(backup, null, 2);
@@ -2450,26 +2400,11 @@
         state.wishlist = [];
         state.docs = [];
         state.history = [];
-        state.alerts = [];
         state.urls = {};
         showAuth();
         showToast("계정과 데이터를 삭제했어요.");
       }
     });
-  }
-
-  async function toggleAlertMaster() {
-    if (!state.user) return;
-    const next = !(state.profile && state.profile.alert_master !== false);
-    try {
-      const { error } = await sb.from("profiles").upsert({ id: state.user.id, alert_master: next }, { onConflict: "id" });
-      if (error) throw error;
-      state.profile = { ...(state.profile || { id: state.user.id }), alert_master: next };
-      renderSettings();
-      showToast(next ? "가격 인상 알림을 켰어요." : "가격 인상 알림을 껐어요.");
-    } catch (e) {
-      showToast(errorMessage(e));
-    }
   }
 
   async function lookupOfficialPrice(item) {
@@ -2576,31 +2511,6 @@
       return { found: false, url: data.source_url || url, reason: data.reason || "공식 페이지에서 가격을 찾지 못했어요. 직접 입력해 주세요." };
     } catch (e) {
       return { found: false, url, reason: "가격 확인 서버에 연결하지 못했어요. 직접 입력해 주세요." };
-    }
-  }
-
-  function openAlertsModal() {
-    const list = $("alertsModalList");
-    if (!state.alerts.length) {
-      list.innerHTML = `<div class="empty-state"><div class="empty-desc">아직 가격 인상 알림이 없어요.</div></div>`;
-    } else {
-      list.innerHTML = state.alerts.map((a) => `
-        <div style="padding:12px 0; border-bottom:1px solid var(--bg-soft);">
-          ${a.change_pct != null ? `<div class="up" style="font-size:12px; font-weight:700;">▲ +${esc(a.change_pct)}%</div>` : ""}
-          <div style="font-size:14px; margin:4px 0;">${esc(a.title)}</div>
-          ${a.body ? `<div class="card-sub">${esc(a.body)}</div>` : ""}
-          <div class="card-sub">${esc(formatDateTime(a.created_at))}</div>
-        </div>
-      `).join("");
-    }
-    openModal("alertsModal");
-    const unread = state.alerts.filter((a) => !a.read_at).map((a) => a.id);
-    if (unread.length) {
-      sb.from("alerts").update({ read_at: new Date().toISOString() }).in("id", unread).then(() => {
-        state.alerts = state.alerts.map((a) => (unread.includes(a.id) ? { ...a, read_at: new Date().toISOString() } : a));
-        renderAlertsBadge();
-        renderRecentAlerts();
-      });
     }
   }
 
@@ -2768,9 +2678,6 @@
 
     document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 
-    $("btnAlerts").addEventListener("click", openAlertsModal);
-    $("btnViewAllAlerts").addEventListener("click", openAlertsModal);
-    $("btnCloseAlertsModal").addEventListener("click", () => closeModal("alertsModal"));
     $("btnCloseConfirm").addEventListener("click", () => closeModal("confirmModal"));
     $("btnConfirmCancel").addEventListener("click", () => closeModal("confirmModal"));
     $("btnCloseDocPreview").addEventListener("click", () => closeModal("docPreviewModal"));
@@ -3025,7 +2932,6 @@
     $("purchaseForm").addEventListener("submit", completePurchase);
 
     // 설정
-    $("togglePriceAlert").addEventListener("click", toggleAlertMaster);
     $("btnExportJson").addEventListener("click", exportBackup);
     $("btnImportHelp").addEventListener("click", () => {
       askConfirm({

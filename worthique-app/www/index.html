@@ -122,12 +122,6 @@
             <div class="brand-slogan">Beyond Luxury, Into Assets.</div>
           </div>
         </div>
-        <div style="display:flex; align-items:center; gap:8px;">
-          <button class="icon-btn" id="btnAlerts" aria-label="가격 인상 알림">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.9 9.9a5.1 5.1 0 0 1 10.2 0c0 3.3.6 4.9 1.5 5.9H5.4c.9-1 1.5-2.6 1.5-5.9z"/><path d="M10.2 18.6a1.9 1.9 0 0 0 3.6 0"/></svg>
-            <span class="badge-dot" id="alertBadge" style="display:none;">0</span>
-          </button>
-        </div>
       </div>
     </header>
 
@@ -160,14 +154,6 @@
                 </div>
               </div>
               <div id="portfolioChart"></div>
-            </div>
-
-            <div class="card" id="recentAlertsCard" style="display:none;">
-              <div class="card-header">
-                <h2 class="card-title">최근 가격 인상 알림</h2>
-                <button class="btn btn-outline btn-sm" id="btnViewAllAlerts">전체 보기</button>
-              </div>
-              <div id="recentAlertsList"></div>
             </div>
           </div>
 
@@ -382,19 +368,6 @@
 
         <div class="card">
           <div class="card-header" style="margin-bottom:4px;">
-            <h2 class="card-title">알림</h2>
-          </div>
-          <div class="switch-row">
-            <div>
-              <div style="font-size:14px; font-weight:600;">가격 인상 알림</div>
-              <div class="card-sub">담아 둔 제품의 정가가 오르면 앱 알림함에 기록합니다.</div>
-            </div>
-            <button class="toggle-btn on" id="togglePriceAlert" aria-label="가격 인상 알림 토글"></button>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header" style="margin-bottom:4px;">
             <h2 class="card-title">데이터</h2>
           </div>
           <div class="link-row" id="btnExportJson" role="button" tabindex="0">
@@ -571,16 +544,6 @@
     </div>
   </div>
 
-  <div class="modal-backdrop" id="alertsModal">
-    <div class="modal-sheet">
-      <div class="modal-head">
-        <h3 class="card-title" style="margin:0;">가격 인상 알림</h3>
-        <button class="modal-close" id="btnCloseAlertsModal" type="button">✕</button>
-      </div>
-      <div id="alertsModalList"></div>
-    </div>
-  </div>
-
   <div class="modal-backdrop" id="confirmModal">
     <div class="modal-sheet">
       <div class="modal-head">
@@ -658,6 +621,6 @@
   <script src="config.js"></script>
   <script src="brands.js"></script>
   <script src="catalog.js?v=20261206-01"></script>
-  <script src="app.js?v=20261206-09"></script>
+  <script src="app.js?v=20261206-10"></script>
 </body>
 </html>
