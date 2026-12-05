@@ -230,36 +230,6 @@
 
       <!-- 4. 제품등록 -->
       <section id="tab-add" class="tab-pane">
-        <!-- 사진 · 영수증 AI 자동 인식 -->
-        <div class="ai-capture" id="aiCaptureCard">
-          <button class="ai-capture-btn" id="btnAiCapture" type="button">
-            <span class="ai-capture-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M3.7 8.8a2.1 2.1 0 0 1 2.1-2.1h1.5l1.1-1.6a1.3 1.3 0 0 1 1.1-.6h5a1.3 1.3 0 0 1 1.1.6l1.1 1.6h1.5a2.1 2.1 0 0 1 2.1 2.1v7.9a2.1 2.1 0 0 1-2.1 2.1H5.8a2.1 2.1 0 0 1-2.1-2.1z"/><circle cx="12" cy="12.6" r="3.4"/></svg>
-            </span>
-            <span class="ai-capture-copy">
-              <span class="ai-capture-title">사진 · 영수증으로 자동 인식</span>
-              <span class="ai-capture-sub">제품 사진이나 영수증을 찍으면 브랜드 · 제품 · 정가를 채워 드려요.</span>
-            </span>
-            <span class="ai-capture-chev" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M9.4 6.6 15 12l-5.6 5.4"/></svg>
-            </span>
-          </button>
-
-          <div class="ai-links">
-            <button class="ai-link" type="button" id="btnAiCamera" tabindex="-1">카메라로 찍기</button>
-            <button class="ai-link" type="button" id="btnAiGallery" tabindex="-1">갤러리에서 선택</button>
-          </div>
-
-          <input type="file" id="aiCameraInput" accept="image/*" capture="environment" style="display:none;" />
-          <input type="file" id="aiGalleryInput" accept="image/*" style="display:none;" />
-
-          <div class="ai-result" id="aiResult" hidden>
-            <div class="ai-status" id="aiStatus"></div>
-            <div class="ai-candidates" id="aiCandidates"></div>
-            <div class="ai-preview" id="aiPreview" hidden></div>
-          </div>
-        </div>
-
         <div class="card">
           <div class="card-header">
             <h2 class="card-title" id="formTitle">새 제품 등록</h2>
@@ -267,6 +237,39 @@
 
           <form id="itemForm">
             <input type="hidden" id="editItemId" value="" />
+
+            <!-- 사진으로 자동 등록 — 사진을 맨 위에서 받고 바로 AI 인식 -->
+            <div class="photo-ai" id="photoAiBlock">
+              <div class="photo-ai-head">
+                <h3 class="photo-ai-title">사진으로 자동 등록</h3>
+                <span class="photo-ai-badge">AI</span>
+              </div>
+              <p class="photo-ai-hint">실물 사진이나 영수증을 올리면 AI가 브랜드 · 제품명 · 공식 정가를 자동으로 찾아 채워 드립니다.</p>
+
+              <div class="photo-ai-body">
+                <div class="photo-preview photo-ai-thumb" id="fPhotoPreview">사진 없음</div>
+                <div class="photo-ai-actions">
+                  <div class="photo-ai-btn-row">
+                    <button type="button" class="btn btn-gold btn-sm" id="btnPickPhoto">사진 선택</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="btnPickPhotoCamera">촬영</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="btnClearPhoto" style="display:none;">삭제</button>
+                  </div>
+                  <button type="button" class="ai-scan-btn" id="btnAiScan" disabled>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.7 8.8a2.1 2.1 0 0 1 2.1-2.1h1.5l1.1-1.6a1.3 1.3 0 0 1 1.1-.6h5a1.3 1.3 0 0 1 1.1.6l1.1 1.6h1.5a2.1 2.1 0 0 1 2.1 2.1v7.9a2.1 2.1 0 0 1-2.1 2.1H5.8a2.1 2.1 0 0 1-2.1-2.1z"/><circle cx="12" cy="12.6" r="3.4"/></svg>
+                    <span>AI로 자동 인식</span>
+                  </button>
+                  <div class="photo-ai-note" id="aiScanNote">사진을 올리면 자동으로 인식합니다.</div>
+                </div>
+              </div>
+
+              <input type="file" id="fPhotoInput" accept="image/*" style="display:none;" />
+              <input type="file" id="fPhotoCameraInput" accept="image/*" capture="environment" style="display:none;" />
+
+              <div class="ai-result" id="aiResult" hidden>
+                <div class="ai-status" id="aiStatus"></div>
+                <div class="ai-candidates" id="aiCandidates"></div>
+              </div>
+            </div>
 
             <div class="form-group">
               <label class="form-label" for="fBrand">브랜드</label>
@@ -311,18 +314,6 @@
               <div class="form-group">
                 <label class="form-label" for="fMemo">메모</label>
                 <input class="form-input" id="fMemo" placeholder="예: 크리스마스 선물" />
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label">사진</label>
-              <div class="photo-upload-box">
-                <div class="photo-preview" id="fPhotoPreview">사진 없음</div>
-                <div>
-                  <input type="file" id="fPhotoInput" accept="image/*" style="display:none;" />
-                  <button type="button" class="btn btn-outline btn-sm" id="btnPickPhoto">사진 선택</button>
-                  <button type="button" class="btn btn-outline btn-sm" id="btnClearPhoto" style="display:none; margin-left:4px;">삭제</button>
-                </div>
               </div>
             </div>
 

@@ -790,56 +790,63 @@ html.theme-dark .theme-option .theme-name { color: var(--text); }
 html.theme-dark .theme-option.active .theme-name { color: var(--gold-light); }
 html.theme-dark .theme-swatch { border-color: rgba(212, 181, 129, 0.18); }
 
-/* -------------------------------------------- AI 사진 · 영수증 인식 (공통) */
-.ai-capture { margin-bottom: 14px; }
-.ai-capture-btn {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 13px 13px;
-  border-radius: var(--radius);
+/* --------------------------------------- 사진으로 자동 등록 (사진 + AI) — 공통 */
+.photo-ai {
+  margin: 0 0 16px;
+  padding: 14px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: linear-gradient(160deg, #FFFDF9 0%, #FBF5EA 100%);
+}
+.photo-ai-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.photo-ai-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
   color: var(--text);
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  box-shadow: 0 2px 16px rgba(20, 20, 20, 0.04);
-  transition: border-color 0.18s ease, transform 0.18s ease;
 }
-.ai-capture-btn:active { transform: scale(0.995); }
-.ai-capture-icon {
-  flex: 0 0 40px;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #E3D2B4;
-  background: #F8F1E4;
-  color: #B08D57;
+.photo-ai-badge {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(176, 141, 87, 0.35);
+  background: rgba(197, 164, 109, 0.12);
+  color: #9E7E47;
 }
-.ai-capture-icon svg {
-  width: 21px;
-  height: 21px;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.ai-capture-copy { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
-.ai-capture-title { font-size: 13.5px; font-weight: 700; color: var(--text); letter-spacing: 0.01em; }
-.ai-capture-sub {
+.photo-ai-hint {
+  margin: 0 0 12px;
   font-size: 11.5px;
-  line-height: 1.45;
+  line-height: 1.55;
   color: var(--text-muted);
   word-break: keep-all;
 }
-.ai-capture-chev { flex: 0 0 auto; display: inline-flex; color: #B08D57; }
-.ai-capture-chev svg {
+.photo-ai-body { display: flex; align-items: flex-start; gap: 12px; }
+.photo-ai-thumb { width: 76px; height: 76px; border-radius: 14px; }
+.photo-ai-actions { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.photo-ai-btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.photo-ai-btn-row .btn { padding: 8px 12px; font-size: 12.5px; }
+
+.ai-scan-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(176, 141, 87, 0.45);
+  background: rgba(197, 164, 109, 0.10);
+  color: #8C6B34;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+.ai-scan-btn svg {
   width: 16px;
   height: 16px;
   stroke: currentColor;
@@ -848,29 +855,17 @@ html.theme-dark .theme-swatch { border-color: rgba(212, 181, 129, 0.18); }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-
-.ai-links { display: flex; gap: 16px; padding: 8px 4px 0; }
-.ai-link {
-  border: 0;
-  background: none;
-  padding: 0;
-  font-family: inherit;
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--text-muted);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-.ai-link:active { color: var(--gold-dark); }
+.ai-scan-btn:disabled { opacity: 0.45; cursor: default; }
+.photo-ai-note { font-size: 10.5px; line-height: 1.5; color: var(--text-muted); word-break: keep-all; }
 
 .ai-result {
   margin-top: 12px;
   padding: 12px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--card);
 }
+.ai-result[hidden] { display: none; }
 .ai-status { font-size: 12.5px; line-height: 1.55; color: var(--text-sub); }
 .ai-status.notice { color: var(--text-muted); }
 .ai-status.error { color: #B4574A; }
@@ -907,31 +902,26 @@ html.theme-dark .theme-swatch { border-color: rgba(212, 181, 129, 0.18); }
 .ai-candidate .ac-meta { font-size: 11.5px; color: var(--text-sub); }
 .ai-candidate .ac-reason { font-size: 11px; line-height: 1.45; color: var(--text-muted); word-break: keep-all; }
 
-.ai-preview { margin-top: 10px; }
-.ai-preview img {
-  display: block;
-  width: 100%;
-  max-height: 180px;
-  object-fit: cover;
-  border-radius: 10px;
-  border: 1px solid var(--hairline-soft, var(--border));
-  opacity: 0.92;
-}
-
-/* 다크 럭셔리 — AI 인식 카드 */
-html.theme-dark .ai-capture-btn {
+/* 다크 럭셔리 — 사진 · AI 카드 */
+html.theme-dark .photo-ai {
   background: linear-gradient(165deg, #191A1D 0%, #121215 100%);
-  border: 1px solid rgba(212, 181, 129, 0.34);
-  box-shadow: 0 18px 34px -28px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+  border: 1px solid rgba(212, 181, 129, 0.28);
+  box-shadow: 0 18px 34px -30px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.03) inset;
 }
-html.theme-dark .ai-capture-icon {
-  border: 1px solid var(--hairline);
+html.theme-dark .photo-ai-title { color: var(--text); }
+html.theme-dark .photo-ai-badge {
+  border-color: rgba(212, 181, 129, 0.45);
+  background: rgba(212, 181, 129, 0.12);
+  color: var(--gold-light);
+}
+html.theme-dark .photo-ai-hint { color: var(--text-muted); }
+html.theme-dark .photo-ai-note { color: var(--text-muted); }
+html.theme-dark .ai-scan-btn {
+  border-color: rgba(212, 181, 129, 0.45);
   background: rgba(212, 181, 129, 0.10);
-  color: var(--gold);
+  color: var(--gold-light);
 }
-html.theme-dark .ai-capture-title { color: var(--text); }
-html.theme-dark .ai-capture-sub { color: var(--text-muted); }
-html.theme-dark .ai-capture-chev { color: var(--gold); }
+html.theme-dark .ai-scan-btn:active { background: rgba(212, 181, 129, 0.16); }
 html.theme-dark .ai-result { background: #141417; border: 1px solid var(--hairline-soft); }
 html.theme-dark .ai-status { color: var(--text-sub); }
 html.theme-dark .ai-status.notice { color: var(--text-muted); }
@@ -950,4 +940,3 @@ html.theme-dark .ai-candidate .ac-name { color: var(--text); }
 html.theme-dark .ai-candidate .ac-spec { color: var(--text-sub); }
 html.theme-dark .ai-candidate .ac-meta { color: var(--text-sub); }
 html.theme-dark .ai-candidate .ac-reason { color: var(--text-muted); }
-html.theme-dark .ai-preview img { border: 1px solid var(--hairline); }

@@ -256,12 +256,18 @@
     if (panel) panel.hidden = false;
   }
 
+  function resetAiPanel() {
+    const panel = $("aiResult");
+    const list = $("aiCandidates");
+    if (panel) panel.hidden = true;
+    if (list) list.innerHTML = "";
+    setAiStatus("");
+  }
+
   async function handleAiPhoto(file) {
     if (!file) return;
     aiPanelOpen();
     $("aiCandidates").innerHTML = "";
-    const preview = $("aiPreview");
-    if (preview) { preview.hidden = true; preview.innerHTML = ""; }
 
     if (!/^image\//.test(file.type || "image/")) {
       setAiStatus("사진 파일만 인식할 수 있어요. JPG · PNG 사진으로 다시 시도해 주세요.", "notice");
@@ -273,10 +279,6 @@
     if (!dataUrl) {
       setAiStatus("사진을 읽지 못했어요. 다른 사진으로 다시 시도해 주세요.", "notice");
       return;
-    }
-    if (preview) {
-      preview.innerHTML = `<img src="${esc(dataUrl)}" alt="인식한 사진" />`;
-      preview.hidden = false;
     }
 
     const endpoint = aiEndpoint();
@@ -410,16 +412,8 @@
     if (pPrice && pPrice > 0) $("fPurchasePrice").value = pPrice.toLocaleString("ko-KR");
     if (pPlace) $("fPurchasePlace").value = pPlace;
 
-    // 제품 사진으로 인식된 경우에만 사진을 등록 폼에 붙입니다. (영수증은 제품 사진이 아님)
+    // 제품 사진은 이미 사진 첨부 단계에서 등록 폼에 붙어 있습니다.
     const isReceipt = (c.kind || kind) === "receipt";
-    if (file && !isReceipt) {
-      state.formPhotoFile = file;
-      if (state.formPhotoPreviewUrl && state.formPhotoPreviewUrl.indexOf("blob:") === 0) {
-        URL.revokeObjectURL(state.formPhotoPreviewUrl);
-      }
-      state.formPhotoPreviewUrl = URL.createObjectURL(file);
-      updateFormPhotoPreview();
-    }
 
     renderQuickChips("fBrand", "quickBrandChips");
     switchTab("add");
@@ -430,27 +424,37 @@
       : "사진에서 읽은 내용을 채웠어요. 확인하고 등록해 주세요.");
   }
 
-  function bindAiCapture() {
-    const cameraInput = $("aiCameraInput");
-    const galleryInput = $("aiGalleryInput");
-    if (!cameraInput || !galleryInput) return;
+  function bindPhotoAi() {
+    const gallery = $("fPhotoInput");
+    const camera = $("fPhotoCameraInput");
+    if (!gallery || !camera) return;
 
-    const openCamera = () => cameraInput.click();
-    const openGallery = () => galleryInput.click();
-    $("btnAiCapture").addEventListener("click", openCamera);
-    $("btnAiCamera").addEventListener("click", openCamera);
-    $("btnAiGallery").addEventListener("click", openGallery);
+    const cameraBtn = $("btnPickPhotoCamera");
+    if (cameraBtn) cameraBtn.addEventListener("click", () => camera.click());
 
-    [cameraInput, galleryInput].forEach((input) => {
-      input.addEventListener("change", async (e) => {
+    const scanBtn = $("btnAiScan");
+    if (scanBtn) {
+      scanBtn.addEventListener("click", () => {
+        if (!state.formPhotoFile) { showToast("먼저 사진을 골라 주세요."); return; }
+        handleAiPhoto(state.formPhotoFile);
+      });
+    }
+
+    // 사진을 고르면 → 등록 폼 사진으로 붙이고, 곰바로 AI 인식을 시작합니다.
+    [gallery, camera].forEach((input) => {
+      input.addEventListener("change", (e) => {
         const f = e.target.files && e.target.files[0];
-        e.target.value = "";
         if (!f) return;
-        try {
-          await handleAiPhoto(f);
-        } catch (err) {
-          setAiStatus("AI 인식 중 문제가 생겼어요. 직접 입력해 주세요.", "notice");
+        state.formPhotoFile = f;
+        if (state.formPhotoPreviewUrl && state.formPhotoPreviewUrl.indexOf("blob:") === 0) {
+          URL.revokeObjectURL(state.formPhotoPreviewUrl);
         }
+        state.formPhotoPreviewUrl = URL.createObjectURL(f);
+        updateFormPhotoPreview();
+        // AI 인식은 자동으로 돌리되, 실패해도 직접 입력은 그대로 가능합니다.
+        Promise.resolve()
+          .then(() => handleAiPhoto(f))
+          .catch(() => setAiStatus("AI 인식 중 문제가 생겼어요. 직접 입력해 주세요.", "notice"));
       });
     });
   }
@@ -1445,6 +1449,7 @@
     state.formSourceType = "미확인";
     state.formLastChecked = "";
     state.formCatalogPrice = null;
+    resetAiPanel();
     $("lookupStatus").textContent = "가격을 확인하지 못하면 비워 두세요. 앱은 임의의 가격을 만들지 않습니다.";
     const hint = $("catalogHint");
     if (hint) hint.textContent = CATALOG_HINT;
@@ -1461,6 +1466,19 @@
     } else {
       box.textContent = "사진 없음";
       clearBtn.style.display = "none";
+    }
+
+    // AI 인식 버튼은 방금 고른 사진이 있을 때만 살아납니다.
+    const scanBtn = $("btnAiScan");
+    const note = $("aiScanNote");
+    const hasNewPhoto = !!state.formPhotoFile;
+    if (scanBtn) scanBtn.disabled = !hasNewPhoto;
+    if (note) {
+      note.textContent = hasNewPhoto
+        ? "AI가 브랜드 · 제품명 · 정가를 채웠는지 아래 후보에서 골라 주세요."
+        : state.formPhotoPath
+          ? "사진을 새로 올리면 AI가 다시 인식합니다."
+          : "사진을 올리면 자동으로 인식합니다.";
     }
   }
 
@@ -1491,6 +1509,7 @@
     state.formSourceType = it.price_source || "미확인";
     state.formLastChecked = it.last_checked || "";
     state.formCatalogPrice = null;
+    resetAiPanel();
     const editHint = $("catalogHint");
     if (editHint) editHint.textContent = CATALOG_HINT;
     updateFormPhotoPreview();
@@ -2106,7 +2125,7 @@
 
   function bindUi() {
     bindThemeSwitch();
-    bindAiCapture();
+    bindPhotoAi();
 
     $("btnGoogleLogin").addEventListener("click", signInWithGoogle);
 
@@ -2259,21 +2278,16 @@
     // 숫자 콤마
     ["fPurchasePrice", "fCurrentPrice", "pPurchasePrice"].forEach((id) => attachCommaFormatter($(id)));
 
-    // 제품 폼 사진
+    // 제품 폼 사진 — 새 사진을 골랐을 때만 AI 자동 인식 (bindPhotoAi)
     $("btnPickPhoto").addEventListener("click", () => $("fPhotoInput").click());
-    $("fPhotoInput").addEventListener("change", (e) => {
-      const f = e.target.files && e.target.files[0];
-      if (!f) return;
-      state.formPhotoFile = f;
-      if (state.formPhotoPreviewUrl && state.formPhotoPreviewUrl.startsWith("blob:")) URL.revokeObjectURL(state.formPhotoPreviewUrl);
-      state.formPhotoPreviewUrl = URL.createObjectURL(f);
-      updateFormPhotoPreview();
-    });
     $("btnClearPhoto").addEventListener("click", () => {
       state.formPhotoFile = null;
       state.formPhotoPath = "";
       state.formPhotoPreviewUrl = "";
       $("fPhotoInput").value = "";
+      $("fPhotoCameraInput").value = "";
+      $("aiResult").hidden = true;
+      $("aiCandidates").innerHTML = "";
       updateFormPhotoPreview();
     });
 
