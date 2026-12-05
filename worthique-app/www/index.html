@@ -29,8 +29,8 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Worthique" />
-  <link rel="stylesheet" href="styles.css?v=20261205-4" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261205-4" />
+  <link rel="stylesheet" href="styles.css?v=20261205-5" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261205-5" />
 </head>
 <body>
   <!-- ====================================================================
@@ -260,6 +260,19 @@
                   </button>
                   <div class="photo-ai-note" id="aiScanNote">사진을 올리면 자동으로 인식합니다.</div>
                 </div>
+              </div>
+
+              <!-- AI가 영수증으로 읽은 사진은 여기로 — 제품 대표 사진과 분리 -->
+              <div class="pending-receipt" id="pendingReceiptSlot" hidden>
+                <div class="pr-thumb" id="pendingReceiptThumb"></div>
+                <div class="pr-body">
+                  <div class="pr-label">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18l-2.5-1.6L12 21l-2.5-1.6L7 21z"/><path d="M10 8h4M10 12h4"/></svg>
+                    영수증 · 보증서 보관함
+                  </div>
+                  <div class="pr-note" id="pendingReceiptNote">영수증으로 인식되어 제품 대표 사진 대신 '영수증 · 보증서 보관함'에 따로 저장됩니다.</div>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" id="btnRemovePendingReceipt">빼기</button>
               </div>
 
               <input type="file" id="fPhotoInput" accept="image/*" style="display:none;" />
@@ -610,7 +623,7 @@
   <script src="vendor/supabase.js"></script>
   <script src="config.js"></script>
   <script src="brands.js"></script>
-  <script src="catalog.js?v=20261205-4"></script>
-  <script src="app.js?v=20261205-4"></script>
+  <script src="catalog.js?v=20261205-5"></script>
+  <script src="app.js?v=20261205-5"></script>
 </body>
 </html>

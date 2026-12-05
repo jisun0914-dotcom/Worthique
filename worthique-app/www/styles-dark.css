@@ -601,6 +601,14 @@ html.theme-dark .auth-title {
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
+html.theme-dark .pending-receipt {
+  border-color: rgba(197, 164, 109, 0.32);
+  background: rgba(197, 164, 109, 0.06);
+}
+html.theme-dark .pending-receipt .pr-thumb { border-color: rgba(197, 164, 109, 0.26); }
+html.theme-dark .pending-receipt .pr-label { color: var(--gold); }
+html.theme-dark .pending-receipt .pr-note { color: var(--text-sub); }
+
 html.theme-dark .auth-sub {
   color: var(--gold);
   letter-spacing: 0.18em;

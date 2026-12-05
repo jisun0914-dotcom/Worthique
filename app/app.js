@@ -37,6 +37,8 @@
     formPhotoFile: null,
     formPhotoPath: "",     // 수정 모드에서 기존 경로
     formPhotoPreviewUrl: "",
+    pendingReceiptFile: null,   // 영수증으로 인식된 사진 — 제품 대표 사진이 아니라 보관함으로
+    pendingReceiptPreviewUrl: "",
     formSourceType: "미확인",
     formLastChecked: "",
     formCatalogPrice: null,
@@ -414,16 +416,73 @@
     if (pPrice && pPrice > 0) $("fPurchasePrice").value = pPrice.toLocaleString("ko-KR");
     if (pPlace) $("fPurchasePlace").value = pPlace;
 
-    // 제품 사진은 이미 사진 첨부 단계에서 등록 폼에 붙어 있습니다.
+    // 영수증·보증서로 인식되면 제품 대표 사진(photo_path)이 아니라
+    // '영수증 · 보증서 보관함'(item_documents)으로 보냅니다.
     const isReceipt = (c.kind || kind) === "receipt";
+    if (isReceipt) setPendingReceipt(file);
+    else if (state.pendingReceiptFile && state.pendingReceiptFile === file) clearPendingReceipt();
 
     renderQuickChips("fBrand", "quickBrandChips");
     switchTab("add");
     const form = $("itemForm");
     if (form && form.scrollIntoView) form.scrollIntoView({ behavior: "smooth", block: "start" });
     showToast(isReceipt
-      ? "영수증에서 읽은 내용을 채웠어요. 확인하고 등록해 주세요."
+      ? "영수증에서 읽은 내용을 채웠어요. 사진은 '영수증 · 보증서 보관함'에 따로 저장됩니다."
       : "사진에서 읽은 내용을 채웠어요. 확인하고 등록해 주세요.");
+  }
+
+  /* 영수증 · 보증서 대기 슬롯 ------------------------------------------------
+     AI가 영수증으로 읽은 사진은 제품 카드 썸네일(photo_path)이 아니라
+     등록 직후 '영수증 · 보증서 보관함'(item_documents)으로 저장합니다. */
+  function setPendingReceipt(file) {
+    if (!file) return;
+    if (state.pendingReceiptPreviewUrl && state.pendingReceiptPreviewUrl.indexOf("blob:") === 0) {
+      URL.revokeObjectURL(state.pendingReceiptPreviewUrl);
+    }
+    // 영수증 사진은 대표 사진 슬롯에서 내립니다.
+    state.formPhotoFile = null;
+    if (state.formPhotoPreviewUrl && state.formPhotoPreviewUrl.indexOf("blob:") === 0) {
+      URL.revokeObjectURL(state.formPhotoPreviewUrl);
+      state.formPhotoPreviewUrl = "";
+    }
+    const input = $("fPhotoInput");
+    if (input) input.value = "";
+    const cam = $("fPhotoCameraInput");
+    if (cam) cam.value = "";
+
+    state.pendingReceiptFile = file;
+    state.pendingReceiptPreviewUrl = URL.createObjectURL(file);
+    renderPendingReceipt();
+    updateFormPhotoPreview();
+  }
+
+  function clearPendingReceipt() {
+    if (state.pendingReceiptPreviewUrl && state.pendingReceiptPreviewUrl.indexOf("blob:") === 0) {
+      URL.revokeObjectURL(state.pendingReceiptPreviewUrl);
+    }
+    state.pendingReceiptFile = null;
+    state.pendingReceiptPreviewUrl = "";
+    renderPendingReceipt();
+  }
+
+  function renderPendingReceipt() {
+    const slot = $("pendingReceiptSlot");
+    if (!slot) return;
+    if (!state.pendingReceiptFile) {
+      slot.hidden = true;
+      const thumb = $("pendingReceiptThumb");
+      if (thumb) thumb.innerHTML = "";
+      return;
+    }
+    slot.hidden = false;
+    const thumb = $("pendingReceiptThumb");
+    if (thumb && state.pendingReceiptPreviewUrl) {
+      thumb.innerHTML = `<img src="${esc(state.pendingReceiptPreviewUrl)}" alt="영수증 미리보기"/>`;
+    }
+    const note = $("pendingReceiptNote");
+    if (note) {
+      note.textContent = "영수증으로 인식되어 제품 대표 사진 대신 '영수증 · 보증서 보관함'에 따로 저장됩니다.";
+    }
   }
 
   function bindPhotoAi() {
@@ -433,6 +492,15 @@
 
     const cameraBtn = $("btnPickPhotoCamera");
     if (cameraBtn) cameraBtn.addEventListener("click", () => camera.click());
+
+    const removeReceiptBtn = $("btnRemovePendingReceipt");
+    if (removeReceiptBtn) {
+      removeReceiptBtn.addEventListener("click", () => {
+        clearPendingReceipt();
+        updateFormPhotoPreview();
+        showToast("영수증 사진을 뺐어요.");
+      });
+    }
 
     const scanBtn = $("btnAiScan");
     if (scanBtn) {
@@ -1448,6 +1516,7 @@
     state.formPhotoFile = null;
     state.formPhotoPath = "";
     state.formPhotoPreviewUrl = "";
+    clearPendingReceipt();
     state.formSourceType = "미확인";
     state.formLastChecked = "";
     state.formCatalogPrice = null;
@@ -1476,11 +1545,13 @@
     const hasNewPhoto = !!state.formPhotoFile;
     if (scanBtn) scanBtn.disabled = !hasNewPhoto;
     if (note) {
-      note.textContent = hasNewPhoto
-        ? "사진은 등록 폼에 함께 저장됩니다. AI 결과가 나오면 후보에서 골라 주세요."
-        : state.formPhotoPath
-          ? "사진을 새로 올리면 AI가 다시 인식합니다."
-          : "사진을 올리면 자동으로 인식합니다.";
+      note.textContent = state.pendingReceiptFile
+        ? "영수증은 '영수증 · 보증서 보관함'에 따로 저장됩니다. 제품 사진을 올리면 카드 대표 사진으로 저장됩니다."
+        : hasNewPhoto
+          ? "사진은 등록 폼에 함께 저장됩니다. AI 결과가 나오면 후보에서 골라 주세요."
+          : state.formPhotoPath
+            ? "사진을 새로 올리면 AI가 다시 인식합니다."
+            : "사진을 올리면 자동으로 인식합니다.";
     }
   }
 
@@ -1508,6 +1579,7 @@
     state.formPhotoFile = null;
     state.formPhotoPath = it.photo_path || "";
     state.formPhotoPreviewUrl = photoUrl(it.photo_path) || "";
+    clearPendingReceipt();
     state.formSourceType = it.price_source || "미확인";
     state.formLastChecked = it.last_checked || "";
     state.formCatalogPrice = null;
@@ -1577,6 +1649,21 @@
       } else if (editId && oldItem && state.formPhotoPath !== oldItem.photo_path) {
         await sb.from("items").update({ photo_path: state.formPhotoPath || null }).eq("id", itemId);
         if (!state.formPhotoPath && oldItem.photo_path) await removePaths([oldItem.photo_path]);
+      }
+
+      // AI가 영수증으로 읽어 대기시킨 사진은 보관함(item_documents)에 저장합니다.
+      if (state.pendingReceiptFile) {
+        try {
+          await addDocument({ id: itemId }, state.pendingReceiptFile, "receipt");
+          state.pendingReceiptFile = null;
+          if (state.pendingReceiptPreviewUrl && state.pendingReceiptPreviewUrl.indexOf("blob:") === 0) {
+            URL.revokeObjectURL(state.pendingReceiptPreviewUrl);
+          }
+          state.pendingReceiptPreviewUrl = "";
+          renderPendingReceipt();
+        } catch (receiptErr) {
+          showToast("제품은 저장됐지만 영수증은 보관함에 넣지 못했어요. 상세 화면에서 다시 올려 주세요.");
+        }
       }
 
       // 새 제품이면 구매 시점과 현재 정가를 이력에 남깁니다.
