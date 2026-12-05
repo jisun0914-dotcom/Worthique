@@ -670,6 +670,12 @@
       } else if (searched && searched > 0) {
         // 카탈로그에 없는 제품 — 구글 검색으로 찾은 추정가를 채웁니다.
         applySearchedPrice(searched, String(c.price_place_note || c.pricePlaceNote || "").trim());
+      } else {
+        // 정가를 못 채웠으면 이유를 폼 아래에 남깁니다.
+        const failNote = String(c.price_place_note || c.pricePlaceNote || c.price_reason || c.priceReason || "").trim();
+        if (failNote) {
+          $("lookupStatus").textContent = failNote;
+        }
       }
     }
 
