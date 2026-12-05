@@ -29,8 +29,8 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="워티크" />
-  <link rel="stylesheet" href="styles.css?v=20261206-12" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261206-12" />
+  <link rel="stylesheet" href="styles.css?v=20261206-16" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261206-16" />
 </head>
 <body>
   <!-- ====================================================================
@@ -304,6 +304,7 @@
               <div class="form-group">
                 <label class="form-label" for="fPurchasePrice">구매가격 (원)</label>
                 <input class="form-input num" id="fPurchasePrice" inputmode="numeric" placeholder="9,800,000" required />
+                <div class="price-krw" id="fPurchasePriceKrw" aria-live="polite"></div>
               </div>
             </div>
 
@@ -325,6 +326,7 @@
               </div>
               <input class="form-input" id="fSourceUrl" placeholder="공식 제품 URL (선택)" style="font-size:12px; padding:8px 10px; margin-bottom:8px;" />
               <input class="form-input num" id="fCurrentPrice" inputmode="numeric" placeholder="현재 공식 판매가격 (원) — 확인 불가 시 직접 입력" />
+              <div class="price-krw" id="fCurrentPriceKrw" aria-live="polite"></div>
               <div class="est-badge" id="priceEstBadge" hidden>검색 추정가 (공식몰 확인 필요)</div>
               <div class="lookup-status" id="lookupStatus">
                 가격을 확인하지 못하면 비워 두세요. 앱은 임의의 가격을 만들지 않습니다.
@@ -391,6 +393,17 @@
             <h2 class="card-title">공식 한국 홈페이지</h2>
           </div>
           <div id="brandLinksWrap"></div>
+        </div>
+
+        <div class="card" id="catalogAdminCard" hidden>
+          <div class="card-header" style="margin-bottom:4px;">
+            <h2 class="card-title">정가 관리</h2>
+          </div>
+          <div class="link-row" id="btnCatalogAdmin" role="button" tabindex="0">
+            <span>정가 카탈로그 관리</span>
+            <span class="chev">›</span>
+          </div>
+          <div class="card-sub" style="padding:2px 2px 8px;">고친 정가는 모든 사용자의 보석함·위시리스트에 다음 실행부터 반영됩니다.</div>
         </div>
 
         <div class="card">
@@ -529,6 +542,7 @@
           <div class="form-group">
             <label class="form-label" for="pPurchasePrice">구매가격 (원)</label>
             <input class="form-input num" id="pPurchasePrice" inputmode="numeric" placeholder="9,800,000" required />
+            <div class="price-krw" id="pPurchasePriceKrw" aria-live="polite"></div>
           </div>
         </div>
         <div class="form-group">
@@ -634,12 +648,78 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="wishDetailModal">
+    <div class="modal-sheet" id="wishDetailBody"></div>
+  </div>
+
+  <div class="modal-backdrop" id="catalogAdminModal">
+    <div class="modal-sheet" style="max-width:600px;">
+      <div class="modal-head">
+        <div style="min-width:0;">
+          <h3 class="card-title" style="margin:0;">정가 카탈로그 관리</h3>
+          <div class="card-sub" id="catalogAdminMeta" style="margin-top:3px;"></div>
+        </div>
+        <button class="modal-close" id="btnCloseCatalogAdmin" type="button">✕</button>
+      </div>
+
+      <input class="form-input" id="catAdminSearch" placeholder="브랜드 · 모델명 · 스펙으로 찾기" autocomplete="off" style="margin-bottom:10px;" />
+
+      <div id="catalogAdminList" class="cat-admin-list"></div>
+
+      <button class="btn btn-outline btn-sm" id="btnToggleCatalogAdd" type="button" style="margin-top:12px;">+ 신규 모델 추가</button>
+
+      <div id="catAddForm" class="cat-add-form" hidden>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="caBrand">브랜드</label>
+            <input class="form-input" id="caBrand" placeholder="예: 다미아니" autocomplete="off" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="caName">제품명</label>
+            <input class="form-input" id="caName" placeholder="예: 벨 에포크 네크리스" autocomplete="off" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="caSpec">스펙</label>
+          <input class="form-input" id="caSpec" placeholder="선택 입력" />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="caPrice">현재 정가 (원)</label>
+            <input class="form-input num" id="caPrice" inputmode="numeric" placeholder="6,490,000" />
+            <div class="price-krw" id="caPriceKrw" aria-live="polite"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="caDate">확인일</label>
+            <input class="form-input num" id="caDate" inputmode="numeric" placeholder="2026-12-06" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="caBasis">근거</label>
+            <select class="form-select" id="caBasis">
+              <option value="공식몰">공식몰</option>
+              <option value="보도">보도</option>
+              <option value="매장가">매장가</option>
+              <option value="가이드">가이드</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="caSource">근거 URL</label>
+            <input class="form-input" id="caSource" placeholder="https://" style="font-size:12px;" />
+          </div>
+        </div>
+        <button class="btn btn-gold" id="btnSaveNewCatalog" type="button">새 모델 저장</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script src="vendor/supabase.js"></script>
   <script src="config.js"></script>
   <script src="brands.js"></script>
-  <script src="catalog.js?v=20261206-01"></script>
-  <script src="app.js?v=20261206-15"></script>
+  <script src="catalog.js?v=20261206-16"></script>
+  <script src="app.js?v=20261206-16"></script>
 </body>
 </html>

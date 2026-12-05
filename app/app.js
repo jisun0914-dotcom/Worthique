@@ -19,6 +19,10 @@
     ? `브랜드를 고르면 인기 모델 ${CATALOG.length}개의 2026년 공식 정가가 함께 뜹니다.`
     : "브랜드를 입력하고 제품명을 직접 적어 주세요.";
 
+  /* 공통 정가 DB (Supabase catalog_items) — 있으면 앱 카탈로그를 DB 값으로 바꿔 끼웁니다.
+     표가 없거나 네트워크가 막히면 번들 catalog.js 그대로 동작합니다. */
+  const CATALOG_BASIS_LABELS = ["공식몰", "보도", "매장가", "가이드"];
+
   const $ = (id) => document.getElementById(id);
 
   /* ---------------------------------------------------------------- 상태 */
@@ -46,6 +50,10 @@
     formEstimateNote: "",      // 추정가 이유 문구 (예: '부터' 최저가 기준)
     wishPhotoFile: null,
     purchaseWishId: null,
+    wishSearch: null,          // 위시리스트 상세에서 마지막으로 검색한 정가
+    isAdmin: false,            // worthique_admins 에 본인 이메일이 있는지
+    wishPriceSupported: false, // wishlist.current_price 열이 있는지 (SQL 실행 여부)
+    catAdminQuery: "",
     loading: false
   };
 
@@ -153,6 +161,40 @@
       const raw = el.value.replace(/[^\d]/g, "");
       el.value = raw ? Number(raw).toLocaleString("ko-KR") : "";
     });
+  }
+
+  /* 금액을 한국어 단위로 — 12,700,000 → "1,270만 원", 105,000,000 → "1억 500만 원" */
+  function koreanAmount(n) {
+    const v = Number(n);
+    if (!v || v <= 0) return "";
+    const eok = Math.floor(v / 100000000);
+    const man = Math.floor((v % 100000000) / 10000);
+    const won = v % 10000;
+    const parts = [];
+    if (eok) parts.push(`${eok.toLocaleString("ko-KR")}억`);
+    if (man) parts.push(`${man.toLocaleString("ko-KR")}만`);
+    if (won) parts.push(`${won.toLocaleString("ko-KR")}원`);
+    if (!parts.length) return "";
+    const text = parts.join(" ");
+    return won ? text : text + " 원";
+  }
+
+  /* 가격 입력칸 바로 아래에 한글 단위를 실시간으로 보여 줍니다. (0 하나 빠뜨리는 실수 방지) */
+  function updateKrwHint(input, hint) {
+    if (!input || !hint) return;
+    const text = koreanAmount(parseNumInput(input.value));
+    hint.textContent = text;
+    hint.classList.toggle("show", !!text);
+  }
+
+  function bindKrwHint(inputId, hintId) {
+    const input = typeof inputId === "string" ? $(inputId) : inputId;
+    const hint = typeof hintId === "string" ? $(hintId) : hintId;
+    if (!input || !hint) return;
+    if (input.dataset.krwBound === "1") { updateKrwHint(input, hint); return; }
+    input.dataset.krwBound = "1";
+    input.addEventListener("input", () => updateKrwHint(input, hint));
+    updateKrwHint(input, hint);
   }
 
   function openModal(id) { const el = $(id); if (el) el.classList.add("open"); }
@@ -1060,8 +1102,15 @@
     $("authScreen").classList.add("hidden");
     $("appShell").classList.remove("hidden");
     renderAccount();
+    // 공통 정가 DB → 내 보석함 가격 동기화 → 관리자 여부 확인
+    await loadCatalogFromDb();
     await loadAll();
+    const synced = await syncCatalogPrices();
+    if (synced) await loadAll();
+    await refreshAdminState();
+    await checkWishlistPriceSupport();
     renderAll();
+    if (synced) showToast(`공식 정가 ${synced}건을 최신 값으로 맞췄어요.`);
   }
 
   /* ------------------------------------------------------------------ 인증 */
@@ -1664,14 +1713,21 @@
       const thumb = url
         ? `<img src="${esc(url)}" alt="${esc(w.name)}"/>`
         : `<span>${esc(String(getBrandInfo(w.brand).en || w.brand || "W").slice(0, 2))}</span>`;
+      const hit = findCatalogMatch(w.brand, w.name, w.spec);
+      const knownPrice = w.current_price != null ? Number(w.current_price) : (hit ? Number(hit.current_price) : null);
+      const knownDate = w.last_checked || (hit ? hit.checked_at : "");
+      const priceLine = knownPrice
+        ? `<div class="wish-price num">현재 정가 ${esc(fmtKRW(knownPrice))}${knownDate ? ` <span class="card-sub">· ${esc(formatDate(knownDate))} 확인</span>` : ""}</div>`
+        : `<button class="wish-price wish-price-miss" type="button" data-open-wish="${esc(w.id)}">정가 확인하기 ›</button>`;
       return `
-        <div class="card" style="margin-bottom:0; padding:14px;">
+        <div class="card wish-card" data-open-wish="${esc(w.id)}">
           <div style="display:flex; gap:12px; align-items:center;">
             <div class="item-thumb">${thumb}</div>
             <div class="item-main">
               <div class="item-brand">${esc(w.brand)}</div>
               <div class="item-name">${esc(w.name)}</div>
               ${w.spec ? `<div class="item-sub">${esc(w.spec)}</div>` : ""}
+              ${priceLine}
             </div>
           </div>
           <div style="display:flex; justify-content:flex-end; align-items:center; margin-top:10px; padding-top:10px; border-top:1px solid var(--bg-soft); gap:6px;">
@@ -1681,6 +1737,115 @@
         </div>
       `;
     }).join("");
+  }
+
+  /* --------------------------------------------------- 위시리스트 상세 (v8)
+     위시리스트에서도 최신 정가를 다시 찾아볼 수 있게 한 장짜리 상세 화면을 둡니다.
+     DB에 정가 열(wishlist.current_price)이 있으면 '정가 저장'까지 됩니다. */
+  function openWishDetail(id) {
+    const w = state.wishlist.find((x) => x.id === id);
+    if (!w) return;
+    state.wishSearch = null;
+    const bodyEl = $("wishDetailBody");
+    if (!bodyEl) return;
+    const url = photoUrl(w.photo_path);
+    const thumb = url ? `<img src="${esc(url)}" alt="${esc(w.name)}"/>` : `<span>${esc(String(getBrandInfo(w.brand).en || w.brand || "W").slice(0, 2))}</span>`;
+    const hit = findCatalogMatch(w.brand, w.name, w.spec);
+    const catPrice = w.current_price != null ? Number(w.current_price) : (hit ? Number(hit.current_price) : null);
+    const catDate = w.last_checked || (hit ? hit.checked_at : "");
+
+    bodyEl.innerHTML = `
+      <div class="modal-head">
+        <div style="min-width:0;">
+          <div class="item-brand">${esc(w.brand)}</div>
+          <h3 class="card-title" style="font-size:18px; margin:2px 0 0;">${esc(w.name)}</h3>
+        </div>
+        <button class="modal-close" data-close="wishDetailModal" type="button">✕</button>
+      </div>
+
+      <div style="display:flex; gap:14px; align-items:center; margin-bottom:14px;">
+        <div class="item-thumb" style="width:76px; height:76px;">${thumb}</div>
+        <div style="font-size:13px; color:var(--text-sub); line-height:1.6; min-width:0;">
+          ${w.spec ? `<div>스펙: <strong>${esc(w.spec)}</strong></div>` : ""}
+          <div>현재 정가: <strong class="num">${catPrice ? esc(fmtKRW(catPrice)) : "미확인"}</strong>${catDate ? ` <span class="card-sub">(${esc(formatDate(catDate))} 확인)</span>` : ""}</div>
+        </div>
+      </div>
+
+      <div id="wishLookupMsg" class="lookup-status" style="margin-bottom:10px;">정가를 다시 검색하면 최신 공식 정가를 찾아 드려요.</div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+        <button class="btn btn-gold btn-sm" id="btnWishLookup" type="button">🔍 정가 다시 검색</button>
+        <button class="btn btn-primary btn-sm" id="btnWishSavePrice" type="button" hidden>이 정가 저장</button>
+      </div>
+      <a class="official-mall-btn" href="${esc(officialMallUrl(w))}" target="_blank" rel="noopener">
+        <span class="om-text">공식몰에서 확인</span><span class="om-arrow" aria-hidden="true">↗</span>
+      </a>
+
+      <div style="display:flex; gap:8px; margin-top:14px;">
+        <button class="btn btn-gold" style="flex:1;" data-wish-move="${esc(w.id)}" type="button">구매 완료로 옮기기</button>
+        <button class="btn btn-danger" style="flex:1;" data-wish-delete="${esc(w.id)}" type="button">삭제</button>
+      </div>
+    `;
+
+    const lookupBtn = $("btnWishLookup");
+    const saveBtn = $("btnWishSavePrice");
+    if (lookupBtn) {
+      lookupBtn.addEventListener("click", async () => {
+        const msg = $("wishLookupMsg");
+        lookupBtn.disabled = true;
+        msg.textContent = "정가를 검색하는 중…";
+        try {
+          const result = await lookupOfficialPrice({ brand: w.brand, name: w.name, spec: w.spec, source_url: "" });
+          state.wishSearch = result.found ? result : null;
+          if (result.found) {
+            const note = String(result.note || "").trim();
+            msg.innerHTML = result.catalog
+              ? `<strong class="up">카탈로그 정가 ${esc(fmtKRW(result.price))}</strong> · ${esc(catalogBasisLabel(result.catalog.basis))} ${esc(formatDate(result.catalog.checked_at))} 확인`
+              : result.estimated
+                ? `<strong class="num">${esc(fmtKRW(result.price))}</strong> · <strong>${esc(note || SEARCH_PRICE_NOTE)}</strong>`
+                : `<strong class="up">확인됨: ${esc(fmtKRW(result.price))}</strong>`;
+            if (state.wishPriceSupported) {
+              saveBtn.hidden = false;
+              saveBtn.textContent = "이 정가 저장";
+            } else {
+              saveBtn.hidden = true;
+              msg.innerHTML += " <span class=\"card-sub\">(위시리스트에 정가를 저장하려면 SQL을 한 번 실행해 주세요.)</span>";
+            }
+          } else {
+            msg.innerHTML = `${esc(result.reason || "자동 확인이 어려워요.")} ${result.url ? `<a class="source-link" href="${esc(result.url)}" target="_blank" rel="noopener">공식 사이트 ↗</a>` : ""}`;
+            saveBtn.hidden = true;
+          }
+        } catch (e) {
+          msg.textContent = "정가를 검색하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+        } finally {
+          lookupBtn.disabled = false;
+        }
+      });
+    }
+    if (saveBtn) {
+      saveBtn.addEventListener("click", async () => {
+        const r = state.wishSearch;
+        if (!r || !r.found) { showToast("먼저 정가를 검색해 주세요."); return; }
+        saveBtn.disabled = true;
+        try {
+          const { error } = await sb.from("wishlist").update({
+            current_price: Number(r.price),
+            price_source: r.source || "공식 홈페이지",
+            source_url: r.url || officialMallUrl(w),
+            last_checked: todayStr()
+          }).eq("id", w.id);
+          if (error) throw error;
+          await loadAll();
+          renderAll();
+          showToast("위시리스트에 정가를 저장했어요.");
+          openWishDetail(w.id);
+        } catch (e) {
+          showToast("정가를 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+          saveBtn.disabled = false;
+        }
+      });
+    }
+
+    openModal("wishDetailModal");
   }
 
   function renderSettings() {
@@ -1693,6 +1858,8 @@
         <a class="source-link" href="${esc(b.home)}" target="_blank" rel="noopener" style="font-size:12px; white-space:nowrap;">공식몰 ↗</a>
       </div>
     `).join("");
+    // 관리자(worthique_admins)일 때만 '정가 카탈로그 관리'가 보입니다.
+    updateAdminUi();
   }
 
   /* ---------------------------------------------------------------- 상세 */
@@ -1702,6 +1869,8 @@
     const body = $("detailModalBody");
     const ret = itemReturn(it);
     const home = it.source_url || getBrandInfo(it.brand).home;
+    const mallUrl = officialMallUrl(it);
+    const isEstimated = it.price_source === "검색 추정가";
     const docs = state.docs.filter((d) => d.item_id === id);
 
     body.innerHTML = `
@@ -1729,21 +1898,27 @@
         ${ret.diff == null ? "정가를 확인하면 상승률이 표시됩니다" : (ret.diff > 0 ? `▲ ${esc(fmtSignedKRW(ret.diff))} (+${ret.pct}%)` : (ret.diff < 0 ? `▼ ${esc(fmtSignedKRW(ret.diff))} (${ret.pct}%)` : "구매가와 동일"))}
       </div>
 
-      <div style="font-size:12px; color:var(--text-sub); margin-bottom:12px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+      <div style="font-size:12px; color:var(--text-sub); margin-bottom:10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; align-items:center;">
         <span>마지막 확인: <strong>${esc(it.last_checked ? formatDate(it.last_checked) : "없음")}</strong> (${esc(it.price_source || "미확인")})</span>
-        ${home ? `<a class="source-link" href="${esc(home)}" target="_blank" rel="noopener">공식 홈페이지 출처 ↗</a>` : ""}
+        ${isEstimated ? `<span class="est-badge" style="margin:0;">검색 추정가 · 공식몰 확인 필요</span>` : (home ? `<a class="source-link" href="${esc(home)}" target="_blank" rel="noopener">가격 출처 ↗</a>` : "")}
       </div>
 
+      ${mallUrl ? `<a class="official-mall-btn" href="${esc(mallUrl)}" target="_blank" rel="noopener">
+        <span class="om-text">${isEstimated ? "공식몰에서 실제 정가 확인" : "공식몰에서 확인"}</span>
+        <span class="om-arrow" aria-hidden="true">↗</span>
+      </a>` : ""}
+
       <div class="card" style="box-shadow:none; padding:14px; margin-bottom:14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <span class="card-title">공식 정가 업데이트</span>
-          <button class="btn btn-gold btn-sm" id="btnDetailLookup" type="button">정가 확인</button>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+          <span class="card-title">현재 공식 정가</span>
+          <button class="btn btn-gold btn-sm" id="btnDetailLookup" type="button">🔍 정가 다시 검색</button>
         </div>
         <div id="detailLookupMsg" class="card-sub" style="margin-bottom:8px;"></div>
         <div style="display:flex; gap:8px;">
           <input class="form-input num" id="dNewPrice" inputmode="numeric" value="${it.current_price != null ? esc(Number(it.current_price).toLocaleString("ko-KR")) : ""}" placeholder="현재 정가 입력 (원)" />
-          <button class="btn btn-primary btn-sm" id="btnSavePricePoint" type="button" style="width:auto; white-space:nowrap;">저장</button>
+          <button class="btn btn-primary btn-sm" id="btnSavePricePoint" type="button" style="width:auto; white-space:nowrap;">적용하고 저장</button>
         </div>
+        <div class="price-krw" id="dNewPriceKrw"></div>
       </div>
 
       <div class="card" style="box-shadow:none; padding:14px; margin-bottom:14px;">
@@ -1782,6 +1957,7 @@
     `;
 
     attachCommaFormatter($("dNewPrice"));
+    bindKrwHint("dNewPrice", "dNewPriceKrw");
     bindDetailEvents(it);
     openModal("detailModal");
   }
@@ -1816,17 +1992,33 @@
     if (lookupBtn) {
       lookupBtn.addEventListener("click", async () => {
         const msg = $("detailLookupMsg");
+        lookupBtn.disabled = true;
         msg.textContent = "정가를 검색하는 중…";
-        const result = await lookupOfficialPrice(it);
-        if (result.found) {
-          $("dNewPrice").value = Number(result.price).toLocaleString("ko-KR");
-          msg.innerHTML = result.estimated
-            ? `<strong class="num">${esc(fmtKRW(result.price))}</strong> · <strong>${esc(SEARCH_PRICE_NOTE)}</strong>`
-            : `<strong class="up">확인됨: ${esc(fmtKRW(result.price))}</strong>`;
-          detailSource = result.source || "공식 홈페이지";
-        } else {
-          msg.innerHTML = `${esc(result.reason || "자동 확인이 어려워요. 직접 입력해 주세요.")} ${result.url ? `<a class="source-link" href="${esc(result.url)}" target="_blank" rel="noopener">공식 사이트 ↗</a>` : ""}`;
-          detailSource = "직접 입력";
+        try {
+          const result = await lookupOfficialPrice(it);
+          if (result.found) {
+            $("dNewPrice").value = Number(result.price).toLocaleString("ko-KR");
+            updateKrwHint($("dNewPrice"), $("dNewPriceKrw"));
+            const note = String(result.note || "").trim();
+            const placeNote = String(result.placeNote || "").trim().replace(/\s*[·,]\s*옵션별 가격 확인 필요\s*$/, "");
+            if (result.catalog) {
+              msg.innerHTML = `<strong class="up">카탈로그 정가 ${esc(fmtKRW(result.price))}</strong> · ${esc(catalogBasisLabel(result.catalog.basis))} ${esc(formatDate(result.catalog.checked_at))} 확인`;
+            } else if (result.estimated) {
+              msg.innerHTML = `<strong class="num">${esc(fmtKRW(result.price))}</strong> · <strong>${esc(note || SEARCH_PRICE_NOTE)}</strong>`
+                + (placeNote ? ` · ${esc(placeNote)}` : "")
+                + " — 마음에 들면 '적용하고 저장'을 누르세요.";
+            } else {
+              msg.innerHTML = `<strong class="up">확인됨: ${esc(fmtKRW(result.price))}</strong> — '적용하고 저장'을 누르면 기록됩니다.`;
+            }
+            detailSource = result.source || "공식 홈페이지";
+          } else {
+            msg.innerHTML = `${esc(result.reason || "자동 확인이 어려워요. 직접 입력해 주세요.")} ${result.url ? `<a class="source-link" href="${esc(result.url)}" target="_blank" rel="noopener">공식 사이트 ↗</a>` : ""}`;
+            detailSource = "직접 입력";
+          }
+        } catch (e) {
+          msg.textContent = "정가를 검색하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+        } finally {
+          lookupBtn.disabled = false;
         }
       });
     }
@@ -2165,6 +2357,7 @@
       if (w && w.photo_path) await removePaths([w.photo_path]);
       await loadAll();
       renderAll();
+      closeModal("wishDetailModal");
       showToast("삭제했어요.");
     } catch (e) {
       showToast(errorMessage(e));
@@ -2175,6 +2368,7 @@
     const w = state.wishlist.find((x) => x.id === id);
     if (!w) return;
     state.purchaseWishId = id;
+    closeModal("wishDetailModal");
     $("purchaseItemName").textContent = `${w.brand} · ${w.name}`;
     setDateField("pPurchaseDate", todayStr());
     $("pPurchasePrice").value = "";
@@ -2243,6 +2437,324 @@
 
   /* ------------------------------------------------------ 카탈로그 자동완성 */
   const normText = (v) => String(v || "").toLowerCase().replace(/\s+/g, "");
+
+  /* ---------------------------------------------------- 공통 정가 DB (v8)
+     Supabase public.catalog_items 가 있으면 앱의 카탈로그를 DB 값으로 바꿉니다.
+     관리자가 숫자 하나만 고쳐도, 이미 설치된 모든 사용자의 보석함·위시리스트에
+     다음 실행 때 반영됩니다. 표가 없으면 번들 catalog.js 를 그대로 씁니다. */
+  function mapDbCatalogRow(r) {
+    return {
+      id: String(r.id || ""),
+      brand: String(r.brand || ""),
+      en: String(r.en || ""),
+      name: String(r.name || ""),
+      spec: String(r.spec || ""),
+      current_price: Number(r.current_price) || 0,
+      checked_at: r.checked_at ? String(r.checked_at).slice(0, 10) : "",
+      category: String(r.category || ""),
+      basis: String(r.basis || ""),
+      source: String(r.source || "")
+    };
+  }
+
+  function replaceCatalog(rows) {
+    const list = (rows || []).map(mapDbCatalogRow)
+      .filter((r) => r.id && r.brand && r.name && r.current_price > 0);
+    if (!list.length) return false;
+    list.sort((a, b) => a.brand.localeCompare(b.brand, "ko") || a.name.localeCompare(b.name, "ko"));
+    CATALOG.length = 0;
+    list.forEach((r) => CATALOG.push(r));
+    return true;
+  }
+
+  function upsertCatalogRowInMemory(row) {
+    const mapped = mapDbCatalogRow(row);
+    const i = CATALOG.findIndex((c) => c.id === mapped.id);
+    if (i >= 0) CATALOG[i] = mapped;
+    else CATALOG.push(mapped);
+  }
+
+  async function loadCatalogFromDb() {
+    if (!sb) return false;
+    try {
+      const { data, error } = await sb.from("catalog_items")
+        .select("id,brand,en,name,spec,current_price,checked_at,category,basis,source")
+        .limit(2000);
+      if (error || !Array.isArray(data) || !data.length) return false;
+      return replaceCatalog(data);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /* DB 정가가 번들/직접 입력 값과 달라졌으면 내 보석함 가격을 최신 정가로 맞춥니다.
+     · 카탈로그에서 온 가격(price_source = '공식 홈페이지')만 자동 동기화합니다.
+       직접 입력했거나 검색 추정가인 가격은 지선님이 고른 값이므로 건드리지 않습니다. */
+  async function syncCatalogPrices() {
+    if (!state.user || !state.items.length) return 0;
+    const targets = [];
+    state.items.forEach((it) => {
+      if (it.current_price === null || it.current_price === undefined) return;
+      if (it.price_source !== "공식 홈페이지") return;
+      const hit = findCatalogMatch(it.brand, it.name, it.spec);
+      if (!hit) return;
+      if (Number(hit.current_price) === Number(it.current_price)) return;
+      targets.push({ it, hit });
+    });
+    if (!targets.length) return 0;
+
+    let changed = 0;
+    for (const { it, hit } of targets) {
+      const price = Number(hit.current_price);
+      const day = hit.checked_at || todayStr();
+      try {
+        const { error } = await sb.from("items").update({
+          current_price: price,
+          price_source: "공식 홈페이지",
+          source_url: hit.source || it.source_url || null,
+          last_checked: day
+        }).eq("id", it.id);
+        if (error) continue;
+
+        const already = state.history.some((h) => h.item_id === it.id
+          && Number(h.price) === price && String(h.recorded_on || "").slice(0, 10) === day);
+        if (!already) {
+          await sb.from("price_history").insert({
+            item_id: it.id, user_id: state.user.id, price: price,
+            source: "공식 홈페이지", source_url: hit.source || null, recorded_on: day
+          });
+        }
+        changed += 1;
+      } catch (e) { /* 한 건이 실패해도 나머지는 계속 */ }
+    }
+    return changed;
+  }
+
+  /* 관리자 판별 — worthique_admins 에 본인 이메일이 있으면 관리자 */
+  async function refreshAdminState() {
+    state.isAdmin = false;
+    const email = String((state.user && state.user.email) || "").toLowerCase();
+    if (sb && email) {
+      try {
+        const { data, error } = await sb.from("worthique_admins").select("email").limit(5);
+        if (!error && Array.isArray(data)) {
+          state.isAdmin = data.some((r) => String(r.email || "").toLowerCase() === email);
+        }
+      } catch (e) { state.isAdmin = false; }
+    }
+    updateAdminUi();
+    return state.isAdmin;
+  }
+
+  function updateAdminUi() {
+    const btn = $("btnCatalogAdmin");
+    if (btn) btn.hidden = !state.isAdmin;
+    const card = $("catalogAdminCard");
+    if (card) card.hidden = !state.isAdmin;
+  }
+
+  /* 위시리스트에 정가 열이 있는지 — SQL(catalog_migration.sql) 실행 여부를 조용히 확인 */
+  async function checkWishlistPriceSupport() {
+    state.wishPriceSupported = false;
+    if (!sb) return false;
+    try {
+      const { error } = await sb.from("wishlist").select("id,current_price").limit(1);
+      state.wishPriceSupported = !error;
+    } catch (e) { state.wishPriceSupported = false; }
+    return state.wishPriceSupported;
+  }
+
+  /* 공식몰(또는 브랜드 한국 공식 검색) 주소 */
+  function officialMallUrl(it) {
+    const direct = String((it && it.source_url) || "").trim();
+    if (/^https?:\/\//i.test(direct)) return direct;
+    if (it) {
+      const hit = findCatalogMatch(it.brand, it.name, it.spec);
+      if (hit && /^https?:\/\//i.test(hit.source || "")) return hit.source;
+    }
+    const home = getBrandInfo(it && it.brand).home;
+    if (home) return home;
+    const q = `${(it && it.brand) || ""} ${(it && it.name) || ""} 공식몰`;
+    return "https://www.google.com/search?q=" + encodeURIComponent(q.trim());
+  }
+
+  /* ---------------------------------------------- 관리자 — 정가 카탈로그 관리 */
+  function catalogWriteError(e) {
+    const code = String((e && (e.code || e.status)) || "");
+    const msg = String((e && (e.message || e.error_description)) || "");
+    if (code === "PGRST205" || /Could not find the table/.test(msg)) {
+      return "정가 DB가 아직 없어요. supabase/catalog_migration.sql 을 먼저 실행해 주세요.";
+    }
+    if (code === "42501" || /row-level security|permission denied/i.test(msg)) {
+      return "관리자 이메일이 아직 등록되지 않았어요. worthique_admins 를 확인해 주세요.";
+    }
+    return "저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+  }
+
+  function openCatalogAdmin() {
+    if (!state.isAdmin) { showToast("관리자만 사용할 수 있어요."); return; }
+    const search = $("catAdminSearch");
+    if (search) search.value = "";
+    const addForm = $("catAddForm");
+    if (addForm) addForm.hidden = true;
+    renderCatalogAdminList();
+    openModal("catalogAdminModal");
+  }
+
+  function renderCatalogAdminList() {
+    const wrap = $("catalogAdminList");
+    if (!wrap) return;
+    const qEl = $("catAdminSearch");
+    const q = normText(qEl ? qEl.value : "");
+    const all = CATALOG;
+    const found = q
+      ? all.filter((it) => normText(it.brand).indexOf(q) >= 0 || normText(it.name).indexOf(q) >= 0
+        || normText(it.spec).indexOf(q) >= 0 || normText(it.en).indexOf(q) >= 0)
+      : all;
+    const list = found.slice(0, 60);
+
+    const meta = $("catalogAdminMeta");
+    if (meta) {
+      const head = q ? `검색 결과 ${found.length}건 · 전체 ${all.length}종` : `전체 ${all.length}종`;
+      meta.textContent = found.length > list.length
+        ? `${head} · ${list.length}건만 보임 (검색으로 좁혀 주세요)`
+        : `${head} · 브랜드나 모델명으로 찾은 뒤 숫자만 고치면 됩니다.`;
+    }
+
+    if (!list.length) {
+      wrap.innerHTML = `<div class="card-sub" style="padding:14px 2px;">찾는 모델이 없어요. 아래 <strong>+ 신규 모델 추가</strong>로 넣어 주세요.</div>`;
+      return;
+    }
+
+    wrap.innerHTML = list.map((it) => `
+      <div class="cat-admin-row" data-cat-row="${esc(it.id)}">
+        <div class="cat-admin-head">
+          <span class="cat-admin-brand">${esc(it.brand)}</span>
+          <span class="cat-admin-name">${esc(it.name)}</span>
+          ${it.spec ? `<span class="cat-admin-spec">${esc(it.spec)}</span>` : ""}
+        </div>
+        <div class="cat-admin-fields">
+          <label class="cat-field cat-field-price">
+            <span>현재 정가</span>
+            <input class="form-input num" data-cat-price inputmode="numeric" value="${Number(it.current_price).toLocaleString("ko-KR")}" />
+            <span class="price-krw" data-cat-krw></span>
+          </label>
+          <label class="cat-field">
+            <span>확인일</span>
+            <input class="form-input num" data-cat-date inputmode="numeric" value="${esc(it.checked_at || "")}" placeholder="2026-12-06" />
+          </label>
+          <label class="cat-field">
+            <span>근거</span>
+            <select class="form-select" data-cat-basis>
+              ${CATALOG_BASIS_LABELS.map((b) => `<option value="${esc(b)}"${it.basis === b ? " selected" : ""}>${esc(b)}</option>`).join("")}
+            </select>
+          </label>
+          <button class="btn btn-gold btn-sm cat-save" data-cat-save type="button">저장</button>
+        </div>
+      </div>
+    `).join("");
+
+    wrap.querySelectorAll("[data-cat-row]").forEach((row) => {
+      const price = row.querySelector("[data-cat-price]");
+      const krw = row.querySelector("[data-cat-krw]");
+      attachCommaFormatter(price);
+      bindKrwHint(price, krw);
+      const btn = row.querySelector("[data-cat-save]");
+      if (btn) btn.addEventListener("click", () => saveCatalogRow(row.dataset.catRow, row, btn));
+    });
+  }
+
+  async function saveCatalogRow(id, row, btn) {
+    const cat = CATALOG.find((c) => c.id === id);
+    if (!cat) return;
+    const price = parseNumInput(row.querySelector("[data-cat-price]").value);
+    const date = String(row.querySelector("[data-cat-date]").value || "").trim();
+    const basis = row.querySelector("[data-cat-basis]").value;
+    if (!price || price <= 0) { showToast("정가를 입력해 주세요."); return; }
+    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) { showToast("확인일은 2026-12-06 형식으로 적어 주세요."); return; }
+
+    btn.disabled = true;
+    btn.textContent = "저장 중…";
+    try {
+      const payload = {
+        id: cat.id, brand: cat.brand, en: cat.en || null, name: cat.name, spec: cat.spec || null,
+        current_price: price, checked_at: date || cat.checked_at || todayStr(),
+        category: cat.category || null, basis: basis, source: cat.source || null,
+        updated_by: (state.user && state.user.email) || null
+      };
+      const { error } = await sb.from("catalog_items").upsert(payload, { onConflict: "id" });
+      if (error) throw error;
+
+      if (Number(cat.current_price) !== price || (cat.checked_at || "") !== payload.checked_at) {
+        await sb.from("catalog_price_history").insert({
+          catalog_id: cat.id, price: price, checked_at: payload.checked_at, basis: basis,
+          note: `${Number(cat.current_price).toLocaleString("ko-KR")}원 → ${price.toLocaleString("ko-KR")}원`
+        });
+      }
+
+      upsertCatalogRowInMemory(payload);
+      const synced = await syncCatalogPrices();
+      if (synced) await loadAll();
+      renderAll();
+      renderCatalogAdminList();
+      showToast(synced
+        ? `저장했어요. 보석함 ${synced}건도 새 정가로 맞췄어요.`
+        : "정가를 저장했어요.");
+    } catch (e) {
+      showToast(catalogWriteError(e));
+      btn.disabled = false;
+      btn.textContent = "저장";
+    }
+  }
+
+  function makeCatalogId(brand, name, spec) {
+    const info = getBrandInfo(brand);
+    const base = [info.en || brand, name, spec || ""].join("-").toLowerCase()
+      .replace(/[^a-z0-9가-힣]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+    return (base || "catalog-item") + "-" + Date.now().toString(36).slice(-4);
+  }
+
+  async function saveNewCatalogItem() {
+    const btn = $("btnSaveNewCatalog");
+    const brand = $("caBrand").value.trim();
+    const name = $("caName").value.trim();
+    const spec = $("caSpec").value.trim();
+    const price = parseNumInput($("caPrice").value);
+    const date = String($("caDate").value || "").trim();
+    const basis = $("caBasis").value;
+    const source = $("caSource").value.trim();
+
+    if (!brand) { showToast("브랜드를 입력해 주세요."); return; }
+    if (!name) { showToast("제품명을 입력해 주세요."); return; }
+    if (!price || price <= 0) { showToast("정가를 입력해 주세요."); return; }
+    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) { showToast("확인일은 2026-12-06 형식으로 적어 주세요."); return; }
+
+    const payload = {
+      id: makeCatalogId(brand, name, spec), brand: brand, en: null, name: name,
+      spec: spec || null, current_price: price, checked_at: date || todayStr(),
+      category: null, basis: basis, source: source || null,
+      updated_by: (state.user && state.user.email) || null
+    };
+    if (btn) { btn.disabled = true; btn.textContent = "저장 중…"; }
+    try {
+      const { error } = await sb.from("catalog_items").upsert(payload, { onConflict: "id" });
+      if (error) throw error;
+      await sb.from("catalog_price_history").insert({
+        catalog_id: payload.id, price: price, checked_at: payload.checked_at,
+        basis: basis, note: "신규 모델 등록"
+      });
+      upsertCatalogRowInMemory(payload);
+      ["caBrand", "caName", "caSpec", "caPrice", "caDate", "caSource"].forEach((k) => { if ($(k)) $(k).value = ""; });
+      updateKrwHint($("caPrice"), $("caPriceKrw"));
+      $("catAddForm").hidden = true;
+      renderCatalogAdminList();
+      showToast("새 모델을 카탈로그에 넣었어요.");
+    } catch (e) {
+      showToast(catalogWriteError(e));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "새 모델 저장"; }
+    }
+  }
 
   function catalogBasisLabel(basis) {
     if (basis === "공식몰") return "공식 온라인 스토어";
@@ -2829,6 +3341,26 @@
     });
     $("btnCloseWishModal").addEventListener("click", () => closeModal("wishModal"));
     $("btnClosePurchaseModal").addEventListener("click", () => closeModal("purchaseModal"));
+    $("btnCloseWishDetail") && $("btnCloseWishDetail").addEventListener("click", () => closeModal("wishDetailModal"));
+    $("btnCloseCatalogAdmin") && $("btnCloseCatalogAdmin").addEventListener("click", () => closeModal("catalogAdminModal"));
+    $("btnCatalogAdmin") && $("btnCatalogAdmin").addEventListener("click", openCatalogAdmin);
+
+    // 관리자 — 정가 카탈로그 관리 모달
+    const catSearch = $("catAdminSearch");
+    if (catSearch) catSearch.addEventListener("input", renderCatalogAdminList);
+    const catAddToggle = $("btnToggleCatalogAdd");
+    if (catAddToggle) {
+      catAddToggle.addEventListener("click", () => {
+        const form = $("catAddForm");
+        if (!form) return;
+        form.hidden = !form.hidden;
+        catAddToggle.textContent = form.hidden ? "+ 신규 모델 추가" : "신규 모델 추가 닫기";
+      });
+    }
+    const saveNewBtn = $("btnSaveNewCatalog");
+    if (saveNewBtn) saveNewBtn.addEventListener("click", saveNewCatalogItem);
+    attachCommaFormatter($("caPrice"));
+    bindKrwHint("caPrice", "caPriceKrw");
 
     // 모달 바깥을 누르면 닫기
     document.querySelectorAll(".modal-backdrop").forEach((bd) => {
@@ -2886,6 +3418,9 @@
         });
         return;
       }
+
+      const openWish = e.target.closest("[data-open-wish]");
+      if (openWish) { openWishDetail(openWish.dataset.openWish); return; }
 
       const docPreview = e.target.closest("[data-doc-preview]");
       if (docPreview) {
@@ -2947,8 +3482,11 @@
     // 정렬
     $("vaultSort").addEventListener("change", (e) => { state.sortBy = e.target.value; renderVault(); });
 
-    // 숫자 콤마
+    // 숫자 콤마 + 입력칸 아래 한글 금액 단위
     ["fPurchasePrice", "fCurrentPrice", "pPurchasePrice"].forEach((id) => attachCommaFormatter($(id)));
+    bindKrwHint("fPurchasePrice", "fPurchasePriceKrw");
+    bindKrwHint("fCurrentPrice", "fCurrentPriceKrw");
+    bindKrwHint("pPurchasePrice", "pPurchasePriceKrw");
 
     // 제품 폼 사진 — 새 사진을 골랐을 때만 AI 자동 인식 (bindPhotoAi)
     $("btnPickPhoto").addEventListener("click", () => $("fPhotoInput").click());

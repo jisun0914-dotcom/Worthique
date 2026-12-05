@@ -1368,3 +1368,125 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   .dp-day { height: 34px; }
   .dp-actions { margin-top: 10px; }
 }
+
+/* ==========================================================================
+   v8 — 정가 설정 개선
+   ========================================================================== */
+
+/* 1) 가격 입력칸 아래 한글 금액 단위 (12,700,000 → 1,270만 원) */
+.price-krw {
+  display: none;
+  margin-top: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--gold-dark);
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.price-krw.show { display: block; }
+
+/* 2) 공식몰에서 확인 — 상세·위시리스트 상세 공통 링크 버튼 */
+.btn[hidden] { display: none !important; }
+.official-mall-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--gold-dark);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  text-align: center;
+}
+.official-mall-btn:active { background: var(--gold-tint); }
+.official-mall-btn .om-arrow { font-size: 12px; line-height: 1; }
+
+/* 3) 위시리스트 카드 — 현재 정가 · 상세 열기 */
+.wish-card { margin-bottom: 0; padding: 14px; cursor: pointer; }
+.wish-price {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-sub);
+}
+.wish-price .card-sub { font-weight: 500; }
+.wish-price-miss {
+  display: inline-block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold-dark);
+  text-decoration: underline;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* 4) 관리자 — 정가 카탈로그 관리 */
+.cat-admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 0 2px;
+  margin: 0 -2px;
+}
+.cat-admin-row {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  padding: 10px 11px;
+}
+.cat-admin-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.cat-admin-brand { font-size: 11px; font-weight: 800; color: var(--gold-dark); letter-spacing: 0.02em; }
+.cat-admin-name { font-size: 13.5px; font-weight: 700; }
+.cat-admin-spec { font-size: 11px; color: var(--text-muted); }
+.cat-admin-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 0.85fr) auto;
+  gap: 6px;
+  align-items: end;
+}
+.cat-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.cat-field .form-input,
+.cat-field .form-select {
+  padding: 7px 8px;
+  font-size: 12px;
+  border-radius: 9px;
+}
+.cat-field-price .price-krw { margin-top: 2px; font-size: 10.5px; }
+.cat-field .price-krw { color: var(--gold-dark); }
+.cat-save { white-space: nowrap; }
+@media (max-width: 430px) {
+  .cat-admin-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cat-field-price { grid-column: 1 / -1; }
+  .cat-save { grid-column: 1 / -1; width: 100%; }
+}
+.cat-add-form {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}

@@ -1056,3 +1056,26 @@ html.theme-dark .dp-day.selected {
   box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.85);
 }
 html.theme-dark .dp-day.selected:active { background: var(--gold); }
+
+/* ==========================================================================
+   v8 — 정가 설정 개선 (다크 러셔리 보정)
+   ========================================================================== */
+html.theme-dark .price-krw { color: var(--gold); }
+html.theme-dark .official-mall-btn {
+  border-color: var(--hairline);
+  background: var(--card-2);
+  color: var(--gold);
+}
+html.theme-dark .official-mall-btn:active { background: rgba(212, 181, 129, 0.14); }
+html.theme-dark .cat-admin-row { border-color: var(--hairline-soft); background: var(--card-2); }
+html.theme-dark .cat-admin-brand,
+html.theme-dark .cat-field .price-krw { color: var(--gold); }
+html.theme-dark .cat-admin-fields .form-input,
+html.theme-dark .cat-admin-fields .form-select {
+  padding: 7px 8px;
+  font-size: 12px;
+  border-radius: 9px;
+  border-color: var(--hairline);
+  background: #101013;
+}
+html.theme-dark .wish-price-miss { color: var(--gold); }
