@@ -730,6 +730,22 @@ html, body {
   line-height: 1.45;
 }
 
+/* 구글 검색으로 채운 추정가 — 확인된 카탈로그 정가와 구분되는 작은 표시 */
+.est-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border: 1px solid rgba(197, 164, 109, 0.45);
+  border-radius: 999px;
+  background: var(--gold-tint);
+  color: #8A6A2F;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.est-badge[hidden] { display: none; }
+
 .empty-state {
   text-align: center;
   padding: 32px 18px;

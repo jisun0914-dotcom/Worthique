@@ -407,6 +407,11 @@ html.theme-dark .lookup-box {
 html.theme-dark .lookup-box span { color: var(--text-sub); }
 html.theme-dark .lookup-status { color: var(--text-muted); font-size: 11.5px; }
 html.theme-dark .lookup-status strong { color: var(--gold); font-weight: 600; }
+html.theme-dark .est-badge {
+  background: rgba(197, 164, 109, 0.12);
+  border-color: rgba(197, 164, 109, 0.38);
+  color: #D8BC8A;
+}
 
 html.theme-dark .suggest-list {
   background: #17171A;

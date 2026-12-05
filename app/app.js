@@ -42,6 +42,7 @@
     formSourceType: "미확인",
     formLastChecked: "",
     formCatalogPrice: null,
+    formEstimatePrice: null,   // 구글 검색으로 찾은 추정가 (공식몰 확인 필요)
     wishPhotoFile: null,
     purchaseWishId: null,
     loading: false
@@ -119,6 +120,21 @@
 
   function getBrandInfo(name) {
     return BRANDS.find((b) => b.name === name) || { name: name, en: name || "W", home: "", color: "#C5A46D" };
+  }
+
+  // AI가 'PRADA'처럼 영문으로 읽은 브랜드를 앱의 한국어 표기('프라다')로 맞춥니다.
+  function normalizeBrandName(raw) {
+    const v = String(raw || "").trim();
+    if (!v) return "";
+    const nv = normText(v);
+    if (!nv) return v;
+    const hit = BRANDS.find((b) => {
+      const nn = normText(b.name);
+      const en = normText(b.en);
+      return nn === nv || (en && en === nv) || (en && en.length >= 3 && (en.indexOf(nv) >= 0 || nv.indexOf(en) >= 0))
+        || (nn.length >= 2 && nn.indexOf(nv) >= 0);
+    });
+    return hit ? hit.name : v;
   }
 
   function showToast(msg) {
@@ -446,6 +462,34 @@
     }));
   }
 
+  const SEARCH_PRICE_NOTE = "검색 추정가 · 공식몰 확인 필요";
+
+  function showPriceEstimateBadge(on) {
+    const badge = $("priceEstBadge");
+    if (badge) badge.hidden = !on;
+  }
+
+  // 구글 검색으로 찾은 추정가로 '현재 공식 정가' 칸을 채웁니다.
+  // 확인된 카탈로그 정가와 섞이지 않도록 출처를 '검색 추정가'로 남깁니다.
+  function applySearchedPrice(price, placeNote) {
+    if (!(price > 0)) return;
+    $("fCurrentPrice").value = Number(price).toLocaleString("ko-KR");
+    state.formCatalogPrice = null;
+    state.formEstimatePrice = Number(price);
+    state.formSourceType = "검색 추정가";
+    state.formLastChecked = todayStr();
+    showPriceEstimateBadge(true);
+    $("lookupStatus").innerHTML =
+      `<strong class="num">${esc(fmtKRW(price))}</strong> · <strong>${esc(SEARCH_PRICE_NOTE)}</strong>` +
+      (placeNote ? ` · ${esc(placeNote)}` : "") +
+      ` — 등록 전에 공식 홈페이지에서 한 번 더 확인해 주세요.`;
+  }
+
+  function clearPriceEstimate() {
+    state.formEstimatePrice = null;
+    showPriceEstimateBadge(false);
+  }
+
   function setAiStatus(text, kind) {
     const el = $("aiStatus");
     if (!el) return;
@@ -557,11 +601,14 @@
     setAiStatus("인식된 후보예요. 맞는 것을 누르면 아래 폼에 채워 드려요.");
 
     listEl.innerHTML = candidates.map((c, i) => {
+      if (c && c.brand) c.brand = normalizeBrandName(c.brand);
       const price = Number(c.official_price || c.officialPrice || 0);
+      const searched = Number(c.searched_price || c.searchedPrice || 0);
       const pPrice = Number(c.purchase_price || c.purchasePrice || 0);
       const conf = typeof c.confidence === "number" ? Math.round(Math.max(0, Math.min(1, c.confidence)) * 100) : null;
       const meta = [
-        price > 0 ? `${fmtKRW(price)} 정가` : "정가 미확인",
+        price > 0 ? `${fmtKRW(price)} 정가`
+          : (searched > 0 ? `검색 추정가 ${fmtKRW(searched)} · 공식몰 확인 필요` : "정가 미확인"),
         pPrice > 0 ? `구매가 ${fmtKRW(pPrice)}` : "",
         c.purchase_date ? formatDate(normalizeIsoDate(c.purchase_date) || c.purchase_date) : ""
       ].filter(Boolean).join(" · ");
@@ -588,16 +635,8 @@
     const name = String(c.name || "").trim();
     const spec = String(c.spec || "").trim();
 
-    // 같은 제품이 카탈로그에 있으면 그 공식 정가를 우선 사용합니다.
-    let hit = null;
-    if (brand && name) {
-      const pool = catalogForBrand(brand);
-      const nq = normText(name);
-      hit = (pool.length ? pool : CATALOG).find((it) => {
-        const iname = normText(it.name);
-        return iname === nq || (nq && iname.indexOf(nq) >= 0) || (nq && nq.indexOf(iname) >= 0);
-      }) || null;
-    }
+    // 같은 제품이 카탈로그에 있으면 그 공식 정가를 우선 사용합니다. (스펙까지 비슷한 항목)
+    const hit = findCatalogMatch(brand, name, spec);
 
     if (brand) $("fBrand").value = brand;
     if (name) $("fName").value = name;
@@ -608,13 +647,18 @@
       if (spec) $("fSpec").value = spec;
     } else {
       const price = parseNumInput(c.official_price !== undefined && c.official_price !== null ? c.official_price : c.officialPrice);
+      const searched = parseNumInput(c.searched_price !== undefined && c.searched_price !== null ? c.searched_price : c.searchedPrice);
       if (price && price > 0) {
         $("fCurrentPrice").value = price.toLocaleString("ko-KR");
         state.formCatalogPrice = null;
         state.formSourceType = "직접 입력";
         state.formLastChecked = "";
+        clearPriceEstimate();
         $("lookupStatus").innerHTML =
           `<strong class="up">AI가 읽은 정가 ${esc(fmtKRW(price))}</strong> · 등록 전에 공식 홈페이지에서 한 번 더 확인해 주세요.`;
+      } else if (searched && searched > 0) {
+        // 카탈로그에 없는 제품 — 구글 검색으로 찾은 추정가를 채웁니다.
+        applySearchedPrice(searched, String(c.price_place_note || c.pricePlaceNote || "").trim());
       }
     }
 
@@ -1610,11 +1654,13 @@
     if (lookupBtn) {
       lookupBtn.addEventListener("click", async () => {
         const msg = $("detailLookupMsg");
-        msg.textContent = "공식 홈페이지를 확인하는 중…";
+        msg.textContent = "정가를 검색하는 중…";
         const result = await lookupOfficialPrice(it);
         if (result.found) {
           $("dNewPrice").value = Number(result.price).toLocaleString("ko-KR");
-          msg.innerHTML = `<strong class="up">확인됨: ${esc(fmtKRW(result.price))}</strong>`;
+          msg.innerHTML = result.estimated
+            ? `<strong class="num">${esc(fmtKRW(result.price))}</strong> · <strong>${esc(SEARCH_PRICE_NOTE)}</strong>`
+            : `<strong class="up">확인됨: ${esc(fmtKRW(result.price))}</strong>`;
           detailSource = result.source || "공식 홈페이지";
         } else {
           msg.innerHTML = `${esc(result.reason || "자동 확인이 어려워요. 직접 입력해 주세요.")} ${result.url ? `<a class="source-link" href="${esc(result.url)}" target="_blank" rel="noopener">공식 사이트 ↗</a>` : ""}`;
@@ -1630,7 +1676,7 @@
         if (val === null) { showToast("현재 정가를 입력해 주세요."); return; }
         saveBtn.disabled = true;
         try {
-          await recordPrice(it, val, detailSource === "공식 홈페이지" ? "공식 홈페이지" : "직접 입력", it.source_url || getBrandInfo(it.brand).home);
+          await recordPrice(it, val, (detailSource === "공식 홈페이지" || detailSource === "검색 추정가") ? detailSource : "직접 입력", it.source_url || getBrandInfo(it.brand).home);
           await loadAll();
           renderAll();
           openItemDetail(it.id);
@@ -1722,6 +1768,7 @@
     state.formSourceType = "미확인";
     state.formLastChecked = "";
     state.formCatalogPrice = null;
+    clearPriceEstimate();
     resetAiPanel();
     $("lookupStatus").textContent = "가격을 확인하지 못하면 비워 두세요. 앱은 임의의 가격을 만들지 않습니다.";
     const hint = $("catalogHint");
@@ -1777,6 +1824,8 @@
     state.formSourceType = it.price_source || "미확인";
     state.formLastChecked = it.last_checked || "";
     state.formCatalogPrice = null;
+    state.formEstimatePrice = it.price_source === "검색 추정가" ? Number(it.current_price) || null : null;
+    showPriceEstimateBadge(state.formEstimatePrice !== null);
     resetAiPanel();
     const editHint = $("catalogHint");
     if (editHint) editHint.textContent = CATALOG_HINT;
@@ -1812,7 +1861,10 @@
         current_price: currentPrice,
         purchase_place: $("fPurchasePlace").value.trim() || null,
         memo: $("fMemo").value.trim() || null,
-        price_source: currentPrice !== null ? (state.formSourceType === "공식 홈페이지" ? "공식 홈페이지" : "직접 입력") : "미확인",
+        price_source: currentPrice !== null
+          ? (state.formSourceType === "공식 홈페이지" || state.formSourceType === "검색 추정가"
+            ? state.formSourceType : "직접 입력")
+          : "미확인",
         source_url: $("fSourceUrl").value.trim() || getBrandInfo(brand).home || null,
         last_checked: currentPrice !== null ? (state.formLastChecked || todayStr()) : null
       };
@@ -2080,6 +2132,37 @@
     });
   }
 
+  // 카탈로그(확인된 공식 정가)에서 같은 제품을 찾습니다. 스펙까지 보고 고릅니다.
+  function findCatalogMatch(brand, name, spec) {
+    if (!brand || !name) return null;
+    const byBrand = catalogForBrand(brand);
+    const pool = byBrand.length ? byBrand : CATALOG;
+    const nq = normText(name);
+    if (!nq) return null;
+    const specText = String(spec || "");
+    const specTokens = specText.toLowerCase().split(/[^\w가-힣]+/).filter((t) => t.length >= 2);
+
+    let best = null;
+    pool.forEach((it) => {
+      const iname = normText(it.name);
+      if (!iname) return;
+      let score = 0;
+      if (iname === nq) score += 6;
+      else if (iname.indexOf(nq) >= 0 || nq.indexOf(iname) >= 0) score += 4;
+      else return;
+
+      const ispec = String(it.spec || "").toLowerCase();
+      if (specTokens.length) {
+        score += specTokens.filter((t) => ispec.indexOf(t) >= 0).length * 2;
+        ["미니", "스몰", "미디엄", "클래식", "라지", "점보"].forEach((w) => {
+          if ((specText.indexOf(w) >= 0) !== (ispec.indexOf(w) >= 0)) score -= 1;
+        });
+      }
+      if (!best || score > best.score) best = { item: it, score: score };
+    });
+    return best ? best.item : null;
+  }
+
   function searchCatalog(query, brand) {
     const q = normText(query);
     const byBrand = catalogForBrand(brand);
@@ -2168,6 +2251,7 @@
     state.formSourceType = "공식 홈페이지";
     state.formLastChecked = item.checked_at;
     state.formCatalogPrice = Number(item.current_price);
+    clearPriceEstimate();
 
     const home = getBrandInfo(item.brand).home || item.source || "";
     if (home && !$("fSourceUrl").value.trim()) $("fSourceUrl").value = home;
@@ -2348,11 +2432,67 @@
   async function lookupOfficialPrice(item) {
     const brandHome = getBrandInfo(item.brand).home;
     const url = item.source_url || brandHome;
+    const name = String(item.name || "").trim();
+
+    // 카탈로그(134종, 확인된 정가)에 있으면 검색하지 않고 그 가격을 그대로 씁니다.
+    const catalogHit = findCatalogMatch(item.brand, name, item.spec);
+    if (catalogHit) {
+      return {
+        found: true,
+        price: Number(catalogHit.current_price),
+        source: "공식 홈페이지",
+        estimated: false,
+        catalog: catalogHit,
+        url: catalogHit.source || url
+      };
+    }
+
+    // 1) AI 정가 검색 — identify-item Edge Function 의 구글 검색 그라우딩
+    const endpoint = aiEndpoint();
+    if (endpoint && name) {
+      try {
+        const { data } = await sb.auth.getSession();
+        const token = (data && data.session && data.session.access_token) || "";
+        if (token) {
+          const headers = { "Content-Type": "application/json", Authorization: "Bearer " + token };
+          if (CFG.SUPABASE_ANON_KEY) headers.apikey = CFG.SUPABASE_ANON_KEY;
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ mode: "price", brand: item.brand, name: name, spec: item.spec || "" })
+          });
+          if (res.ok) {
+            const data2 = await res.json();
+            if (data2 && data2.found && Number(data2.price) > 0) {
+              return {
+                found: true,
+                price: Number(data2.price),
+                source: "검색 추정가",
+                estimated: true,
+                placeNote: String(data2.place_note || ""),
+                url: url
+              };
+            }
+            return {
+              found: false,
+              url: url,
+              reason: String((data2 && data2.reason) || "검색으로 공식 판매가를 확인하지 못했어요. 공식 홈페이지에서 직접 확인해 주세요.")
+            };
+          }
+        }
+      } catch (e) {
+        // 아래 안내로 넘어갑니다.
+      }
+    }
+
+    // 2) 따로 연결한 가격 조회 서버가 있으면 그대로 사용합니다.
     if (!CFG.PRICE_LOOKUP_URL) {
       return {
         found: false,
         url: url,
-        reason: "자동 가격 확인이 아직 연결되지 않았어요. 공식 홈페이지에서 확인한 뒤 직접 입력해 주세요."
+        reason: name
+          ? "자동 가격 확인이 아직 연결되지 않았어요. 공식 홈페이지에서 확인한 뒤 직접 입력해 주세요."
+          : "제품명까지 입력하면 AI가 정가를 찾아볼 수 있어요."
       };
     }
     try {
@@ -2720,7 +2860,7 @@
       const spec = $("fSpec").value.trim();
       const statusEl = $("lookupStatus");
       if (!brand) { showToast("브랜드를 먼저 입력해 주세요."); return; }
-      statusEl.textContent = `${brand} 공식 홈페이지를 확인하는 중…`;
+      statusEl.textContent = `${brand} 정가를 검색하는 중…`;
 
       const result = await lookupOfficialPrice({
         brand, name, spec,
@@ -2732,9 +2872,17 @@
         $("fSourceUrl").value = getBrandInfo(brand).home;
       }
       if (result.found) {
-        $("fCurrentPrice").value = Number(result.price).toLocaleString("ko-KR");
-        state.formSourceType = "공식 홈페이지";
-        statusEl.innerHTML = `<strong class="up">정가 확인: ${esc(fmtKRW(result.price))}</strong>`;
+        if (result.catalog) {
+          applyCatalogToItemForm(result.catalog);
+          if (spec) $("fSpec").value = spec;
+        } else if (result.estimated) {
+          applySearchedPrice(result.price, result.placeNote);
+        } else {
+          $("fCurrentPrice").value = Number(result.price).toLocaleString("ko-KR");
+          state.formSourceType = "공식 홈페이지";
+          clearPriceEstimate();
+          statusEl.innerHTML = `<strong class="up">정가 확인: ${esc(fmtKRW(result.price))}</strong>`;
+        }
       } else {
         state.formSourceType = "직접 입력";
         statusEl.innerHTML = `${esc(result.reason || "자동 확인이 어려워요. 직접 입력해 주세요.")} ${result.url ? `<a class="source-link" href="${esc(result.url)}" target="_blank" rel="noopener">공식 사이트 ↗</a>` : ""}`;
@@ -2749,6 +2897,15 @@
 
     // 브랜드를 다른 브랜드로 바꾸면, 남아 있던 카탈로그 가격은 지웁니다.
     $("fBrand").addEventListener("input", () => {
+      // 검색으로 찾은 추정가도 브랜드가 바뀌면 지웁니다.
+      if (state.formEstimatePrice !== null) {
+        clearPriceEstimate();
+        state.formSourceType = "미확인";
+        state.formLastChecked = "";
+        $("fCurrentPrice").value = "";
+        $("lookupStatus").textContent = "브랜드가 바뀌어 검색 추정가를 지웠어요. '정가 확인'을 다시 눌러 주세요.";
+        return;
+      }
       if (state.formCatalogPrice === null) return;
       const picked = CATALOG.find((it) => it.brand === $("fBrand").value.trim()
         && Number(it.current_price) === state.formCatalogPrice);
@@ -2773,6 +2930,13 @@
     if (priceEl) {
       priceEl.addEventListener("input", () => {
         const v = parseNumInput(priceEl.value);
+        if (state.formEstimatePrice !== null && v !== state.formEstimatePrice) {
+          clearPriceEstimate();
+          state.formSourceType = "직접 입력";
+          state.formLastChecked = "";
+          $("lookupStatus").textContent = "직접 입력한 가격은 '직접 입력'으로 기록됩니다.";
+          return;
+        }
         if (state.formCatalogPrice === null) return;
         if (v !== state.formCatalogPrice) {
           state.formSourceType = "직접 입력";

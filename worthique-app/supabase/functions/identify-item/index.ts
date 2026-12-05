@@ -1,5 +1,5 @@
 /**
- * Worthique (워티크) — 사진 · 영수증 AI 자동 인식
+ * Worthique (워티크) — 사진 · 영수증 AI 자동 인식 + 실시간 정가 검색
  * ============================================================================
  * Edge Function 이름: identify-item
  *
@@ -8,20 +8,32 @@
  *   2) 이 함수가 Supabase 로그인 JWT 를 확인한 뒤
  *   3) Gemini(gemini-3.5-flash-lite)에게 '명품 제품 사진' 또는 '명품 영수증/보증서'를
  *      구조화된 JSON 으로 읽게 해서 후보 1~3개를 돌려줍니다.
+ *   4) 카탈로그(134종)에 없는 제품은 구글 검색 그라운딩(google_search)을 켠
+ *      두 번째 호출로 한국 공식 정가를 찾아 searched_price 로 함께 돌려줍니다.
+ *      (추정가이므로 price_source_note 로 "공식몰 확인 필요"를 항상 같이 보냅니다.)
  *
  * 요청 (POST, Authorization: Bearer <사용자 access token>)
- *   { imageBase64: string, mimeType: string, catalogSummary?: Array<{brand,name,spec,official_price}> }
+ *   사진 인식   { imageBase64: string, mimeType: string,
+ *                 catalogSummary?: Array<{brand,name,spec,official_price}> }
+ *   정가만 검색 { mode: "price", brand: string, name: string, spec?: string }
  *
- * 응답
+ * 응답 (사진 인식)
  *   { ok: true, kind: "product"|"receipt"|"unknown",
- *     candidates: [{ brand, name, spec, kind, official_price, purchase_price,
- *                    purchase_date, place, confidence, reason }] }
+ *     candidates: [{ brand, name, spec, category, kind,
+ *                    official_price, price_source: "catalog"|"photo"|"none",
+ *                    searched_price, price_source_note, price_checked,
+ *                    purchase_price, purchase_date, place, confidence, reason }],
+ *     price_search: { attempted: number, note: string } }
+ *
+ * 응답 (정가만 검색)
+ *   { ok: true, found: true, price: 1890000, estimated: true,
+ *     note: "구글 검색 추정가 · 공식몰 확인 필요", place_note: "루이비통 한국 공식 온라인 스토어" }
  *
  * 준비물
- *   supabase secrets set GEMINI_API_KEY=...        ← Google AI Studio 키
+ *   supabase secrets set GEMINI_API_KEY=...        ← Google AI Studio 키 (결제 연결)
  *   supabase functions deploy identify-item        ← JWT 검증은 기본값(true) 그대로
  *
- * 원칙: 사진에서 읽을 수 없는 값은 만들지 않습니다. 모르면 null.
+ * 원칙: 확인되지 않은 값은 만들지 않습니다. 모르면 null / 0.
  * ============================================================================
  */
 
@@ -30,6 +42,11 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const MODEL = "gemini-3.5-flash-lite";
 const MAX_BASE64_CHARS = 8_000_000; // 약 6MB 이미지
 const MAX_CATALOG_ROWS = 150;
+const MAX_PRICE_SEARCH_CANDIDATES = 2; // 사진 한 장당 검색 호출은 최대 2건
+const PRICE_SEARCH_NOTE = "구글 검색 추정가 · 공식몰 확인 필요";
+const IDENTIFY_TIMEOUT_MS = 25_000;
+const PRICE_TIMEOUT_MS = 20_000;
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 같은 모델은 6시간 동안 다시 검색하지 않습니다
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -40,12 +57,13 @@ const corsHeaders = {
 const SYSTEM_PROMPT = [
   "너는 명품 소장품 기록 앱 'Worthique(워티크)'의 사진 인식 도우미다.",
   "사용자가 찍은 사진 한 장이 주어진다. 사진은 다음 둘 중 하나다.",
-  "  (1) 명품 제품 사진 — 가방, 주얼리, 시계, 액세서리 등",
+  "  (1) 명품 제품 사진 — 가방, 주얼리, 시계, 지갑, 액세서리 등",
   "  (2) 명품 매장 영수증 · 보증서 · 정품 인증서 · 케이스 라벨 사진",
   "",
   "규칙:",
   "- 브랜드명은 아래 [카탈로그]의 한국어 표기를 우선 사용한다. 카탈로그에 없으면 사진에 적힌 표기를 그대로 적는다.",
   "- 제품명(name)은 사진에서 읽히는 모델명을 쓴다. 추측으로 다른 모델명을 만들지 않는다.",
+  "- category 는 가방 · 주얼리 · 시계 · 지갑 · 기타 중 하나. 확실하지 않으면 null.",
   "- 사진에서 확인할 수 없는 값은 절대 만들어내지 않는다. 모르면 null 또는 빈 문자열.",
   "- official_price 는 제품 사진에서 확인된 정가, 또는 카탈로그의 official_price(확인된 2026년 공식 정가)를 쓴다. 제품이 카탈로그 항목과 확실히 일치할 때만 카탈로그 가격을 쓰고, 아니면 null.",
   "- 영수증이면 purchase_price(세금·할인 포함 최종 결제 금액), purchase_date(YYYY-MM-DD), place(매장명)를 읽는다. 통화가 원(KRW)이 아니면 purchase_price 는 null.",
@@ -67,6 +85,7 @@ const RESPONSE_SCHEMA = {
           brand: { type: "STRING" },
           name: { type: "STRING" },
           spec: { type: "STRING" },
+          category: { type: "STRING", nullable: true },
           kind: { type: "STRING", enum: ["product", "receipt"] },
           official_price: { type: "INTEGER", nullable: true },
           purchase_price: { type: "INTEGER", nullable: true },
@@ -83,6 +102,10 @@ const RESPONSE_SCHEMA = {
 };
 
 type CatalogRow = { brand?: string; name?: string; spec?: string; official_price?: number };
+
+type PriceHit = { price: number | null; note: string; placeNote: string; searched: boolean };
+
+/* ------------------------------------------------------------------ 유틸 */
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -103,6 +126,12 @@ function toInt(value: unknown): number | null {
   return Number.isFinite(n) && n >= 0 && n < 1_000_000_000 ? n : null;
 }
 
+/** 상품 가격으로 인정할 범위 (10,000원 ~ 10억원) */
+function asPrice(value: number | null): number | null {
+  if (value === null) return null;
+  return value >= 10_000 ? value : null;
+}
+
 function normDate(value: unknown): string | null {
   const m = String(value ?? "").match(/(\d{4})\D{0,3}(\d{1,2})\D{0,3}(\d{1,2})/);
   if (!m) return null;
@@ -120,6 +149,16 @@ function clamp01(value: unknown): number {
   return Math.min(1, Math.max(0, n));
 }
 
+function normText(value: unknown): string {
+  return String(value ?? "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+function todayKst(): string {
+  return new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 function catalogToText(rows: CatalogRow[] | undefined): string {
   if (!Array.isArray(rows) || !rows.length) return "(카탈로그 없음)";
   return rows
@@ -132,6 +171,221 @@ function catalogToText(rows: CatalogRow[] | undefined): string {
     })
     .join("\n");
 }
+
+/** 카탈로그(확인된 정가)에서 같은 제품을 찾습니다. 스펙까지 비슷한 항목을 고릅니다. */
+function findCatalogRow(rows: CatalogRow[] | undefined, brand: string, name: string, spec: string): CatalogRow | null {
+  if (!Array.isArray(rows) || !rows.length) return null;
+  const nb = normText(brand);
+  const nn = normText(name);
+  if (!nn) return null;
+
+  const specTokens = normText(spec).length >= 1
+    ? String(spec).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((t) => t.length >= 2)
+    : [];
+
+  let best: { row: CatalogRow; score: number } | null = null;
+  for (const row of rows) {
+    const rb = normText(row.brand);
+    const brandOk = !nb || !rb || rb === nb || rb.includes(nb) || nb.includes(rb);
+    if (!brandOk) continue;
+
+    const rn = normText(row.name);
+    if (!rn) continue;
+    let score = 0;
+    if (rn === nn) score += 6;
+    else if (rn.includes(nn) || nn.includes(rn)) score += 4;
+    else continue;
+
+    if (specTokens.length) {
+      const rspec = String(row.spec || "").toLowerCase();
+      const overlap = specTokens.filter((t) => rspec.includes(t)).length;
+      score += overlap * 2;
+      // 스몰/미디엄/클래식처럼 모델을 가르는 말이 다르면 감점합니다.
+      for (const word of ["미니", "스몰", "미디엄", "클래식", "라지", "점보"]) {
+        const inSpec = spec.toLowerCase().includes(word);
+        const inRow = rspec.includes(word);
+        if (inSpec !== inRow) score -= 1;
+      }
+    }
+    if (rb === nb) score += 1;
+
+    const price = Number(row.official_price);
+    if (!Number.isFinite(price) || price <= 0) continue;
+
+    if (!best || score > best.score) best = { row, score };
+  }
+  return best ? best.row : null;
+}
+
+/* --------------------------------------------------- 구글 검색 정가 조사 */
+
+// 같은 모델을 하루에 여러 번 검색하지 않도록 짧게 기억합니다. (인스턴스 메모리, 재시작하면 사라짐)
+const priceCache = new Map<string, { hit: PriceHit; at: number }>();
+
+function cacheKey(brand: string, name: string, spec: string): string {
+  return `${normText(brand)}|${normText(name)}|${normText(spec)}`;
+}
+
+function readCache(key: string): PriceHit | null {
+  const found = priceCache.get(key);
+  if (!found) return null;
+  if (Date.now() - found.at > CACHE_TTL_MS) {
+    priceCache.delete(key);
+    return null;
+  }
+  return found.hit;
+}
+
+function writeCache(key: string, hit: PriceHit): void {
+  if (priceCache.size > 300) priceCache.clear();
+  priceCache.set(key, { hit, at: Date.now() });
+}
+
+/** 검색 답변에서 가격과 근거를 읽습니다. (PRICE:/NOTE: 형식 또는 JSON) */
+function parsePriceAnswer(text: string): { price: number | null; placeNote: string } {
+  const clean = String(text || "").replace(/\*\*/g, "").replace(/\r/g, "").trim();
+  let price: number | null = null;
+  let placeNote = "";
+
+  const line = clean.match(/PRICE\s*[:：]\s*([0-9][0-9,.\s]*)/i);
+  if (line) price = toInt(line[1]);
+
+  if (price === null) {
+    const jsonLike = clean.match(/\{[\s\S]*\}/);
+    if (jsonLike) {
+      try {
+        const obj = JSON.parse(jsonLike[0]) as Record<string, unknown>;
+        price = toInt(obj.price ?? obj.official_price ?? obj.krw ?? null);
+        placeNote = clip(obj.note ?? obj.source ?? "", 100);
+      } catch (_e) {
+        // 무시하고 아래 숫자 추출로 넘어갑니다.
+      }
+    }
+  }
+
+  if (price === null) {
+    const won = clean.match(/([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{5,})\s*(?:원|KRW)/i);
+    if (won) price = toInt(won[1]);
+  }
+
+  if (price === null) {
+    // 숫자만 답한 경우 (예: "12,700,000")
+    const bare = clean.match(/(?:^|\s)([0-9]{2,3}(?:,[0-9]{3})+)(?:\s|$)/);
+    if (bare) price = toInt(bare[1]);
+  }
+
+  if (!placeNote) {
+    const noteLine = clean.match(/NOTE\s*[:：]\s*(.+)/i);
+    placeNote = clip(noteLine ? noteLine[1] : "", 100);
+  }
+
+  const valid = asPrice(price);
+  if (!valid) {
+    // "확인 불가"일 때 모델이 남긴 한 줄을 안내 문구로 씁니다.
+    return { price: null, placeNote: placeNote || clip(clean.split("\n").filter(Boolean).slice(-1)[0] || "", 100) };
+  }
+  return { price: valid, placeNote };
+}
+
+/** 구글 검색 그라운딩으로 한국 공식 정가를 찾습니다. (실패해도 예외를 던지지 않습니다) */
+async function searchPrice(
+  apiKey: string,
+  input: { brand: string; name: string; spec?: string; category?: string },
+): Promise<PriceHit> {
+  const brand = clip(input.brand, 40);
+  const name = clip(input.name, 80);
+  const spec = clip(input.spec, 80);
+  const category = clip(input.category, 20);
+
+  const empty: PriceHit = { price: null, note: PRICE_SEARCH_NOTE, placeNote: "", searched: false };
+  if (!brand || !name) return empty;
+
+  const key = cacheKey(brand, name, spec);
+  const cached = readCache(key);
+  if (cached) return cached;
+
+  const prompt = [
+    "한국 명품 공식 정가를 확인해 줘. 아래 제품을 한국 공식 온라인 스토어에서 사면 지금(2026년 12월) 얼마인지 구글에서 검색해서 알려줘.",
+    "공식 온라인몰이나 공식 백화점 페이지에 표시된 가격만 쓴다. 검색으로 확인되지 않으면 추측하지 말고 0.",
+    "",
+    `브랜드: ${brand}`,
+    `제품명: ${name}`,
+    spec ? `스펙: ${spec}` : "",
+    category ? `분류: ${category}` : "",
+    "",
+    "답은 아래 두 줄만. 다른 말은 쓰지 않는다.",
+    "PRICE: <원 단위 숫자만>",
+    "NOTE: <확인한 사이트 이름과 페이지 제목 한 줄>",
+  ].filter(Boolean).join("\n");
+
+  let res: Response;
+  try {
+    res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(PRICE_TIMEOUT_MS),
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          tools: [{ google_search: {} }],
+          generationConfig: { temperature: 0.1, maxOutputTokens: 300 },
+        }),
+      },
+    );
+  } catch (e) {
+    console.error("price search fetch failed", e);
+    return empty;
+  }
+
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    console.error("price search gemini error", res.status, detail.slice(0, 300));
+    return empty;
+  }
+
+  try {
+    const payload = await res.json();
+    const cand = payload?.candidates?.[0] || {};
+    const text = (cand?.content?.parts || []).map((p: { text?: string }) => p?.text || "").join("");
+    const queries = cand?.groundingMetadata?.webSearchQueries || [];
+    const parsed = parsePriceAnswer(text);
+    const hit: PriceHit = {
+      price: parsed.price,
+      note: PRICE_SEARCH_NOTE,
+      placeNote: parsed.placeNote,
+      searched: Array.isArray(queries) && queries.length > 0,
+    };
+    console.log("price search", { brand, name, price: hit.price, queries: queries.length });
+    writeCache(key, hit);
+    return hit;
+  } catch (e) {
+    console.error("price search parse failed", e);
+    return empty;
+  }
+}
+
+/* --------------------------------------------------------------- Gemini */
+
+async function callGemini(apiKey: string, body: unknown, timeoutMs: number): Promise<Response> {
+  return await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+function readGeminiText(payload: unknown): string {
+  const cand = (payload as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> })
+    ?.candidates?.[0];
+  return (cand?.content?.parts || []).map((p) => p?.text || "").join("");
+}
+
+/* ------------------------------------------------------------- 핸들러 */
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -164,22 +418,19 @@ Deno.serve(async (req: Request) => {
 
   // 2) 요청 본문
   let body: {
+    mode?: string;
     imageBase64?: string;
     mimeType?: string;
     catalogSummary?: CatalogRow[];
+    brand?: string;
+    name?: string;
+    spec?: string;
+    category?: string;
   };
   try {
     body = await req.json();
   } catch (_e) {
     return json({ error: "요청 형식이 올바르지 않습니다." }, 400);
-  }
-
-  const imageBase64 = String(body.imageBase64 || "").replace(/^data:image\/[\w.+-]+;base64,/i, "").replace(/\s+/g, "");
-  const mimeType = /^image\/(jpeg|jpg|png|webp)$/i.test(String(body.mimeType || "")) ? String(body.mimeType) : "image/jpeg";
-
-  if (imageBase64.length < 200) return json({ error: "사진이 비어 있습니다." }, 400);
-  if (imageBase64.length > MAX_BASE64_CHARS) {
-    return json({ error: "사진이 너무 큽니다. 다시 줄여서 시도해 주세요." }, 413);
   }
 
   // 3) Gemini 키
@@ -189,7 +440,41 @@ Deno.serve(async (req: Request) => {
     return json({ error: "AI 인식 서버 설정이 아직 완료되지 않았습니다." }, 500);
   }
 
-  // 4) Gemini 호출 — 구조화된 JSON 만 받습니다.
+  /* ------------------------------------------------- 정가만 검색 (사진 없음) */
+  if (body.mode === "price") {
+    const brand = clip(body.brand, 40);
+    const name = clip(body.name, 80);
+    if (!brand || !name) return json({ error: "브랜드와 제품명을 먼저 입력해 주세요." }, 400);
+
+    const hit = await searchPrice(apiKey, {
+      brand,
+      name,
+      spec: clip(body.spec, 80),
+      category: clip(body.category, 20),
+    });
+
+    return json({
+      ok: true,
+      found: !!hit.price,
+      price: hit.price,
+      estimated: true,
+      note: hit.note,
+      place_note: hit.placeNote,
+      searched: hit.searched,
+      checked: todayKst(),
+      reason: hit.price ? "" : "검색으로 한국 공식 판매가를 확인하지 못했어요. 공식 홈페이지에서 직접 확인해 주세요.",
+    });
+  }
+
+  /* ------------------------------------------------------- 사진 · 영수증 인식 */
+  const imageBase64 = String(body.imageBase64 || "").replace(/^data:image\/[\w.+-]+;base64,/i, "").replace(/\s+/g, "");
+  const mimeType = /^image\/(jpeg|jpg|png|webp)$/i.test(String(body.mimeType || "")) ? String(body.mimeType) : "image/jpeg";
+
+  if (imageBase64.length < 200) return json({ error: "사진이 비어 있습니다." }, 400);
+  if (imageBase64.length > MAX_BASE64_CHARS) {
+    return json({ error: "사진이 너무 큽니다. 다시 줄여서 시도해 주세요." }, 413);
+  }
+
   const userPrompt = [
     "아래 [카탈로그]를 참고해 이 사진을 읽어 줘.",
     "",
@@ -199,31 +484,24 @@ Deno.serve(async (req: Request) => {
 
   let gemini: Response;
   try {
-    gemini = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-          contents: [
-            {
-              role: "user",
-              parts: [
-                { text: userPrompt },
-                { inline_data: { mime_type: mimeType, data: imageBase64 } },
-              ],
-            },
+    gemini = await callGemini(apiKey, {
+      system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: userPrompt },
+            { inline_data: { mime_type: mimeType, data: imageBase64 } },
           ],
-          generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: 2048,
-            response_mime_type: "application/json",
-            response_schema: RESPONSE_SCHEMA,
-          },
-        }),
+        },
+      ],
+      generationConfig: {
+        temperature: 0.2,
+        maxOutputTokens: 2048,
+        response_mime_type: "application/json",
+        response_schema: RESPONSE_SCHEMA,
       },
-    );
+    }, IDENTIFY_TIMEOUT_MS);
   } catch (e) {
     console.error("Gemini fetch failed", e);
     return json({ error: "AI 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요." }, 502);
@@ -242,9 +520,7 @@ Deno.serve(async (req: Request) => {
   let parsed: { kind?: string; candidates?: unknown[] } = {};
   try {
     const payload = await gemini.json();
-    const text = (payload?.candidates?.[0]?.content?.parts || [])
-      .map((p: { text?: string }) => p?.text || "")
-      .join("")
+    const text = readGeminiText(payload)
       .replace(/^```(?:json)?/i, "")
       .replace(/```$/i, "")
       .trim();
@@ -263,6 +539,7 @@ Deno.serve(async (req: Request) => {
         brand: clip(c.brand, 40),
         name: clip(c.name, 80),
         spec: clip(c.spec, 80),
+        category: clip(c.category, 20),
         kind: c.kind === "receipt" ? "receipt" : "product",
         official_price: toInt(c.official_price),
         purchase_price: toInt(c.purchase_price),
@@ -270,11 +547,70 @@ Deno.serve(async (req: Request) => {
         place: clip(c.place, 60),
         confidence: clamp01(c.confidence),
         reason: clip(c.reason, 140),
+        // 아래 값은 6)단계에서 채웁니다.
+        price_source: "none" as "catalog" | "photo" | "none",
+        searched_price: null as number | null,
+        price_source_note: "",
+        price_place_note: "",
+        price_checked: todayKst(),
       };
     })
     .filter((c) => c.brand || c.name);
 
+  // 6) 가격 출처 정리
+  //    · 카탈로그(134종, 확인된 공식 정가)에 있으면 그 가격을 그대로 씁니다.
+  //    · 사진에서 정가를 읽었으면 그 값을 씁니다.
+  //    · 둘 다 없으면 구글 검색으로 추정가를 찾습니다. (최대 2건, 동시에)
+  const catalogRows = Array.isArray(body.catalogSummary) ? body.catalogSummary : [];
+  const needSearch: typeof candidates = [];
+
+  for (const c of candidates) {
+    const row = findCatalogRow(catalogRows, c.brand, c.name, c.spec);
+    const rowPrice = row ? Number(row.official_price) : 0;
+    if (row && Number.isFinite(rowPrice) && rowPrice > 0) {
+      c.official_price = rowPrice;
+      c.price_source = "catalog";
+      continue;
+    }
+    if (c.official_price && c.official_price > 0) {
+      c.price_source = "photo";
+      continue;
+    }
+    needSearch.push(c);
+  }
+
+  let attempted = 0;
+  if (needSearch.length) {
+    const targets = needSearch.slice(0, MAX_PRICE_SEARCH_CANDIDATES);
+    attempted = targets.length;
+    await Promise.all(
+      targets.map(async (c) => {
+        if (!c.brand || !c.name) return;
+        const hit = await searchPrice(apiKey, {
+          brand: c.brand,
+          name: c.name,
+          spec: c.spec,
+          category: c.category,
+        });
+        if (hit.price) {
+          c.searched_price = hit.price;
+          c.price_source_note = hit.note;
+          c.price_place_note = hit.placeNote;
+        }
+      }),
+    );
+  }
+
   const kind = parsed.kind === "receipt" || parsed.kind === "product" ? parsed.kind : "unknown";
 
-  return json({ ok: true, kind, candidates }, 200);
+  return json({
+    ok: true,
+    kind,
+    candidates,
+    price_search: {
+      attempted,
+      note: PRICE_SEARCH_NOTE,
+      searched: candidates.filter((c) => c.searched_price).length,
+    },
+  }, 200);
 });
