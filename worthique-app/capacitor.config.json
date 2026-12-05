@@ -1,6 +1,6 @@
 {
   "appId": "kr.worthique.app",
-  "appName": "Worthique",
+  "appName": "워티크",
   "webDir": "www",
   "server": {
     "androidScheme": "https"
