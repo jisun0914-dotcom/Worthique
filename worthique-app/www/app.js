@@ -1780,6 +1780,7 @@
     if (basis === "공식몰") return "공식 온라인 스토어";
     if (basis === "보도") return "공식 가격 보도";
     if (basis === "매장가") return "공식 매장가";
+    if (basis === "가이드") return "공식가 가이드";
     return basis || "공식";
   }
 
