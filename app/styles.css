@@ -115,9 +115,10 @@ body {
 
 .brand-slogan {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 11px;
+  letter-spacing: 0.02em;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .icon-btn {
@@ -854,8 +855,8 @@ body {
 .auth-slogan {
   text-align: center;
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 14px;
+  letter-spacing: 0.02em;
   color: var(--text-muted);
   margin: 10px 0 34px;
 }
