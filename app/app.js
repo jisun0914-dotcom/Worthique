@@ -1475,7 +1475,7 @@
     if (scanBtn) scanBtn.disabled = !hasNewPhoto;
     if (note) {
       note.textContent = hasNewPhoto
-        ? "AI가 브랜드 · 제품명 · 정가를 채웠는지 아래 후보에서 골라 주세요."
+        ? "사진은 등록 폼에 함께 저장됩니다. AI 결과가 나오면 후보에서 골라 주세요."
         : state.formPhotoPath
           ? "사진을 새로 올리면 AI가 다시 인식합니다."
           : "사진을 올리면 자동으로 인식합니다.";
