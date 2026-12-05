@@ -279,6 +279,8 @@
     return noticesFetching.finally(() => { noticesFetching = null; });
   }
 
+  let newsSeenOnOpen = null;   // 모달을 열 때의 '읽음' 상태 — 열린 동안 새 소식 표시가 사라지지 않게
+
   function renderNewsList() {
     const list = $("newsList");
     if (!list) return;
@@ -286,7 +288,7 @@
       list.innerHTML = `<div class="empty-state"><div class="empty-desc">소식을 불러오는 중이에요.</div></div>`;
       return;
     }
-    const seen = readStored(NEWS_SEEN_KEY);
+    const seen = newsSeenOnOpen != null ? newsSeenOnOpen : readStored(NEWS_SEEN_KEY);
     list.innerHTML = state.notices.map((n) => {
       const isNew = !seen || n.id > seen;
       return `
@@ -304,6 +306,7 @@
 
   function openNewsModal() {
     if (!state.notices.length) applyNotices(readNoticeCache().length ? readNoticeCache() : DEFAULT_NOTICES);
+    newsSeenOnOpen = readStored(NEWS_SEEN_KEY);
     renderNewsList();
     openModal("newsModal");
     markNoticesSeen();
@@ -2817,7 +2820,7 @@
 
     $("btnCloseConfirm").addEventListener("click", () => closeModal("confirmModal"));
     $("btnAlerts").addEventListener("click", openNewsModal);
-    $("btnCloseNewsModal").addEventListener("click", () => closeModal("newsModal"));
+    $("btnCloseNewsModal").addEventListener("click", () => { newsSeenOnOpen = null; closeModal("newsModal"); });
     $("btnConfirmCancel").addEventListener("click", () => closeModal("confirmModal"));
     $("btnCloseDocPreview").addEventListener("click", () => closeModal("docPreviewModal"));
     $("btnCloseExport").addEventListener("click", () => closeModal("exportModal"));
