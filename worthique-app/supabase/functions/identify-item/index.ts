@@ -8,8 +8,9 @@
  *   2) 이 함수가 Supabase 로그인 JWT 를 확인한 뒤
  *   3) Gemini(gemini-3.5-flash-lite)에게 '명품 제품 사진' 또는 '명품 영수증/보증서'를
  *      구조화된 JSON 으로 읽게 해서 후보 1~3개를 돌려줍니다.
- *   4) 카탈로그(134종)에 없는 제품은 구글 검색 그라운딩(google_search)을 켠
- *      두 번째 호출로 한국 공식 정가를 찾아 searched_price 로 함께 돌려줍니다.
+ *   4) 카탈로그(134종)에 없는 제품은 두 단계로 한국 정가를 찾아 searched_price 로 함께 돌려줍니다.
+ *      ⑴ 구글 검색 그라운딩(google_search, gemini-3.1-flash-lite)으로 검색 결과의 가격 표기를 수집
+ *      ⑵ 수집한 목록 안에서만 정가를 고름 (도구 없이) — 기억으로 지어낸 값을 막습니다.
  *      (추정가이므로 price_source_note 로 "공식몰 확인 필요"를 항상 같이 보냅니다.)
  *
  * 요청 (POST, Authorization: Bearer <사용자 access token>)
@@ -28,6 +29,17 @@
  * 응답 (정가만 검색)
  *   { ok: true, found: true, price: 1890000, estimated: true,
  *     note: "구글 검색 추정가 · 공식몰 확인 필요", place_note: "루이비통 한국 공식 온라인 스토어" }
+ *   못 찾았을 때 — found: false, price: null,
+ *     place_note: "에르메스 공식몰 가격 비공개 품목",
+ *     reason: "에르메스 공식몰 가격 비공개 품목 — 공식 홈페이지에서 직접 확인해 주세요."
+ *
+ * 정가 검색 범위 (2026-12-06 확대)
+ *   브랜드 공식 한국 온라인 스토어에 원화 가격이 없으면 백화점 공식 온라인몰(신세계V·SSG·롯데온·현대H몰·갤러리아)
+ *   상품 페이지의 정가를 보고, 그것도 없으면 원화 정가를 명시한 한국어 기사·가격 인상 보도를 봅니다.
+ *   중고·리셀·면세·해외 가격은 쓰지 않습니다.
+ *   그래도 공개된 가격이 없으면 0 과 이유(NOTE → place_note → reason)를 돌려줍니다.
+ *   검색 자체가 실행되지 않았으면 지어내지 않고 "정가 검색을 실행하지 못했어요"로 돌려줍니다.
+ *   예: 다미아니 벨에포크 M(신세계 온라인몰 정가), 에르메스 버킨(가격 비공개 품목)
  *
  * 준비물
  *   supabase secrets set GEMINI_API_KEY=...        ← Google AI Studio 키 (결제 연결)
@@ -44,8 +56,9 @@ const MAX_BASE64_CHARS = 8_000_000; // 약 6MB 이미지
 const MAX_CATALOG_ROWS = 150;
 const MAX_PRICE_SEARCH_CANDIDATES = 2; // 사진 한 장당 검색 호출은 최대 2건
 const PRICE_SEARCH_NOTE = "구글 검색 추정가 · 공식몰 확인 필요";
+const PRICE_UNPUBLISHED_REASON = "공식몰에 가격을 공개하지 않는 품목이거나 모델명이 달라 검색되지 않았어요. 공식 홈페이지에서 직접 확인해 주세요.";
+const PRICE_CHECK_GUIDE = "공식 홈페이지에서 직접 확인해 주세요.";
 const IDENTIFY_TIMEOUT_MS = 25_000;
-const PRICE_TIMEOUT_MS = 20_000;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 같은 모델은 6시간 동안 다시 검색하지 않습니다
 
 const corsHeaders = {
@@ -220,7 +233,7 @@ function findCatalogRow(rows: CatalogRow[] | undefined, brand: string, name: str
 /* --------------------------------------------------- 구글 검색 정가 조사 */
 
 // 같은 모델을 하루에 여러 번 검색하지 않도록 짧게 기억합니다. (인스턴스 메모리, 재시작하면 사라짐)
-const priceCache = new Map<string, { hit: PriceHit; at: number }>();
+const priceCache = new Map<string, { hit: PriceHit; at: number; ttl: number }>();
 
 function cacheKey(brand: string, name: string, spec: string): string {
   return `${normText(brand)}|${normText(name)}|${normText(spec)}`;
@@ -229,16 +242,16 @@ function cacheKey(brand: string, name: string, spec: string): string {
 function readCache(key: string): PriceHit | null {
   const found = priceCache.get(key);
   if (!found) return null;
-  if (Date.now() - found.at > CACHE_TTL_MS) {
+  if (Date.now() - found.at > (found.ttl || CACHE_TTL_MS)) {
     priceCache.delete(key);
     return null;
   }
   return found.hit;
 }
 
-function writeCache(key: string, hit: PriceHit): void {
+function writeCache(key: string, hit: PriceHit, ttl = CACHE_TTL_MS): void {
   if (priceCache.size > 300) priceCache.clear();
-  priceCache.set(key, { hit, at: Date.now() });
+  priceCache.set(key, { hit, at: Date.now(), ttl });
 }
 
 /** 검색 답변에서 가격과 근거를 읽습니다. (PRICE:/NOTE: 형식 또는 JSON) */
@@ -287,15 +300,140 @@ function parsePriceAnswer(text: string): { price: number | null; placeNote: stri
   return { price: valid, placeNote };
 }
 
-/** 구글 검색 그라운딩으로 한국 공식 정가를 찾습니다. (실패해도 예외를 던지지 않습니다) */
-async function searchPrice(
+/** 가격을 못 찾았을 때 사용자에게 보여 줄 이유 한 줄. 모델이 남긴 NOTE 가 있으면 그것을 앞세웁니다. */
+function failReason(placeNote: string): string {
+  const note = clip(placeNote, 100);
+  if (!note) return PRICE_UNPUBLISHED_REASON;
+  // 이미 안내 문구가 붙어 있으면 중복해서 붙이지 않습니다.
+  if (/직접 확인|확인해 주세요/.test(note)) return note;
+  return `${note} — ${PRICE_CHECK_GUIDE}`;
+}
+
+/** 구글 검색으로 후보 페이지의 가격 표기를 모으고, 그 안에서만 정가를 고릅니다.
+ *
+ *   1단계 — 검색 그라운딩(google_search): 실제 검색을 시키고, 검색 결과 페이지에 적힌 가격 표기를
+ *           사이트 이름과 함께 "그대로" 옮겨 적게 합니다. (판단은 시키지 않습니다.)
+ *   2단계 — 수집한 목록만 보고 고르기(도구 없음, temperature 0): 목록에 없는 숫자는 쓰지 못하게 해서
+ *           모델이 기억으로 지어낸 값을 막습니다.
+ *
+ *   검색이 실제로 실행되지 않았으면(groundingMetadata 없음) 한 번 더 강하게 요청하고,
+ *   그래도 안 되면 지어낸 값을 쓰지 않고 "검색을 실행하지 못했다"고 돌려줍니다.
+ *   실패해도 예외를 던지지 않습니다. */
+const PRICE_MODEL = "gemini-3.1-flash-lite"; // google_search 그라운딩이 실제로 동작하는 모델
+const PRICE_GATHER_TIMEOUT_MS = 22_000;
+const PRICE_PICK_TIMEOUT_MS = 10_000;
+const PRICE_NO_SEARCH_NOTE = "정가 검색을 실행하지 못했어요. 잠시 뒤 다시 시도하거나 공식 홈페이지에서 직접 확인해 주세요.";
+const CACHE_MISS_TTL_MS = 10 * 60 * 1000; // 못 찾은 결과는 짧게만 기억합니다
+
+type PriceInput = { brand: string; name: string; spec: string; category: string };
+
+function priceGatherPrompt(query: string): string {
+  return [
+    `구글 검색으로 "${query}"를 검색해서, 나온 페이지의 제목·사이트·가격 표기를 그대로 최대 8개 나열해라.`,
+    "판단하지 말고 보이는 대로만 적어라. 중고·리셀·해외 가격이면 (중고) 또는 (해외)라고 적어라.",
+  ].join("\n");
+}
+
+function pricePickPrompt(input: PriceInput, evidence: string): string {
+  return [
+    "아래는 구글 검색 결과에서 그대로 옮긴 목록이다. 이 목록에 적힌 것만 근거로,",
+    `'${input.brand} ${input.name}${input.spec ? " " + input.spec : ""}'의 한국 정가(원화)를 하나 고른다.`,
+    "목록에 없는 숫자는 절대 쓰지 않는다.",
+    "",
+    "[검색 결과]",
+    evidence,
+    "",
+    "고르는 순서:",
+    "1) 브랜드 공식 한국 온라인몰의 이 제품 상품 페이지 가격",
+    "2) 백화점 공식 온라인몰(신세계V·SSG·롯데온·현대H몰·갤러리아·W컨셉)의 이 제품 상품 페이지 정가",
+    "'부터 시작'처럼 최저가만 표기된 가격이나 여러 모델이 섞인 컬렉션 페이지 가격은 이 제품의 정가로 쓰지 않는다.",
+    "(그런 페이지만 보이면 PRICE: 0 으로 쓰고 NOTE 에 \"공식몰은 '부터' 가격만 표기\" 라고 적는다.)",
+    "쓰지 않는다:",
+    "- (중고)·(해외) 표시가 붙은 것, 중고·리셀·구제·병행수입 사이트(트렌비·필웨이·KREAM·구구스·페이브릴·머스트잇 등), 엔·달러 가격",
+    "- 기사에 나온 숫자(원가·중고 시세·개인 구매가), YouTube·블로그·커뮤니티",
+    "- 다른 모델·다른 사이즈 가격",
+    "위 1)·2) 상품 페이지의 가격이 목록에 없으면 PRICE: 0 으로 쓰고, NOTE 에 왜 확인할 수 없는지 짧게 적는다.",
+    "(예: \"공식몰·백화점 온라인몰에 공개된 정가 없음\", \"에르메스 공식몰 가격 비공개 품목\")",
+    "",
+    "답은 두 줄만.",
+    "PRICE: <원 단위 정수, 없으면 0>",
+    "NOTE: <사이트·상품명(품번)> 또는 <못 찾은 이유 한 줄>",
+  ].join("\n");
+}
+
+async function gatherPriceEvidence(
   apiKey: string,
-  input: { brand: string; name: string; spec?: string; category?: string },
-): Promise<PriceHit> {
+  query: string,
+): Promise<{ text: string; searched: boolean }> {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${PRICE_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(PRICE_GATHER_TIMEOUT_MS),
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: priceGatherPrompt(query) }] }],
+          tools: [{ google_search: {} }],
+          generationConfig: { temperature: 0.1, maxOutputTokens: 700 },
+        }),
+      },
+    );
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      console.error("price gather gemini error", res.status, detail.slice(0, 200));
+      return { text: "", searched: false };
+    }
+    const payload = await res.json();
+    const cand = payload?.candidates?.[0] || {};
+    const text = (cand?.content?.parts || []).map((p: { text?: string }) => p?.text || "").join("").trim();
+    const queries = cand?.groundingMetadata?.webSearchQueries || [];
+    return { text, searched: Array.isArray(queries) && queries.length > 0 };
+  } catch (e) {
+    console.error("price gather failed", e);
+    return { text: "", searched: false };
+  }
+}
+
+async function pickPriceFromEvidence(
+  apiKey: string,
+  input: PriceInput,
+  evidence: string,
+): Promise<{ price: number | null; placeNote: string }> {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${PRICE_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(PRICE_PICK_TIMEOUT_MS),
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: pricePickPrompt(input, evidence) }] }],
+          generationConfig: { temperature: 0, maxOutputTokens: 200 },
+        }),
+      },
+    );
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      console.error("price pick gemini error", res.status, detail.slice(0, 200));
+      return { price: null, placeNote: "" };
+    }
+    const payload = await res.json();
+    const cand = payload?.candidates?.[0] || {};
+    const text = (cand?.content?.parts || []).map((p: { text?: string }) => p?.text || "").join("");
+    return parsePriceAnswer(text);
+  } catch (e) {
+    console.error("price pick failed", e);
+    return { price: null, placeNote: "" };
+  }
+}
+
+/** 한국 공식 정가를 찾습니다. (검색 → 근거 목록 → 정가 선택) */
+async function searchPrice(apiKey: string, input: PriceInput): Promise<PriceHit> {
   const brand = clip(input.brand, 40);
   const name = clip(input.name, 80);
   const spec = clip(input.spec, 80);
-  const category = clip(input.category, 20);
+  const args: PriceInput = { brand, name, spec, category: clip(input.category, 20) };
 
   const empty: PriceHit = { price: null, note: PRICE_SEARCH_NOTE, placeNote: "", searched: false };
   if (!brand || !name) return empty;
@@ -304,65 +442,40 @@ async function searchPrice(
   const cached = readCache(key);
   if (cached) return cached;
 
-  const prompt = [
-    "한국 명품 공식 정가를 확인해 줘. 아래 제품을 한국 공식 온라인 스토어에서 사면 지금(2026년 12월) 얼마인지 구글에서 검색해서 알려줘.",
-    "공식 온라인몰이나 공식 백화점 페이지에 표시된 가격만 쓴다. 검색으로 확인되지 않으면 추측하지 말고 0.",
-    "",
-    `브랜드: ${brand}`,
-    `제품명: ${name}`,
-    spec ? `스펙: ${spec}` : "",
-    category ? `분류: ${category}` : "",
-    "",
-    "답은 아래 두 줄만. 다른 말은 쓰지 않는다.",
-    "PRICE: <원 단위 숫자만>",
-    "NOTE: <확인한 사이트 이름과 페이지 제목 한 줄>",
-  ].filter(Boolean).join("\n");
-
-  let res: Response;
-  try {
-    res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.timeout(PRICE_TIMEOUT_MS),
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          tools: [{ google_search: {} }],
-          generationConfig: { temperature: 0.1, maxOutputTokens: 300 },
-        }),
-      },
-    );
-  } catch (e) {
-    console.error("price search fetch failed", e);
-    return empty;
+  // 1단계 — 실제 검색이 실행된 결과만 모음니다. (검색이 안 되면 그 답은 버립니다)
+  const queries = [
+    `${brand} ${name} ${spec} 가격`.replace(/\s+/g, " ").trim(),
+    `${brand} ${name} ${spec} 공식 온라인몰 정가`.replace(/\s+/g, " ").trim(),
+    `${brand} ${name} ${spec} 신세계백화점 롯데백화점 현대백화점 정가`.replace(/\s+/g, " ").trim(),
+  ];
+  const evidence: string[] = [];
+  let attempts = 0;
+  for (const query of queries) {
+    for (let i = 0; i < 2 && attempts < 4; i++) {
+      attempts++;
+      const got = await gatherPriceEvidence(apiKey, query);
+      if (!got.searched) continue; // 검색이 실행되지 않은 답은 버립니다.
+      if (got.text.length >= 10) evidence.push(got.text);
+      break;
+    }
+    if (evidence.length >= 2) break;
+  }
+  if (!evidence.length) {
+    console.error("price search not executed", { brand, name, attempts });
+    return { price: null, note: PRICE_SEARCH_NOTE, placeNote: PRICE_NO_SEARCH_NOTE, searched: false };
   }
 
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    console.error("price search gemini error", res.status, detail.slice(0, 300));
-    return empty;
-  }
-
-  try {
-    const payload = await res.json();
-    const cand = payload?.candidates?.[0] || {};
-    const text = (cand?.content?.parts || []).map((p: { text?: string }) => p?.text || "").join("");
-    const queries = cand?.groundingMetadata?.webSearchQueries || [];
-    const parsed = parsePriceAnswer(text);
-    const hit: PriceHit = {
-      price: parsed.price,
-      note: PRICE_SEARCH_NOTE,
-      placeNote: parsed.placeNote,
-      searched: Array.isArray(queries) && queries.length > 0,
-    };
-    console.log("price search", { brand, name, price: hit.price, queries: queries.length });
-    writeCache(key, hit);
-    return hit;
-  } catch (e) {
-    console.error("price search parse failed", e);
-    return empty;
-  }
+  // 2단계 — 검색으로 모은 목록 안에서만 정가를 고릅니다.
+  const picked = await pickPriceFromEvidence(apiKey, args, evidence.join("\n"));
+  const hit: PriceHit = {
+    price: picked.price,
+    note: PRICE_SEARCH_NOTE,
+    placeNote: picked.placeNote,
+    searched: true,
+  };
+  console.log("price search", { brand, name, price: hit.price, evidence: evidence.length });
+  writeCache(key, hit, hit.price ? CACHE_TTL_MS : CACHE_MISS_TTL_MS);
+  return hit;
 }
 
 /* --------------------------------------------------------------- Gemini */
@@ -462,7 +575,7 @@ Deno.serve(async (req: Request) => {
       place_note: hit.placeNote,
       searched: hit.searched,
       checked: todayKst(),
-      reason: hit.price ? "" : "검색으로 한국 공식 판매가를 확인하지 못했어요. 공식 홈페이지에서 직접 확인해 주세요.",
+      reason: hit.price ? "" : failReason(hit.placeNote),
     });
   }
 
@@ -552,6 +665,7 @@ Deno.serve(async (req: Request) => {
         searched_price: null as number | null,
         price_source_note: "",
         price_place_note: "",
+        price_reason: "",
         price_checked: todayKst(),
       };
     })
@@ -596,6 +710,9 @@ Deno.serve(async (req: Request) => {
           c.searched_price = hit.price;
           c.price_source_note = hit.note;
           c.price_place_note = hit.placeNote;
+        } else {
+          c.price_place_note = hit.placeNote;
+          c.price_reason = failReason(hit.placeNote);
         }
       }),
     );

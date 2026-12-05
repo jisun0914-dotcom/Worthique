@@ -606,6 +606,10 @@
       const searched = Number(c.searched_price || c.searchedPrice || 0);
       const pPrice = Number(c.purchase_price || c.purchasePrice || 0);
       const conf = typeof c.confidence === "number" ? Math.round(Math.max(0, Math.min(1, c.confidence)) * 100) : null;
+      // 검색으로도 정가를 못 찾았을 때는 이유를 함께 보여 줍니다. (예: "공식몰 가격 비공개 품목")
+      const priceFailNote = (!price && !searched)
+        ? String(c.price_place_note || c.pricePlaceNote || c.price_reason || c.priceReason || "").trim()
+        : "";
       const meta = [
         price > 0 ? `${fmtKRW(price)} 정가`
           : (searched > 0 ? `검색 추정가 ${fmtKRW(searched)} · 공식몰 확인 필요` : "정가 미확인"),
@@ -621,6 +625,7 @@
           <span class="ac-name">${esc(c.name || "제품명 미확인")}${c.spec ? ` <span class="ac-spec">${esc(c.spec)}</span>` : ""}</span>
           <span class="ac-meta num">${esc(meta)}</span>
           ${c.reason ? `<span class="ac-reason">${esc(c.reason)}</span>` : ""}
+          ${priceFailNote ? `<span class="ac-reason">${esc(priceFailNote)}</span>` : ""}
         </button>`;
     }).join("");
 
@@ -2439,6 +2444,9 @@
     const brandHome = getBrandInfo(item.brand).home;
     const url = item.source_url || brandHome;
     const name = String(item.name || "").trim();
+    const guide = "공식 홈페이지에서 직접 확인해 주세요.";
+    const unpublishedReason =
+      "공식몰에 가격을 공개하지 않는 품목이거나 모델명이 달라 검색되지 않았어요. " + guide;
 
     // 카탈로그(134종, 확인된 정가)에 있으면 검색하지 않고 그 가격을 그대로 씁니다.
     const catalogHit = findCatalogMatch(item.brand, name, item.spec);
@@ -2456,6 +2464,7 @@
     // 1) AI 정가 검색 — identify-item Edge Function 의 구글 검색 그라우딩
     const endpoint = aiEndpoint();
     if (endpoint && name) {
+      let aiAnswered = false;
       try {
         const { data } = await sb.auth.getSession();
         const token = (data && data.session && data.session.access_token) || "";
@@ -2467,27 +2476,46 @@
             headers,
             body: JSON.stringify({ mode: "price", brand: item.brand, name: name, spec: item.spec || "" })
           });
-          if (res.ok) {
-            const data2 = await res.json();
-            if (data2 && data2.found && Number(data2.price) > 0) {
+          const data2 = await res.json().catch(() => null);
+          if (res.ok && data2) {
+            aiAnswered = true;
+            const price = Number(data2.price || 0);
+            if (data2.found && price > 0) {
               return {
                 found: true,
-                price: Number(data2.price),
+                price: price,
                 source: "검색 추정가",
                 estimated: true,
                 placeNote: String(data2.place_note || ""),
                 url: url
               };
             }
+            // 못 찾은 이유가 있으면 그대로 보여 줍니다. (예: "공식몰 가격 비공개 품목")
+            const placeNote = String(data2.place_note || "").trim();
+            const serverReason = String(data2.reason || "").trim();
+            const reason = placeNote
+              ? (/직접 확인|확인해 주세요/.test(placeNote) ? placeNote : `${placeNote} — ${guide}`)
+              : (serverReason || unpublishedReason);
+            return { found: false, url: url, reason: reason };
+          }
+          if (res.status === 429 || res.status >= 500) {
+            aiAnswered = true;
             return {
               found: false,
               url: url,
-              reason: String((data2 && data2.reason) || "검색으로 공식 판매가를 확인하지 못했어요. 공식 홈페이지에서 직접 확인해 주세요.")
+              reason: "정가 검색 서버가 잠시 응답하지 않았어요. 1분 뒤 다시 시도하거나 " + guide
             };
           }
         }
       } catch (e) {
         // 아래 안내로 넘어갑니다.
+      }
+      if (!aiAnswered) {
+        return {
+          found: false,
+          url: url,
+          reason: "정가 검색에 연결하지 못했어요. 잠시 뒤 다시 시도하거나 " + guide
+        };
       }
     }
 
