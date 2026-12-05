@@ -27,19 +27,24 @@
  *     price_search: { attempted: number, note: string } }
  *
  * 응답 (정가만 검색)
- *   { ok: true, found: true, price: 1890000, estimated: true,
+ *   { ok: true, found: true, price: 1890000, estimated: true, basis: "fixed",
  *     note: "구글 검색 추정가 · 공식몰 확인 필요", place_note: "루이비통 한국 공식 온라인 스토어" }
- *   못 찾았을 때 — found: false, price: null,
+ *   '부터' 최저가만 있을 때 — found: true, price: 6290000, estimated: true, basis: "from",
+ *     note: "공식몰 최저가(~부터) 기준 추정가 · 옵션별 가격 확인 필요",
+ *     place_note: "다미아니 공식몰 벨에포크 M 6,290,000원부터 · 옵션별 가격 확인 필요"
+ *   못 찾았을 때 — found: false, price: null, basis: "none",
  *     place_note: "에르메스 공식몰 가격 비공개 품목",
  *     reason: "에르메스 공식몰 가격 비공개 품목 — 공식 홈페이지에서 직접 확인해 주세요."
  *
- * 정가 검색 범위 (2026-12-06 확대)
- *   브랜드 공식 한국 온라인 스토어에 원화 가격이 없으면 백화점 공식 온라인몰(신세계V·SSG·롯데온·현대H몰·갤러리아)
- *   상품 페이지의 정가를 보고, 그것도 없으면 원화 정가를 명시한 한국어 기사·가격 인상 보도를 봅니다.
- *   중고·리셀·면세·해외 가격은 쓰지 않습니다.
- *   그래도 공개된 가격이 없으면 0 과 이유(NOTE → place_note → reason)를 돌려줍니다.
+ * 정가 검색 범위 (2026-12-06)
+ *   브랜드 공식 한국 온라인 스토어 → 백화점 공식 온라인몰(신세계V·SSG·롯데온·현대H몰·갤러리아·W컨셉)
+ *   상품 페이지의 정가만 씁니다. 중고·리셀·면세·해외 가격과 기사 속 숫자는 쓰지 않습니다.
+ *   단품 정가가 없고 '₩6,290,000부터'처럼 최저 구성 기준('부터') 가격만 표기된 공식몰·백화점 페이지는
+ *   그 최저가를 searched_price 로 쓰되 basis:"from" 과 이유(note/place_note)를 반드시 함께 남깁니다.
+ *   → 다이아·골드·사이즈 옵션에 따라 실제 가격이 달라질 수 있어 '추정가'로만 씁니다.
+ *   공개된 가격이 아예 없으면(예: 에르메스 버킨) 0 과 이유(NOTE → place_note → reason)를 돌려줍니다.
  *   검색 자체가 실행되지 않았으면 지어내지 않고 "정가 검색을 실행하지 못했어요"로 돌려줍니다.
- *   예: 다미아니 벨에포크 M(신세계 온라인몰 정가), 에르메스 버킨(가격 비공개 품목)
+ *   예: 다미아니 벨에포크 M(공식몰 "6,290,000원부터" → 최저가 추정가), 에르메스 버킨(가격 비공개 품목)
  *
  * 준비물
  *   supabase secrets set GEMINI_API_KEY=...        ← Google AI Studio 키 (결제 연결)
@@ -56,6 +61,7 @@ const MAX_BASE64_CHARS = 8_000_000; // 약 6MB 이미지
 const MAX_CATALOG_ROWS = 150;
 const MAX_PRICE_SEARCH_CANDIDATES = 2; // 사진 한 장당 검색 호출은 최대 2건
 const PRICE_SEARCH_NOTE = "구글 검색 추정가 · 공식몰 확인 필요";
+const PRICE_FROM_NOTE = "공식몰 최저가(~부터) 기준 추정가 · 옵션별 가격 확인 필요";
 const PRICE_UNPUBLISHED_REASON = "공식몰에 가격을 공개하지 않는 품목이거나 모델명이 달라 검색되지 않았어요. 공식 홈페이지에서 직접 확인해 주세요.";
 const PRICE_CHECK_GUIDE = "공식 홈페이지에서 직접 확인해 주세요.";
 const IDENTIFY_TIMEOUT_MS = 25_000;
@@ -116,7 +122,8 @@ const RESPONSE_SCHEMA = {
 
 type CatalogRow = { brand?: string; name?: string; spec?: string; official_price?: number };
 
-type PriceHit = { price: number | null; note: string; placeNote: string; searched: boolean };
+type PriceBasis = "fixed" | "from" | "none";
+type PriceHit = { price: number | null; note: string; placeNote: string; searched: boolean; basis: PriceBasis };
 
 /* ------------------------------------------------------------------ 유틸 */
 
@@ -254,11 +261,23 @@ function writeCache(key: string, hit: PriceHit, ttl = CACHE_TTL_MS): void {
   priceCache.set(key, { hit, at: Date.now(), ttl });
 }
 
-/** 검색 답변에서 가격과 근거를 읽습니다. (PRICE:/NOTE: 형식 또는 JSON) */
-function parsePriceAnswer(text: string): { price: number | null; placeNote: string } {
+/** 가격 표기가 '부터' 최저가인지(공식몰·백화점이 최저 구성 가격만 표기한 경우) 판단합니다. */
+function parsePriceBasis(source: string, placeNote: string): PriceBasis {
+  const m = String(source || "").match(/(?:KIND|BASIS)\s*[:：]\s*(fixed|from|none|from_min|고정|부터|없음)/i);
+  const token = m ? m[1].toLowerCase() : "";
+  if (token === "from" || token === "from_min" || token === "부터") return "from";
+  if (token === "none" || token === "없음") return "none";
+  if (token) return "fixed";
+  // KIND 줄이 없으면 NOTE 의 '부터' 표기로 판단합니다.
+  return /부터/.test(placeNote) ? "from" : "fixed";
+}
+
+/** 검색 답변에서 가격·근거·가격 종류를 읽습니다. (PRICE:/KIND:/NOTE: 형식 또는 JSON) */
+function parsePriceAnswer(text: string): { price: number | null; placeNote: string; basis: PriceBasis } {
   const clean = String(text || "").replace(/\*\*/g, "").replace(/\r/g, "").trim();
   let price: number | null = null;
   let placeNote = "";
+  let basisHint = "";
 
   const line = clean.match(/PRICE\s*[:：]\s*([0-9][0-9,.\s]*)/i);
   if (line) price = toInt(line[1]);
@@ -270,6 +289,8 @@ function parsePriceAnswer(text: string): { price: number | null; placeNote: stri
         const obj = JSON.parse(jsonLike[0]) as Record<string, unknown>;
         price = toInt(obj.price ?? obj.official_price ?? obj.krw ?? null);
         placeNote = clip(obj.note ?? obj.source ?? "", 100);
+        basisHint = clip(obj.basis ?? obj.kind ?? "", 20);
+        if (obj.from === true) basisHint = "from";
       } catch (_e) {
         // 무시하고 아래 숫자 추출로 넘어갑니다.
       }
@@ -295,9 +316,13 @@ function parsePriceAnswer(text: string): { price: number | null; placeNote: stri
   const valid = asPrice(price);
   if (!valid) {
     // "확인 불가"일 때 모델이 남긴 한 줄을 안내 문구로 씁니다.
-    return { price: null, placeNote: placeNote || clip(clean.split("\n").filter(Boolean).slice(-1)[0] || "", 100) };
+    return {
+      price: null,
+      placeNote: placeNote || clip(clean.split("\n").filter(Boolean).slice(-1)[0] || "", 100),
+      basis: "none",
+    };
   }
-  return { price: valid, placeNote };
+  return { price: valid, placeNote, basis: parsePriceBasis(basisHint || clean, placeNote) };
 }
 
 /** 가격을 못 찾았을 때 사용자에게 보여 줄 이유 한 줄. 모델이 남긴 NOTE 가 있으면 그것을 앞세웁니다. */
@@ -331,6 +356,8 @@ function priceGatherPrompt(query: string): string {
   return [
     `구글 검색으로 "${query}"를 검색해서, 나온 페이지의 제목·사이트·가격 표기를 그대로 최대 8개 나열해라.`,
     "판단하지 말고 보이는 대로만 적어라. 중고·리셀·해외 가격이면 (중고) 또는 (해외)라고 적어라.",
+    "가격이 '부터 시작'·'부터'로 적힌 최저가이면 그 문구까지 그대로 남겨 적어라.",
+    "브랜드 공식 사이트(공식 온라인몰)와 백화점 공식 온라인몰 페이지는 빠뜨리지 말고 적어라.",
   ].join("\n");
 }
 
@@ -344,20 +371,24 @@ function pricePickPrompt(input: PriceInput, evidence: string): string {
     evidence,
     "",
     "고르는 순서:",
-    "1) 브랜드 공식 한국 온라인몰의 이 제품 상품 페이지 가격",
-    "2) 백화점 공식 온라인몰(신세계V·SSG·롯데온·현대H몰·갤러리아·W컨셉)의 이 제품 상품 페이지 정가",
-    "'부터 시작'처럼 최저가만 표기된 가격이나 여러 모델이 섞인 컬렉션 페이지 가격은 이 제품의 정가로 쓰지 않는다.",
-    "(그런 페이지만 보이면 PRICE: 0 으로 쓰고 NOTE 에 \"공식몰은 '부터' 가격만 표기\" 라고 적는다.)",
+    "1) 브랜드 공식 한국 온라인몰의 이 제품 상품 페이지 정가 → KIND: fixed",
+    "2) 백화점 공식 온라인몰(신세계V·SSG·롯데온·현대H몰·갤러리아·W컨셉)의 이 제품 상품 페이지 정가 → KIND: fixed",
+    "3) 1)·2)에 단품 정가가 없고 이 제품(또는 이 제품이 속한 컬렉션)의 공식몰·백화점 페이지에",
+    "   '₩6,290,000부터'처럼 최저 구성 기준 가격만 적혀 있으면 그 '부터' 최저가를 쓴다 → KIND: from",
+    "   (다이아·골드·사이즈 옵션에 따라 실제 가격이 다를 수 있는 값이므로 추정가로만 쓴다. NOTE 에 '부터' 표기임을 적는다.)",
+    "   ('부터' 가격이 여러 개면 이 제품의 모델·사이즈에 가장 가까운 것을 고르고, 어느 모델인지 가늠하기 어려우면 같은 종류(네크리스·반지·브레이슬릿 등)의 가장 낮은 '부터' 가격을 쓴다.)",
+    "여러 모델이 섞인 컬렉션 페이지의 옵션 없는 단일 가격은 이 제품의 정가로 쓰지 않는다. (KIND: fixed 로 쓰지 않는다.)",
     "쓰지 않는다:",
     "- (중고)·(해외) 표시가 붙은 것, 중고·리셀·구제·병행수입 사이트(트렌비·필웨이·KREAM·구구스·페이브릴·머스트잇 등), 엔·달러 가격",
-    "- 기사에 나온 숫자(원가·중고 시세·개인 구매가), YouTube·블로그·커뮤니티",
+    "- 기사에 나온 숫자(원가·중고 시세·개인 구매가, 기사 속 '부터' 가격 포함), YouTube·블로그·커뮤니티",
     "- 다른 모델·다른 사이즈 가격",
-    "위 1)·2) 상품 페이지의 가격이 목록에 없으면 PRICE: 0 으로 쓰고, NOTE 에 왜 확인할 수 없는지 짧게 적는다.",
+    "위 1)·2)·3) 의 가격이 목록에 없으면 PRICE: 0, KIND: none 으로 쓰고 NOTE 에 왜 확인할 수 없는지 짧게 적는다.",
     "(예: \"공식몰·백화점 온라인몰에 공개된 정가 없음\", \"에르메스 공식몰 가격 비공개 품목\")",
     "",
-    "답은 두 줄만.",
+    "답은 세 줄만.",
     "PRICE: <원 단위 정수, 없으면 0>",
-    "NOTE: <사이트·상품명(품번)> 또는 <못 찾은 이유 한 줄>",
+    "KIND: fixed | from | none   (from = 공식몰·백화점의 '~부터' 최저가 표기, none = 가격 없음)",
+    "NOTE: <사이트·상품명(품번)> 또는 <못 찾은 이유 한 줄> — KIND: from 이면 '...부터' 표기를 그대로 남긴다.",
   ].join("\n");
 }
 
@@ -395,11 +426,18 @@ async function gatherPriceEvidence(
   }
 }
 
+/** '부터' 최저가일 때 화면에 이유가 남도록, 출처 문구에 '부터'와 '옵션별 확인'을 반드시 붙입니다. */
+function fromPlaceNote(source: string): string {
+  const s = clip(source, 80);
+  const head = /부터/.test(s) ? s : `${s ? s + " " : ""}공식몰 '부터' 최저가`;
+  return clip(/옵션별/.test(head) ? head : `${head} · 옵션별 가격 확인 필요`, 120);
+}
+
 async function pickPriceFromEvidence(
   apiKey: string,
   input: PriceInput,
   evidence: string,
-): Promise<{ price: number | null; placeNote: string }> {
+): Promise<{ price: number | null; placeNote: string; basis: PriceBasis }> {
   try {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${PRICE_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -416,7 +454,7 @@ async function pickPriceFromEvidence(
     if (!res.ok) {
       const detail = await res.text().catch(() => "");
       console.error("price pick gemini error", res.status, detail.slice(0, 200));
-      return { price: null, placeNote: "" };
+      return { price: null, placeNote: "", basis: "none" };
     }
     const payload = await res.json();
     const cand = payload?.candidates?.[0] || {};
@@ -424,7 +462,7 @@ async function pickPriceFromEvidence(
     return parsePriceAnswer(text);
   } catch (e) {
     console.error("price pick failed", e);
-    return { price: null, placeNote: "" };
+    return { price: null, placeNote: "", basis: "none" };
   }
 }
 
@@ -435,7 +473,7 @@ async function searchPrice(apiKey: string, input: PriceInput): Promise<PriceHit>
   const spec = clip(input.spec, 80);
   const args: PriceInput = { brand, name, spec, category: clip(input.category, 20) };
 
-  const empty: PriceHit = { price: null, note: PRICE_SEARCH_NOTE, placeNote: "", searched: false };
+  const empty: PriceHit = { price: null, note: PRICE_SEARCH_NOTE, placeNote: "", searched: false, basis: "none" };
   if (!brand || !name) return empty;
 
   const key = cacheKey(brand, name, spec);
@@ -451,29 +489,32 @@ async function searchPrice(apiKey: string, input: PriceInput): Promise<PriceHit>
   const evidence: string[] = [];
   let attempts = 0;
   for (const query of queries) {
-    for (let i = 0; i < 2 && attempts < 4; i++) {
+    for (let i = 0; i < 2 && attempts < 5; i++) {
       attempts++;
       const got = await gatherPriceEvidence(apiKey, query);
       if (!got.searched) continue; // 검색이 실행되지 않은 답은 버립니다.
       if (got.text.length >= 10) evidence.push(got.text);
       break;
     }
-    if (evidence.length >= 2) break;
+    if (evidence.length >= 3) break;
   }
   if (!evidence.length) {
     console.error("price search not executed", { brand, name, attempts });
-    return { price: null, note: PRICE_SEARCH_NOTE, placeNote: PRICE_NO_SEARCH_NOTE, searched: false };
+    return { price: null, note: PRICE_SEARCH_NOTE, placeNote: PRICE_NO_SEARCH_NOTE, searched: false, basis: "none" };
   }
 
   // 2단계 — 검색으로 모은 목록 안에서만 정가를 고릅니다.
   const picked = await pickPriceFromEvidence(apiKey, args, evidence.join("\n"));
+  // '부터' 최저가는 추정가로 받아오되, 왜 추정가인지(note/place_note)를 반드시 함께 남깁니다.
+  const fromMin = picked.basis === "from" && !!picked.price;
   const hit: PriceHit = {
     price: picked.price,
-    note: PRICE_SEARCH_NOTE,
-    placeNote: picked.placeNote,
+    note: fromMin ? PRICE_FROM_NOTE : PRICE_SEARCH_NOTE,
+    placeNote: fromMin ? fromPlaceNote(picked.placeNote) : picked.placeNote,
     searched: true,
+    basis: picked.price ? (fromMin ? "from" : "fixed") : "none",
   };
-  console.log("price search", { brand, name, price: hit.price, evidence: evidence.length });
+  console.log("price search", { brand, name, price: hit.price, basis: hit.basis, evidence: evidence.length });
   writeCache(key, hit, hit.price ? CACHE_TTL_MS : CACHE_MISS_TTL_MS);
   return hit;
 }
@@ -571,6 +612,7 @@ Deno.serve(async (req: Request) => {
       found: !!hit.price,
       price: hit.price,
       estimated: true,
+      basis: hit.basis,
       note: hit.note,
       place_note: hit.placeNote,
       searched: hit.searched,
@@ -665,6 +707,7 @@ Deno.serve(async (req: Request) => {
         searched_price: null as number | null,
         price_source_note: "",
         price_place_note: "",
+        price_basis: "" as "" | "fixed" | "from",
         price_reason: "",
         price_checked: todayKst(),
       };
@@ -710,6 +753,7 @@ Deno.serve(async (req: Request) => {
           c.searched_price = hit.price;
           c.price_source_note = hit.note;
           c.price_place_note = hit.placeNote;
+          c.price_basis = hit.basis === "from" ? "from" : "fixed";
         } else {
           c.price_place_note = hit.placeNote;
           c.price_reason = failReason(hit.placeNote);

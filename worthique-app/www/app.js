@@ -43,6 +43,7 @@
     formLastChecked: "",
     formCatalogPrice: null,
     formEstimatePrice: null,   // 구글 검색으로 찾은 추정가 (공식몰 확인 필요)
+    formEstimateNote: "",      // 추정가 이유 문구 (예: '부터' 최저가 기준)
     wishPhotoFile: null,
     purchaseWishId: null,
     loading: false
@@ -463,30 +464,45 @@
   }
 
   const SEARCH_PRICE_NOTE = "검색 추정가 · 공식몰 확인 필요";
+  const EST_BADGE_DEFAULT = "검색 추정가 (공식몰 확인 필요)";
 
-  function showPriceEstimateBadge(on) {
+  function showPriceEstimateBadge(on, label) {
     const badge = $("priceEstBadge");
-    if (badge) badge.hidden = !on;
+    if (!badge) return;
+    badge.textContent = on && label ? String(label) : EST_BADGE_DEFAULT;
+    badge.hidden = !on;
   }
 
   // 구글 검색으로 찾은 추정가로 '현재 공식 정가' 칸을 채웁니다.
   // 확인된 카탈로그 정가와 섞이지 않도록 출처를 '검색 추정가'로 남깁니다.
-  function applySearchedPrice(price, placeNote) {
+  // priceNote: 서버가 보낸 이유 문구(예: "공식몰 최저가(~부터) 기준 추정가 · 옵션별 가격 확인 필요")
+  function applySearchedPrice(price, placeNote, priceNote, basis) {
     if (!(price > 0)) return;
+    const note = String(priceNote || "").trim() || SEARCH_PRICE_NOTE;
+    const fromMin = basis === "from" || /부터/.test(note) || /부터/.test(String(placeNote || ""));
+    // 배지에 이유가 이미 있으므로, 출처 쪽에 붙은 같은 문구는 한 번만 보이게 덜어 냅니다.
+    const source = String(placeNote || "").trim().replace(/\s*[·,]\s*옵션별 가격 확인 필요\s*$/, "");
     $("fCurrentPrice").value = Number(price).toLocaleString("ko-KR");
     state.formCatalogPrice = null;
     state.formEstimatePrice = Number(price);
+    state.formEstimateNote = note;
     state.formSourceType = "검색 추정가";
     state.formLastChecked = todayStr();
-    showPriceEstimateBadge(true);
+    // 가격 입력칸 바로 아래 배지에 왜 추정가인지(특히 '부터' 최저가)를 그대로 보여 줍니다.
+    showPriceEstimateBadge(true, fromMin && note.indexOf("부터") < 0
+      ? "공식몰 최저가(~부터) 기준 추정가 · 옵션별 가격 확인 필요"
+      : note);
     $("lookupStatus").innerHTML =
-      `<strong class="num">${esc(fmtKRW(price))}</strong> · <strong>${esc(SEARCH_PRICE_NOTE)}</strong>` +
-      (placeNote ? ` · ${esc(placeNote)}` : "") +
-      ` — 등록 전에 공식 홈페이지에서 한 번 더 확인해 주세요.`;
+      `<strong class="num">${esc(fmtKRW(price))}</strong> · <strong>${esc(note)}</strong>` +
+      (source ? ` · ${esc(source)}` : "") +
+      (fromMin
+        ? " — 다이아·골드·사이즈 옵션에 따라 실제 가격이 달라요. 등록 전에 공식몰에서 확인해 주세요."
+        : " — 등록 전에 공식 홈페이지에서 한 번 더 확인해 주세요.");
   }
 
   function clearPriceEstimate() {
     state.formEstimatePrice = null;
+    state.formEstimateNote = "";
     showPriceEstimateBadge(false);
   }
 
@@ -612,7 +628,11 @@
         : "";
       const meta = [
         price > 0 ? `${fmtKRW(price)} 정가`
-          : (searched > 0 ? `검색 추정가 ${fmtKRW(searched)} · 공식몰 확인 필요` : "정가 미확인"),
+          : (searched > 0
+            ? (String(c.price_source_note || c.priceSourceNote || "").trim()
+              ? `${fmtKRW(searched)} · ${String(c.price_source_note || c.priceSourceNote).trim()}`
+              : `검색 추정가 ${fmtKRW(searched)} · 공식몰 확인 필요`)
+            : "정가 미확인"),
         pPrice > 0 ? `구매가 ${fmtKRW(pPrice)}` : "",
         c.purchase_date ? formatDate(normalizeIsoDate(c.purchase_date) || c.purchase_date) : ""
       ].filter(Boolean).join(" · ");
@@ -669,7 +689,12 @@
           `<strong class="up">AI가 읽은 정가 ${esc(fmtKRW(price))}</strong> · 등록 전에 공식 홈페이지에서 한 번 더 확인해 주세요.`;
       } else if (searched && searched > 0) {
         // 카탈로그에 없는 제품 — 구글 검색으로 찾은 추정가를 채웁니다.
-        applySearchedPrice(searched, String(c.price_place_note || c.pricePlaceNote || "").trim());
+        applySearchedPrice(
+          searched,
+          String(c.price_place_note || c.pricePlaceNote || "").trim(),
+          String(c.price_source_note || c.priceSourceNote || "").trim(),
+          String(c.price_basis || c.priceBasis || "").trim()
+        );
       } else {
         // 정가를 못 채웠으면 이유를 폼 아래에 남깁니다.
         const failNote = String(c.price_place_note || c.pricePlaceNote || c.price_reason || c.priceReason || "").trim();
@@ -1842,7 +1867,8 @@
     state.formLastChecked = it.last_checked || "";
     state.formCatalogPrice = null;
     state.formEstimatePrice = it.price_source === "검색 추정가" ? Number(it.current_price) || null : null;
-    showPriceEstimateBadge(state.formEstimatePrice !== null);
+    state.formEstimateNote = "";
+    showPriceEstimateBadge(state.formEstimatePrice !== null, state.formEstimateNote);
     resetAiPanel();
     const editHint = $("catalogHint");
     if (editHint) editHint.textContent = CATALOG_HINT;
@@ -2492,6 +2518,8 @@
                 price: price,
                 source: "검색 추정가",
                 estimated: true,
+                basis: String(data2.basis || ""),
+                note: String(data2.note || ""),
                 placeNote: String(data2.place_note || ""),
                 url: url
               };
@@ -2916,7 +2944,7 @@
           applyCatalogToItemForm(result.catalog);
           if (spec) $("fSpec").value = spec;
         } else if (result.estimated) {
-          applySearchedPrice(result.price, result.placeNote);
+          applySearchedPrice(result.price, result.placeNote, result.note, result.basis);
         } else {
           $("fCurrentPrice").value = Number(result.price).toLocaleString("ko-KR");
           state.formSourceType = "공식 홈페이지";
