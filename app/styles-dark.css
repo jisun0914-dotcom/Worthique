@@ -1012,8 +1012,14 @@ html.theme-dark .ai-candidate .ac-meta { color: var(--text-sub); }
 html.theme-dark .ai-candidate .ac-reason { color: var(--text-muted); }
 
 /* ------------------------------------------------------ 구매일 달력 (다크) */
-html.theme-dark .date-field {
+/* 다크의 .form-input 은 background/padding 단축 속성을 쓰므로 아이콘 속성도 여기서 함께 지정합니다 */
+html.theme-dark .form-input.date-field {
+  background-color: #0E0E11;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23D4B581' stroke-width='1.5' stroke-linecap='round'%3E%3Crect x='3.5' y='5.5' width='17' height='15' rx='2.5'/%3E%3Cpath d='M3.5 10h17'/%3E%3Cpath d='M8 3.5v4M16 3.5v4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 17px 17px;
+  padding-right: 40px;
 }
 html.theme-dark .dp-hero {
   background: #141418;
