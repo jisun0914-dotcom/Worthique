@@ -161,32 +161,25 @@ html.theme-dark .hero-label {
 }
 
 html.theme-dark .hero-value {
-  font-family: "Cormorant Garamond", "Noto Serif KR", "Noto Serif CJK KR", "Hahmlet", Georgia, serif;
-  font-size: 44px;
-  font-weight: 500;
-  font-variant-numeric: lining-nums tabular-nums;
-  font-feature-settings: "lnum" 1, "tnum" 1;
-  line-height: 1.02;
-  letter-spacing: 0.005em;
+  font-family: var(--font-sans);
+  font-size: 36px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
   margin: 0 0 12px;
-  background: linear-gradient(176deg, #FBF5E9 8%, #E7D6B4 58%, #C3A87A 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: #EFE4CD;
+  color: #F4ECDC;
 }
 
-/* 화폐 단위는 작게 — 숫자에 시선이 머물도록 (아이보리와 같은 규칙) */
+/* 화폐 단위는 한 단계 작게 — 아이보리와 같은 규칙 */
 html.theme-dark .hero-value .hero-won {
   font-family: var(--font-sans);
-  font-size: 0.38em;
-  font-weight: 500;
+  font-size: 0.66em;
+  font-weight: 700;
   font-variant-numeric: normal;
-  font-feature-settings: normal;
-  letter-spacing: 0.06em;
-  margin-left: 0.2em;
+  letter-spacing: 0.02em;
+  margin-left: 0.28em;
   vertical-align: 0.06em;
-  -webkit-text-fill-color: #C6B189;
   color: #C6B189;
 }
 

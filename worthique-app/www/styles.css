@@ -215,26 +215,24 @@ body {
 }
 
 .hero-value {
-  font-family: "Cormorant Garamond", "Noto Serif KR", "Noto Serif CJK KR", "Hahmlet", Georgia, serif;
-  font-size: 44px;
-  font-weight: 500;
-  font-variant-numeric: lining-nums tabular-nums;
-  font-feature-settings: "lnum" 1, "tnum" 1;
+  font-family: var(--font-sans);
+  font-size: 36px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
   color: var(--text);
   margin: 0 0 10px;
-  line-height: 1.02;
-  letter-spacing: 0.005em;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
 }
 
-/* 화폐 단위는 작게 — 숫자에 시선이 머물도록 (두 테마 공통) */
+/* 화폐 단위는 한 단계 작게 — 숫자는 골격하게, '원'은 잔잔하게 (두 테마 공통) */
 .hero-won {
   font-family: var(--font-sans);
-  font-size: 0.38em;
-  font-weight: 500;
+  font-size: 0.66em;
+  font-weight: 700;
   font-variant-numeric: normal;
-  font-feature-settings: normal;
-  letter-spacing: 0.06em;
-  margin-left: 0.2em;
+  letter-spacing: 0.02em;
+  margin-left: 0.28em;
   vertical-align: 0.06em;
   color: var(--gold-dark);
 }
