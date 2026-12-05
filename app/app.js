@@ -631,7 +631,7 @@
 
   function applyAiCandidate(c, file, kind) {
     if (!c) return;
-    const brand = String(c.brand || "").trim();
+    const brand = normalizeBrandName(String(c.brand || "").trim());
     const name = String(c.name || "").trim();
     const spec = String(c.spec || "").trim();
 
