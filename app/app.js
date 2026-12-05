@@ -2214,51 +2214,67 @@
   /* ---------------------------------------------------------------- 탭/이벤트 */
   const TAB_ORDER = ["overview", "vault", "add", "wish", "settings"];
 
-  // 좌우 스와이프로 탭을 넘기면 안 되는 영역 (가로 스크롤·입력·차트·모달)
+  // 좌우 스와이프로 탭을 넘기면 안 되는 영역 (가로 스크롤·입력·테마 스위치)
+  // 정가 추이 차트(.chart-wrap/.chart-svg)는 정적인 SVG라 화면 가운데를 지나는
+  // 자연스러운 스와이프를 막지 않는다. 모달은 열려 있을 때만 전체를 막는다.
   const SWIPE_IGNORE = [
     ".chips-scroll", ".brand-chips", ".quick-chips",
-    "input", "textarea", "select", "[contenteditable='true']",
-    ".chart-svg", ".chart-wrap", ".theme-switch",
-    ".modal-backdrop", ".modal-sheet", "[data-no-swipe]"
+    "input", "textarea", "select",
+    "[contenteditable='true']", "[contenteditable='']",
+    ".theme-switch", "[data-no-swipe]"
   ].join(",");
 
   function bindTabSwipe() {
-    const main = document.querySelector("main.container");
-    if (!main) return;
     let sx = 0;
     let sy = 0;
+    let startedAt = 0;
     let tracking = false;
 
-    const blocked = () => {
-      if (document.querySelector(".modal-backdrop.open")) return true;
+    // 앱 셸이 보이고 모달이 닫혀 있을 때만 스와이프를 인정한다.
+    const appVisible = () => {
       const shell = $("appShell");
-      return !shell || shell.classList.contains("hidden");
+      if (!shell || shell.classList.contains("hidden")) return false;
+      if (document.querySelector(".modal-backdrop.open")) return false;
+      return true;
     };
 
-    main.addEventListener("touchstart", (e) => {
+    // 탭이 비어 있으면 main.container 높이가 화면보다 짧아 손가락이 닿지 않는다.
+    // 그래서 문서 전체(헤더·하단 내비 포함)에서 받고, 로그인 화면에서는 위에서 걸러낸다.
+    document.addEventListener("touchstart", (e) => {
       tracking = false;
-      if (e.touches.length !== 1 || blocked()) return;
-      if (e.target.closest && e.target.closest(SWIPE_IGNORE)) return;
+      if (e.touches.length !== 1 || !appVisible()) return;
+      const el = e.target instanceof Element ? e.target : null;
+      if (el && el.closest(SWIPE_IGNORE)) return;
       sx = e.touches[0].clientX;
       sy = e.touches[0].clientY;
+      startedAt = Date.now();
       tracking = true;
     }, { passive: true });
 
-    main.addEventListener("touchend", (e) => {
+    document.addEventListener("touchend", (e) => {
       if (!tracking) return;
       tracking = false;
+      if (!appVisible()) return;
       const t = e.changedTouches && e.changedTouches[0];
-      if (!t || blocked()) return;
+      if (!t) return;
       const dx = t.clientX - sx;
       const dy = t.clientY - sy;
-      // 가로로 65px 이상, 세로보다 1.4배 이상 길 때만 — 스크롤 중 오전환 방지
-      if (Math.abs(dx) < 65 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      const adx = Math.abs(dx);
+      const ady = Math.abs(dy);
+      const elapsed = Date.now() - startedAt;
+      // 38px 이상 + 세로의 1.1배 이상이면 확실한 가로 스와이프,
+      // 300ms 안에 26px 이상 튕기면 빠른 플릭으로 인정 — 스크롤 중 오전환은 dy 조건으로 막는다.
+      const solid = adx >= 38 && adx > ady * 1.1;
+      const flick = elapsed < 300 && adx >= 26 && adx > ady;
+      if (!solid && !flick) return;
       const i = TAB_ORDER.indexOf(state.tab);
       if (i < 0) return;
       const next = dx < 0 ? i + 1 : i - 1;
       if (next < 0 || next >= TAB_ORDER.length) return;
       switchTab(TAB_ORDER[next]);
     }, { passive: true });
+
+    document.addEventListener("touchcancel", () => { tracking = false; }, { passive: true });
   }
 
   function switchTab(tab) {

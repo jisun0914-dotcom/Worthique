@@ -145,6 +145,13 @@ body {
   max-width: 1040px;
   margin: 0 auto;
   padding: 16px;
+  /* 가로 제스처는 탭 스와이프에 쓰고 세로 스크롤은 브라우저에 맡긴다 */
+  touch-action: pan-y;
+}
+
+/* 가로로 넘기는 칩·필터 줄은 가로 스크롤을 그대로 허용한다 */
+.chips-scroll, .brand-chips, .quick-chips {
+  touch-action: auto;
 }
 
 .tab-pane { display: none; }
