@@ -17,5 +17,9 @@
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <item name="android:windowBackground">@drawable/splash</item>
+        <!-- 다크 럭셔리(#0B0B0D) 기본 — 안드로이드 12+ 시스템 스플래시도 검정으로 -->
+        <item name="windowSplashScreenBackground">@color/worthiqueObsidian</item>
+        <item name="android:windowSplashScreenBackground">@color/worthiqueObsidian</item>
     </style>
 </resources>
