@@ -67,6 +67,17 @@
     return "0원";
   }
 
+  /* 히어로 합계 — 숫자는 세리프, '원'은 작은 산세리프로 분리해 두 테마를 같게 */
+  function renderHeroTotal(n) {
+    const el = $("heroTotal");
+    if (!el) return;
+    if (n === null || n === undefined || n === "" || isNaN(n)) {
+      el.textContent = "미확인";
+      return;
+    }
+    el.innerHTML = `${Number(n).toLocaleString("ko-KR")}<span class="hero-won">원</span>`;
+  }
+
   function parseNumInput(val) {
     const s = String(val || "").replace(/[^\d]/g, "");
     return s ? parseInt(s, 10) : null;
@@ -918,7 +929,7 @@
     $("heroBasisLabel").textContent = unconfirmed > 0
       ? `현재 공식 정가 합계 (정가 미확인 ${unconfirmed}점은 구매가 기준)`
       : "현재 공식 정가 합계";
-    $("heroTotal").textContent = fmtKRW(totalCurrent);
+    renderHeroTotal(totalCurrent);
 
     const diff = totalCurrent - totalPurchase;
     const base = totalPurchase > 0 ? totalPurchase : 0;
@@ -2201,11 +2212,69 @@
   }
 
   /* ---------------------------------------------------------------- 탭/이벤트 */
+  const TAB_ORDER = ["overview", "vault", "add", "wish", "settings"];
+
+  // 좌우 스와이프로 탭을 넘기면 안 되는 영역 (가로 스크롤·입력·차트·모달)
+  const SWIPE_IGNORE = [
+    ".chips-scroll", ".brand-chips", ".quick-chips",
+    "input", "textarea", "select", "[contenteditable='true']",
+    ".chart-svg", ".chart-wrap", ".theme-switch",
+    ".modal-backdrop", ".modal-sheet", "[data-no-swipe]"
+  ].join(",");
+
+  function bindTabSwipe() {
+    const main = document.querySelector("main.container");
+    if (!main) return;
+    let sx = 0;
+    let sy = 0;
+    let tracking = false;
+
+    const blocked = () => {
+      if (document.querySelector(".modal-backdrop.open")) return true;
+      const shell = $("appShell");
+      return !shell || shell.classList.contains("hidden");
+    };
+
+    main.addEventListener("touchstart", (e) => {
+      tracking = false;
+      if (e.touches.length !== 1 || blocked()) return;
+      if (e.target.closest && e.target.closest(SWIPE_IGNORE)) return;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+      tracking = true;
+    }, { passive: true });
+
+    main.addEventListener("touchend", (e) => {
+      if (!tracking) return;
+      tracking = false;
+      const t = e.changedTouches && e.changedTouches[0];
+      if (!t || blocked()) return;
+      const dx = t.clientX - sx;
+      const dy = t.clientY - sy;
+      // 가로로 65px 이상, 세로보다 1.4배 이상 길 때만 — 스크롤 중 오전환 방지
+      if (Math.abs(dx) < 65 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      const i = TAB_ORDER.indexOf(state.tab);
+      if (i < 0) return;
+      const next = dx < 0 ? i + 1 : i - 1;
+      if (next < 0 || next >= TAB_ORDER.length) return;
+      switchTab(TAB_ORDER[next]);
+    }, { passive: true });
+  }
+
   function switchTab(tab) {
+    const from = TAB_ORDER.indexOf(state.tab);
+    const to = TAB_ORDER.indexOf(tab);
     state.tab = tab;
     document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
     const el = $("tab-" + tab);
-    if (el) el.classList.add("active");
+    if (el) {
+      if (from >= 0 && to >= 0 && from !== to) {
+        el.style.setProperty("--tab-slide", `${to > from ? 16 : -16}px`);
+      } else {
+        el.style.setProperty("--tab-slide", "0px");
+      }
+      el.classList.add("active");
+    }
     document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (tab === "add" && !$("editItemId").value) {
@@ -2216,6 +2285,7 @@
   function bindUi() {
     bindThemeSwitch();
     bindPhotoAi();
+    bindTabSwipe();
 
     $("btnGoogleLogin").addEventListener("click", signInWithGoogle);
 
