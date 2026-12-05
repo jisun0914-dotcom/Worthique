@@ -298,9 +298,11 @@
 
     let res;
     try {
+      const headers = { "Content-Type": "application/json", Authorization: "Bearer " + token };
+      if (CFG.SUPABASE_ANON_KEY) headers.apikey = CFG.SUPABASE_ANON_KEY;
       res = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        headers,
         body: JSON.stringify({
           imageBase64: dataUrl.split(",")[1] || "",
           mimeType: "image/jpeg",
