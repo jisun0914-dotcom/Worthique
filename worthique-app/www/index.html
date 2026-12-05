@@ -1,18 +1,36 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" class="theme-dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#FAF7F2" />
-  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#0B0B0D" />
+  <meta name="color-scheme" content="dark" />
   <meta name="format-detection" content="telephone=no" />
   <title>Worthique (워티크)</title>
+  <script>
+    /* 화면 테마 — 첫 페인트 전에 적용해 깜빡임을 막습니다. 기본값: 다크 럭셔리 */
+    (function () {
+      var theme = "dark";
+      try {
+        var saved = localStorage.getItem("worthique_theme");
+        if (saved === "ivory" || saved === "dark") theme = saved;
+      } catch (e) {}
+      var root = document.documentElement;
+      root.classList.toggle("theme-dark", theme === "dark");
+      root.setAttribute("data-theme", theme);
+      var tc = document.querySelector('meta[name="theme-color"]');
+      if (tc) tc.setAttribute("content", theme === "dark" ? "#0B0B0D" : "#F7F3EC");
+      var cs = document.querySelector('meta[name="color-scheme"]');
+      if (cs) cs.setAttribute("content", theme === "dark" ? "dark" : "light");
+    })();
+  </script>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" href="logo.png" />
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Worthique" />
-  <link rel="stylesheet" href="styles.css?v=20261204-3" />
+  <link rel="stylesheet" href="styles.css?v=20261205-1" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261205-1" />
 </head>
 <body>
   <!-- ====================================================================
@@ -108,9 +126,11 @@
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
-          <button class="icon-btn" id="btnRefresh" aria-label="새로고침" title="새로고침">↻</button>
+          <button class="icon-btn" id="btnRefresh" aria-label="새로고침" title="새로고침">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.4a8 8 0 1 0-2.3 6.1"/><path d="M20 4.6v6.8h-6.4"/></svg>
+          </button>
           <button class="icon-btn" id="btnAlerts" aria-label="가격 인상 알림">
-            🔔
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.9 9.9a5.1 5.1 0 0 1 10.2 0c0 3.3.6 4.9 1.5 5.9H5.4c.9-1 1.5-2.6 1.5-5.9z"/><path d="M10.2 18.6a1.9 1.9 0 0 0 3.6 0"/></svg>
             <span class="badge-dot" id="alertBadge" style="display:none;">0</span>
           </button>
         </div>
@@ -210,6 +230,36 @@
 
       <!-- 4. 제품등록 -->
       <section id="tab-add" class="tab-pane">
+        <!-- 사진 · 영수증 AI 자동 인식 -->
+        <div class="ai-capture" id="aiCaptureCard">
+          <button class="ai-capture-btn" id="btnAiCapture" type="button">
+            <span class="ai-capture-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M3.7 8.8a2.1 2.1 0 0 1 2.1-2.1h1.5l1.1-1.6a1.3 1.3 0 0 1 1.1-.6h5a1.3 1.3 0 0 1 1.1.6l1.1 1.6h1.5a2.1 2.1 0 0 1 2.1 2.1v7.9a2.1 2.1 0 0 1-2.1 2.1H5.8a2.1 2.1 0 0 1-2.1-2.1z"/><circle cx="12" cy="12.6" r="3.4"/></svg>
+            </span>
+            <span class="ai-capture-copy">
+              <span class="ai-capture-title">사진 · 영수증으로 자동 인식</span>
+              <span class="ai-capture-sub">제품 사진이나 영수증을 찍으면 브랜드 · 제품 · 정가를 채워 드려요.</span>
+            </span>
+            <span class="ai-capture-chev" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M9.4 6.6 15 12l-5.6 5.4"/></svg>
+            </span>
+          </button>
+
+          <div class="ai-links">
+            <button class="ai-link" type="button" id="btnAiCamera" tabindex="-1">카메라로 찍기</button>
+            <button class="ai-link" type="button" id="btnAiGallery" tabindex="-1">갤러리에서 선택</button>
+          </div>
+
+          <input type="file" id="aiCameraInput" accept="image/*" capture="environment" style="display:none;" />
+          <input type="file" id="aiGalleryInput" accept="image/*" style="display:none;" />
+
+          <div class="ai-result" id="aiResult" hidden>
+            <div class="ai-status" id="aiStatus"></div>
+            <div class="ai-candidates" id="aiCandidates"></div>
+            <div class="ai-preview" id="aiPreview" hidden></div>
+          </div>
+        </div>
+
         <div class="card">
           <div class="card-header">
             <h2 class="card-title" id="formTitle">새 제품 등록</h2>
@@ -309,6 +359,27 @@
         </div>
 
         <div class="card">
+          <div class="card-header" style="margin-bottom:10px;">
+            <div>
+              <h2 class="card-title">화면 테마</h2>
+              <div class="card-sub">보석함의 분위기를 골라 주세요.</div>
+            </div>
+          </div>
+          <div class="theme-switch" id="themeSwitch" role="group" aria-label="화면 테마">
+            <button class="theme-option" type="button" data-theme="dark" aria-pressed="false">
+              <span class="theme-swatch theme-swatch-dark" aria-hidden="true"></span>
+              <span class="theme-name">다크 럭셔리</span>
+              <span class="theme-sub">Dark Luxury</span>
+            </button>
+            <button class="theme-option" type="button" data-theme="ivory" aria-pressed="false">
+              <span class="theme-swatch theme-swatch-ivory" aria-hidden="true"></span>
+              <span class="theme-name">아이보리 부티크</span>
+              <span class="theme-sub">Ivory Boutique</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
           <div class="card-header" style="margin-bottom:4px;">
             <h2 class="card-title">알림</h2>
           </div>
@@ -367,7 +438,7 @@
             <span>이용약관</span><span class="chev">›</span>
           </a>
           <div class="link-row" style="cursor:default;">
-            <span>버전</span><span class="card-sub num" id="appVersion">0.1.0</span>
+            <span>버전</span><span class="card-sub num" id="appVersion">0.1.1</span>
           </div>
         </div>
 
@@ -380,23 +451,33 @@
 
     <nav class="bottom-nav">
       <button class="nav-btn active" data-tab="overview">
-        <span class="nav-icon">📈</span>
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4 4.6v14.8h15.4"/><path d="M7.2 15.4 11 11.2l2.9 2.2 4.6-5.4"/><circle cx="18.5" cy="8" r="1.15"/></svg>
+        </span>
         <span>자산현황</span>
       </button>
       <button class="nav-btn" data-tab="vault">
-        <span class="nav-icon">💎</span>
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 3.4 20.3 9.7 12 20.6 3.7 9.7z"/><path d="M3.9 9.7h16.2"/><path d="M12 9.7v10.6"/></svg>
+        </span>
         <span>나의 보석함</span>
       </button>
       <button class="nav-btn" data-tab="add">
-        <span class="nav-icon">➕</span>
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 5.2v13.6"/><path d="M5.2 12h13.6"/></svg>
+        </span>
         <span>제품등록</span>
       </button>
       <button class="nav-btn" data-tab="wish">
-        <span class="nav-icon">🤍</span>
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 20.1c-1.4-.9-7.7-4.7-7.7-9.4a4.15 4.15 0 0 1 7.7-2.2 4.15 4.15 0 0 1 7.7 2.2c0 4.7-6.3 8.5-7.7 9.4z"/></svg>
+        </span>
         <span>위시리스트</span>
       </button>
       <button class="nav-btn" data-tab="settings">
-        <span class="nav-icon">⚙️</span>
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M3.8 7.4h8.4"/><path d="M17 7.4h3.2"/><path d="M3.8 12h3.4"/><path d="M12 12h8.2"/><path d="M3.8 16.6h8.4"/><path d="M17 16.6h3.2"/><circle cx="14.6" cy="7.4" r="1.7"/><circle cx="9.6" cy="12" r="1.7"/><circle cx="14.6" cy="16.6" r="1.7"/></svg>
+        </span>
         <span>설정</span>
       </button>
     </nav>
@@ -538,7 +619,7 @@
   <script src="vendor/supabase.js"></script>
   <script src="config.js"></script>
   <script src="brands.js"></script>
-  <script src="catalog.js?v=20261204-3"></script>
-  <script src="app.js?v=20261204-4"></script>
+  <script src="catalog.js?v=20261205-1"></script>
+  <script src="app.js?v=20261205-1"></script>
 </body>
 </html>

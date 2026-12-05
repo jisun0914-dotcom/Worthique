@@ -1,0 +1,628 @@
+/* ============================================================================
+   Worthique — DARK LUXURY (미리보기 시안)
+   ----------------------------------------------------------------------------
+   styles.css 뒤에 한 장만 더 불러오면 적용되는 '다크 럭셔리' 테마입니다.
+   레이아웃·마크업은 손대지 않고, 색·재질·타이포·아이콘 상태만 바꿉니다.
+
+     <link rel="stylesheet" href="styles.css">
+     <link rel="stylesheet" href="styles-dark-preview.css">
+
+   ※ 이 파일은 시안 검토용입니다. 승인 전에는 운영(styless.css 교체)에 넣지 마세요.
+   ========================================================================== */
+
+html.theme-dark {
+  /* 표면 — 깊은 매트 오브시디언 */
+  --bg: #0B0B0D;
+  --bg-soft: #17171A;            /* 안쪽 구분선·보조 면 */
+  --card: #141417;
+  --card-2: #1C1C20;             /* 카드 안쪽 한 단계 더 들어간 면 */
+
+  /* 액센트 — 샴페인 골드 */
+  --gold: #D4B581;
+  --gold-dark: #D4B581;          /* 다크에서는 텍스트용 골드도 밝게 */
+  --gold-light: #E9D6B0;
+  --gold-tint: rgba(212, 181, 129, 0.10);
+  --hairline: rgba(212, 181, 129, 0.22);
+  --hairline-soft: rgba(212, 181, 129, 0.13);
+  --hairline-strong: rgba(212, 181, 129, 0.38);
+
+  /* 글자 — 따뜻한 아이보리 · 뮤트 토프 */
+  --text: #F5F0E8;
+  --text-sub: #C9C2B4;
+  --text-muted: #9C9488;
+
+  /* 보합/상승/하락 */
+  --up: #E0917F;
+  --up-bg: rgba(224, 145, 127, 0.11);
+  --down: #8FA9C6;
+  --down-bg: rgba(143, 169, 198, 0.11);
+  --flat-bg: #1C1C20;
+
+  --border: var(--hairline-soft);
+  --border-strong: rgba(212, 181, 129, 0.30);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.028) inset,
+            0 24px 48px -34px rgba(0, 0, 0, 0.95);
+  --radius: 20px;
+  --radius-sm: 12px;
+
+  --font-sans: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont,
+               "Apple SD Gothic Neo", "Noto Sans CJK KR", sans-serif;
+  --font-serif: "Cormorant Garamond", "Noto Serif KR", "Noto Serif CJK KR",
+                "Hahmlet", Georgia, serif;
+}
+
+/* ---------------------------------------------------------------- 기본 바탕 */
+html.theme-dark,
+html.theme-dark body {
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+html.theme-dark body {
+  background-image:
+    radial-gradient(125% 52% at 50% -12%, rgba(214, 181, 129, 0.075) 0%, rgba(11, 11, 13, 0) 62%),
+    linear-gradient(180deg, #0C0C0F 0%, #0B0B0D 42%, #09090B 100%);
+  background-attachment: fixed;
+  color-scheme: dark;
+}
+
+/* 매트한 질감 — 아주 옅은 그레인 */
+html.theme-dark body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml;utf8,\
+<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'>\
+<filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/>\
+<feColorMatrix type='saturate' values='0'/></filter>\
+<rect width='140' height='140' filter='url(%23n)'/></svg>");
+}
+
+html.theme-dark .topbar,
+html.theme-dark .container { position: relative; z-index: 2; }
+
+html.theme-dark ::selection { background: rgba(212, 181, 129, 0.28); color: #FFF; }
+
+/* ------------------------------------------------------------------ 상단 바 */
+html.theme-dark .topbar {
+  background: rgba(11, 11, 13, 0.86);
+  border-bottom: 1px solid var(--hairline-soft);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset;
+}
+
+html.theme-dark .brand-logo {
+  border: none !important;
+  border-radius: 11px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+}
+
+html.theme-dark .brand-title {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 20px;
+  letter-spacing: 0.015em;
+  color: var(--text);
+}
+
+html.theme-dark .brand-subtitle {
+  color: var(--gold);
+  letter-spacing: 0.14em;
+  font-weight: 500;
+  font-size: 9.5px;
+}
+
+html.theme-dark .brand-slogan {
+  color: var(--text-muted);
+  font-size: 10.5px;
+  letter-spacing: 0.015em;
+}
+
+html.theme-dark .icon-btn {
+  background: transparent;
+  border: 1px solid var(--hairline);
+  color: var(--text-sub);
+}
+html.theme-dark .icon-btn:active { background: rgba(212, 181, 129, 0.08); }
+html.theme-dark .icon-btn svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* -------------------------------------------------------------------- 카드 */
+html.theme-dark .card {
+  background-image: linear-gradient(180deg, #17171A 0%, #141417 78%);
+  border: 1px solid var(--hairline-soft);
+  box-shadow: var(--shadow);
+}
+
+html.theme-dark .card-header { border: 0; }
+
+html.theme-dark .card-title {
+  font-weight: 600;
+  font-size: 14.5px;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+
+html.theme-dark .card-sub {
+  color: var(--text-muted);
+  font-size: 11.5px;
+  letter-spacing: 0.005em;
+}
+
+/* 자산현황 히어로 */
+html.theme-dark .hero-label {
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+html.theme-dark .hero-value {
+  font-family: var(--font-serif);
+  font-size: 44px;
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: 0.005em;
+  margin: 0 0 12px;
+  background: linear-gradient(176deg, #FBF5E9 8%, #E7D6B4 58%, #C3A87A 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: #EFE4CD;
+}
+
+/* 화폐 단위는 작게 — 숫자에 시선이 머물도록 */
+html.theme-dark .hero-value .unit {
+  font-family: var(--font-sans);
+  font-size: 0.38em;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  margin-left: 6px;
+  vertical-align: 0.16em;
+  -webkit-text-fill-color: #C6B189;
+  color: #C6B189;
+}
+
+html.theme-dark .hero-diff {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border-radius: 999px;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  margin-bottom: 16px;
+}
+html.theme-dark .up-pill {
+  background: var(--up-bg);
+  color: var(--up);
+  border-color: rgba(224, 145, 127, 0.22);
+}
+html.theme-dark .down-pill {
+  background: var(--down-bg);
+  color: var(--down);
+  border-color: rgba(143, 169, 198, 0.22);
+}
+html.theme-dark .flat-pill {
+  background: var(--flat-bg);
+  color: var(--text-muted);
+  border-color: rgba(245, 240, 232, 0.08);
+}
+
+html.theme-dark .hero-metrics {
+  border-top: 1px solid var(--hairline-soft);
+  padding-top: 14px;
+}
+html.theme-dark .metric-label {
+  font-size: 10.5px;
+  letter-spacing: 0.10em;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+html.theme-dark .metric-val {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-sub);
+  letter-spacing: 0.01em;
+}
+
+/* ------------------------------------------------------------------ 차트 */
+html.theme-dark .chart-meta {
+  color: var(--text-muted);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+html.theme-dark .chart-meta strong {
+  color: var(--gold);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+}
+
+/* 캔버스/SVG 색은 프레젠테이션 속성이라 CSS가 이깁니다 — 실선·점·영역 모두 골드로 */
+html.theme-dark .chart-svg path[stroke-width="2.5"] {
+  stroke: var(--gold) !important;
+  stroke-width: 1.9 !important;
+  filter: drop-shadow(0 0 6px rgba(212, 181, 129, 0.42));
+}
+html.theme-dark .chart-svg path[stroke-dasharray] {
+  stroke: rgba(156, 148, 136, 0.62) !important;
+  stroke-width: 1.2 !important;
+}
+html.theme-dark .chart-svg circle {
+  fill: var(--gold-light) !important;
+  stroke: #141417 !important;
+  stroke-width: 1.4 !important;
+}
+html.theme-dark .chart-svg line {
+  stroke: rgba(212, 181, 129, 0.16) !important;
+}
+html.theme-dark .chart-svg stop { stop-color: var(--gold) !important; }
+html.theme-dark .chart-svg stop:first-of-type { stop-opacity: 0.20; }
+html.theme-dark .chart-svg text {
+  fill: var(--text-muted) !important;
+  letter-spacing: 0.02em;
+}
+
+/* ------------------------------------------------------------- 브랜드 합계 */
+html.theme-dark .alloc-bar { background: #1C1C20; }
+html.theme-dark .alloc-row { border-bottom: 1px solid var(--hairline-soft); }
+html.theme-dark .switch-row { border-bottom: 1px solid var(--hairline-soft); }
+html.theme-dark .link-row { border-bottom: 1px solid var(--hairline-soft); }
+
+/* ------------------------------------------------------------------ 칩/필터 */
+html.theme-dark .chip {
+  background: transparent;
+  border: 1px solid rgba(245, 240, 232, 0.10);
+  color: var(--text-muted);
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  padding: 6px 13px;
+}
+html.theme-dark .chip.active {
+  background: rgba(212, 181, 129, 0.11);
+  border-color: rgba(212, 181, 129, 0.48);
+  color: var(--gold-light);
+}
+
+/* 가로 스크롤 칩 줄 — 오른쪽 끝을 부드럽게 녹임 */
+html.theme-dark .chips-scroll {
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 18px), rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 18px), rgba(0, 0, 0, 0) 100%);
+}
+
+/* ---------------------------------------------------------------- 제품 카드 */
+html.theme-dark .item-card {
+  background-image: linear-gradient(180deg, #17171A 0%, #131316 100%);
+  border: 1px solid var(--hairline-soft);
+  box-shadow: var(--shadow);
+}
+html.theme-dark .item-card:active { background-image: linear-gradient(180deg, #1B1B1F 0%, #16161A 100%); }
+
+html.theme-dark .item-thumb {
+  background: #0F0F12;
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  color: var(--gold);
+  font-family: var(--font-serif);
+}
+html.theme-dark .item-thumb img {
+  filter: sepia(0.07) saturate(0.93) contrast(1.02) brightness(0.92);
+}
+
+html.theme-dark .item-brand {
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  color: #B8955E;
+}
+html.theme-dark .item-name {
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  color: var(--text);
+}
+html.theme-dark .item-sub { color: var(--text-muted); font-size: 11.5px; }
+
+html.theme-dark .item-bottom-row {
+  border-top: 1px solid var(--hairline-soft);
+  padding-top: 10px;
+}
+html.theme-dark .item-purchase-fixed { color: var(--text-muted); font-size: 11.5px; }
+html.theme-dark .item-purchase-fixed strong { color: var(--text-sub); font-weight: 600; }
+html.theme-dark .item-price {
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  font-variant-numeric: tabular-nums;
+  color: #F3EBDB;
+}
+html.theme-dark .item-return { font-size: 11.5px; font-weight: 500; }
+html.theme-dark .up { color: var(--up); }
+html.theme-dark .down { color: var(--down); }
+html.theme-dark .flat { color: var(--text-muted); }
+
+/* -------------------------------------------------------------------- 폼 */
+html.theme-dark .form-label {
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.10em;
+  color: var(--text-muted);
+  margin-bottom: 7px;
+}
+html.theme-dark .form-input,
+html.theme-dark .form-select,
+html.theme-dark .form-textarea {
+  background: #0E0E11;
+  border: 1px solid rgba(245, 240, 232, 0.13);
+  color: var(--text);
+  font-size: 13.5px;
+  padding: 12px 13px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+html.theme-dark .form-input::placeholder { color: #6E6961; }
+html.theme-dark .form-input:focus,
+html.theme-dark .form-select:focus,
+html.theme-dark .form-textarea:focus {
+  border-color: rgba(212, 181, 129, 0.55);
+  box-shadow: 0 0 0 3px rgba(212, 181, 129, 0.09);
+}
+html.theme-dark .form-select { color-scheme: dark; }
+html.theme-dark .form-select option { background: #141417; color: var(--text); }
+
+html.theme-dark .form-hint { color: var(--text-muted); font-size: 10.5px; letter-spacing: 0.01em; }
+
+html.theme-dark .photo-preview {
+  background: #0E0E11;
+  border: 1px dashed rgba(212, 181, 129, 0.32);
+  color: var(--text-muted);
+}
+html.theme-dark .lookup-box {
+  background: #101013;
+  border: 1px solid var(--hairline-soft);
+  border-radius: var(--radius-sm);
+}
+html.theme-dark .lookup-box span { color: var(--text-sub); }
+html.theme-dark .lookup-status { color: var(--text-muted); font-size: 11.5px; }
+html.theme-dark .lookup-status strong { color: var(--gold); font-weight: 600; }
+
+html.theme-dark .suggest-list {
+  background: #17171A;
+  border: 1px solid var(--hairline);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.65);
+}
+html.theme-dark .suggest-item { border-bottom: 1px solid var(--hairline-soft); color: var(--text-sub); }
+html.theme-dark .suggest-item:hover { background: #1C1C20; }
+html.theme-dark .suggest-item.product-suggest-item .psi-name { color: var(--text); }
+html.theme-dark .suggest-item.product-suggest-item .psi-price { color: var(--gold); }
+
+/* ------------------------------------------------------------------ 버튼 */
+html.theme-dark .btn-primary {
+  background: linear-gradient(180deg, #E4CB9E 0%, #C9A96F 100%);
+  color: #121114;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: 0 10px 24px -14px rgba(212, 181, 129, 0.75),
+              0 1px 0 rgba(255, 255, 255, 0.35) inset;
+}
+html.theme-dark .btn-gold {
+  background: rgba(212, 181, 129, 0.13);
+  color: var(--gold-light);
+  border: 1px solid rgba(212, 181, 129, 0.45);
+  font-weight: 600;
+}
+html.theme-dark .btn-outline {
+  background: transparent;
+  color: var(--text-sub);
+  border: 1px solid rgba(245, 240, 232, 0.16);
+  font-weight: 500;
+}
+html.theme-dark .btn-danger {
+  background: rgba(224, 145, 127, 0.10);
+  color: var(--up);
+  border: 1px solid rgba(224, 145, 127, 0.25);
+}
+
+/* ------------------------------------------------------------------ 빈 상태 */
+html.theme-dark .empty-state { color: var(--text-muted); }
+html.theme-dark .empty-title { color: var(--text-sub); font-weight: 600; }
+html.theme-dark .empty-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+  color: #8A8378;
+}
+html.theme-dark .empty-ico svg,
+html.theme-dark .empty-icon svg {
+  width: 30px;
+  height: 30px;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ============================================================ 하단 내비게이션
+   이모지 대신 1.5px 얇은 선 SVG 아이콘.
+   비활성 #8A8378 / 활성 샴페인 골드 + 얇은 발광 인디케이터
+   ========================================================================== */
+html.theme-dark .bottom-nav {
+  background: rgba(13, 13, 15, 0.93);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  backdrop-filter: blur(18px) saturate(120%);
+  border-top: 1px solid var(--hairline-soft);
+  box-shadow: 0 -18px 40px -24px rgba(0, 0, 0, 0.95),
+              0 1px 0 rgba(255, 255, 255, 0.03) inset;
+  padding-top: 9px;
+}
+
+html.theme-dark .nav-btn {
+  position: relative;
+  gap: 4px;
+  padding: 7px 2px 6px;
+  color: #8A8378;
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  transition: color 0.18s ease;
+}
+
+html.theme-dark .nav-btn .nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  font-size: 0;                 /* 이모지가 남아 있어도 보이지 않게 */
+  line-height: 0;
+}
+
+html.theme-dark .nav-btn .nav-icon svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+  transition: filter 0.2s ease, opacity 0.2s ease;
+  opacity: 0.92;
+}
+
+html.theme-dark .nav-btn.active { color: var(--gold); }
+
+html.theme-dark .nav-btn.active .nav-icon svg {
+  opacity: 1;
+  filter: drop-shadow(0 0 7px rgba(212, 181, 129, 0.55));
+}
+
+/* 활성 표시 — 위쪽 2px 골드 헤어라인 + 부드러운 발광 */
+html.theme-dark .nav-btn.active::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 22px;
+  height: 2px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: linear-gradient(90deg,
+    rgba(212, 181, 129, 0) 0%,
+    #E6D2A8 50%,
+    rgba(212, 181, 129, 0) 100%);
+  box-shadow: 0 0 10px 1px rgba(212, 181, 129, 0.55);
+}
+
+html.theme-dark .nav-btn.active::after {
+  content: "";
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  width: 46px;
+  height: 20px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: radial-gradient(50% 100% at 50% 100%,
+    rgba(212, 181, 129, 0.20) 0%, rgba(212, 181, 129, 0) 72%);
+}
+
+/* ------------------------------------------------------------------ 모달 */
+html.theme-dark .modal-backdrop {
+  background: rgba(4, 4, 5, 0.72);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+html.theme-dark .modal-sheet {
+  background: #141417;
+  border: 1px solid var(--hairline);
+  box-shadow: 0 -24px 60px rgba(0, 0, 0, 0.8);
+}
+html.theme-dark .modal-close { background: #1C1C20; color: var(--text-sub); }
+
+html.theme-dark .toast {
+  background: #E9D6B0;
+  color: #141417;
+  font-weight: 600;
+}
+
+/* -------------------------------------------------------------- 토글/스위치 */
+html.theme-dark .toggle-btn { background: rgba(245, 240, 232, 0.16); }
+html.theme-dark .toggle-btn.on { background: var(--gold); }
+html.theme-dark .toggle-btn::after { background: #FBFAF7; }
+
+/* ------------------------------------------------------------ 계정/설정 부품 */
+html.theme-dark .account-avatar {
+  background: rgba(212, 181, 129, 0.12);
+  color: var(--gold);
+  border: 1px solid var(--hairline);
+}
+html.theme-dark .source-link { color: var(--gold); }
+html.theme-dark .link-row .chev { color: var(--text-muted); }
+html.theme-dark .link-row.danger { color: var(--up); }
+html.theme-dark .badge-dot { background: var(--gold); color: #141417; }
+
+/* --------------------------------------------------- 부팅 · 로그인 화면 */
+html.theme-dark .boot-screen { background: var(--bg); }
+html.theme-dark .boot-mark { box-shadow: 0 12px 34px rgba(0, 0, 0, 0.7); }
+html.theme-dark .boot-text { color: var(--text-muted); letter-spacing: 0.02em; }
+
+html.theme-dark .auth-screen {
+  background:
+    radial-gradient(125% 58% at 50% -10%, rgba(214, 181, 129, 0.10) 0%, rgba(11, 11, 13, 0) 60%),
+    var(--bg);
+}
+html.theme-dark .auth-mark { box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72); }
+html.theme-dark .auth-title {
+  color: var(--text);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  background: linear-gradient(176deg, #FBF5E9 10%, #E7D6B4 62%, #C9AE80 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+html.theme-dark .auth-sub {
+  color: var(--gold);
+  letter-spacing: 0.18em;
+  font-weight: 500;
+  font-size: 10px;
+}
+html.theme-dark .auth-slogan { color: var(--text-muted); }
+html.theme-dark .auth-lead { color: var(--text-sub); }
+html.theme-dark .btn-google {
+  background: #141417;
+  border: 1px solid var(--hairline);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 16px 34px -26px #000;
+}
+html.theme-dark .auth-note { color: var(--text-muted); }
+html.theme-dark .auth-error {
+  background: var(--up-bg);
+  color: var(--up);
+  border: 1px solid rgba(224, 145, 127, 0.22);
+}
+html.theme-dark .auth-legal a { color: var(--text-muted); }
+
+/* 영수증 · 보증서 타일 */
+html.theme-dark .doc-tile {
+  background: #0E0E11;
+  border: 1px solid var(--hairline-soft);
+}
+html.theme-dark .doc-tile .doc-type { background: rgba(0, 0, 0, 0.66); color: var(--gold-light); }
+html.theme-dark .doc-tile .doc-del { background: rgba(0, 0, 0, 0.78); color: var(--text-sub); }
+html.theme-dark .settings-section-title { color: var(--text-muted); letter-spacing: 0.08em; }

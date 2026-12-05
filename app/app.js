@@ -171,6 +171,290 @@
     return msg || "처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
   }
 
+  /* ------------------------------------------------------- 화면 테마 설정 */
+  const THEME_KEY = "worthique_theme";
+  const THEME_META = { dark: "#0B0B0D", ivory: "#F7F3EC" };
+
+  function getTheme() {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      return saved === "ivory" ? "ivory" : "dark";
+    } catch (e) { return "dark"; }
+  }
+
+  function applyTheme(theme, persist) {
+    const t = theme === "ivory" ? "ivory" : "dark";
+    const root = document.documentElement;
+    root.classList.toggle("theme-dark", t === "dark");
+    root.setAttribute("data-theme", t);
+
+    const tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.setAttribute("content", THEME_META[t]);
+    const cs = document.querySelector('meta[name="color-scheme"]');
+    if (cs) cs.setAttribute("content", t === "dark" ? "dark" : "light");
+
+    document.querySelectorAll(".theme-option").forEach((b) => {
+      const on = b.dataset.theme === t;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+
+    if (persist) {
+      try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+    }
+    return t;
+  }
+
+  function bindThemeSwitch() {
+    applyTheme(getTheme(), false);
+    document.querySelectorAll(".theme-option").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const t = applyTheme(btn.dataset.theme, true);
+        showToast(t === "dark" ? "다크 러셔리 테마로 바꿨어요." : "아이보리 부티크 테마로 바꿨어요.");
+      });
+    });
+  }
+
+  /* ------------------------------------------- AI 사진 · 영수증 자동 인식 */
+  const AI_ENDPOINT_PATH = "/functions/v1/identify-item";
+  const AI_MAX_SIDE = 1024;
+  const AI_UNAVAILABLE_NOTICE = "AI 인식 서버가 아직 연결되지 않았습니다. 직접 입력해 주세요.";
+
+  function aiEndpoint() {
+    const base = String(CFG.SUPABASE_URL || "").replace(/\/+$/, "");
+    return base ? base + AI_ENDPOINT_PATH : "";
+  }
+
+  function aiCatalogSummary() {
+    return CATALOG.map((it) => ({
+      brand: it.brand,
+      name: it.name,
+      spec: it.spec,
+      official_price: Number(it.current_price) || null
+    }));
+  }
+
+  function setAiStatus(text, kind) {
+    const el = $("aiStatus");
+    if (!el) return;
+    el.classList.remove("notice", "error");
+    if (kind) el.classList.add(kind);
+    el.textContent = text;
+  }
+
+  function normalizeIsoDate(v) {
+    if (!v) return "";
+    const m = String(v).match(/(\d{4})\D{0,3}(\d{1,2})\D{0,3}(\d{1,2})/);
+    if (!m) return "";
+    const mm = String(m[2]).padStart(2, "0");
+    const dd = String(m[3]).padStart(2, "0");
+    return `${m[1]}-${mm}-${dd}`;
+  }
+
+  function aiPanelOpen() {
+    const panel = $("aiResult");
+    if (panel) panel.hidden = false;
+  }
+
+  async function handleAiPhoto(file) {
+    if (!file) return;
+    aiPanelOpen();
+    $("aiCandidates").innerHTML = "";
+    const preview = $("aiPreview");
+    if (preview) { preview.hidden = true; preview.innerHTML = ""; }
+
+    if (!/^image\//.test(file.type || "image/")) {
+      setAiStatus("사진 파일만 인식할 수 있어요. JPG · PNG 사진으로 다시 시도해 주세요.", "notice");
+      return;
+    }
+
+    setAiStatus("사진을 읽는 중이에요…");
+    const dataUrl = await new Promise((resolve) => compressImage(file, AI_MAX_SIDE, resolve));
+    if (!dataUrl) {
+      setAiStatus("사진을 읽지 못했어요. 다른 사진으로 다시 시도해 주세요.", "notice");
+      return;
+    }
+    if (preview) {
+      preview.innerHTML = `<img src="${esc(dataUrl)}" alt="인식한 사진" />`;
+      preview.hidden = false;
+    }
+
+    const endpoint = aiEndpoint();
+    if (!endpoint) {
+      setAiStatus(AI_UNAVAILABLE_NOTICE, "notice");
+      return;
+    }
+
+    const { data } = await sb.auth.getSession();
+    const token = (data && data.session && data.session.access_token) || "";
+    if (!token) {
+      setAiStatus("로그인 세션이 만료되어 인식할 수 없어요. 다시 로그인해 주세요.", "error");
+      return;
+    }
+
+    setAiStatus("AI가 제품과 영수증을 확인하고 있어요…");
+
+    let res;
+    try {
+      res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({
+          imageBase64: dataUrl.split(",")[1] || "",
+          mimeType: "image/jpeg",
+          catalogSummary: aiCatalogSummary()
+        })
+      });
+    } catch (e) {
+      setAiStatus(AI_UNAVAILABLE_NOTICE, "notice");
+      return;
+    }
+
+    if (res.status === 404 || res.status === 405 || res.status >= 500) {
+      setAiStatus(AI_UNAVAILABLE_NOTICE, "notice");
+      return;
+    }
+    if (res.status === 401 || res.status === 403) {
+      setAiStatus("로그인 세션이 만료되어 인식할 수 없어요. 다시 로그인해 주세요.", "error");
+      return;
+    }
+
+    let payload = null;
+    try { payload = await res.json(); } catch (e) { payload = null; }
+    if (!res.ok) {
+      const msg = (payload && (payload.message || payload.error)) || `AI 인식에 실패했어요 (HTTP ${res.status}). 직접 입력해 주세요.`;
+      setAiStatus(String(msg), "notice");
+      return;
+    }
+
+    const candidates = Array.isArray(payload && payload.candidates) ? payload.candidates : [];
+    if (!candidates.length) {
+      setAiStatus("사진에서 제품을 찾지 못했어요. 직접 입력해 주세요.", "notice");
+      return;
+    }
+    renderAiCandidates(candidates.slice(0, 3), file, payload && payload.kind);
+  }
+
+  function renderAiCandidates(candidates, file, kind) {
+    const listEl = $("aiCandidates");
+    if (!listEl) return;
+    setAiStatus("인식된 후보예요. 맞는 것을 누르면 아래 폼에 채워 드려요.");
+
+    listEl.innerHTML = candidates.map((c, i) => {
+      const price = Number(c.official_price || c.officialPrice || 0);
+      const pPrice = Number(c.purchase_price || c.purchasePrice || 0);
+      const conf = typeof c.confidence === "number" ? Math.round(Math.max(0, Math.min(1, c.confidence)) * 100) : null;
+      const meta = [
+        price > 0 ? `${fmtKRW(price)} 정가` : "정가 미확인",
+        pPrice > 0 ? `구매가 ${fmtKRW(pPrice)}` : "",
+        c.purchase_date ? formatDate(normalizeIsoDate(c.purchase_date) || c.purchase_date) : ""
+      ].filter(Boolean).join(" · ");
+      return `
+        <button type="button" class="ai-candidate" data-ai-idx="${i}">
+          <span class="ac-head">
+            <span class="ac-brand">${esc(c.brand || "브랜드 미확인")}</span>
+            ${conf !== null ? `<span class="ac-conf num">${conf}%</span>` : ""}
+          </span>
+          <span class="ac-name">${esc(c.name || "제품명 미확인")}${c.spec ? ` <span class="ac-spec">${esc(c.spec)}</span>` : ""}</span>
+          <span class="ac-meta num">${esc(meta)}</span>
+          ${c.reason ? `<span class="ac-reason">${esc(c.reason)}</span>` : ""}
+        </button>`;
+    }).join("");
+
+    listEl.querySelectorAll("[data-ai-idx]").forEach((el) => {
+      el.addEventListener("click", () => applyAiCandidate(candidates[Number(el.dataset.aiIdx)], file, kind));
+    });
+  }
+
+  function applyAiCandidate(c, file, kind) {
+    if (!c) return;
+    const brand = String(c.brand || "").trim();
+    const name = String(c.name || "").trim();
+    const spec = String(c.spec || "").trim();
+
+    // 같은 제품이 카탈로그에 있으면 그 공식 정가를 우선 사용합니다.
+    let hit = null;
+    if (brand && name) {
+      const pool = catalogForBrand(brand);
+      const nq = normText(name);
+      hit = (pool.length ? pool : CATALOG).find((it) => {
+        const iname = normText(it.name);
+        return iname === nq || (nq && iname.indexOf(nq) >= 0) || (nq && nq.indexOf(iname) >= 0);
+      }) || null;
+    }
+
+    if (brand) $("fBrand").value = brand;
+    if (name) $("fName").value = name;
+    if (spec) $("fSpec").value = spec;
+
+    if (hit) {
+      applyCatalogToItemForm(hit);
+      if (spec) $("fSpec").value = spec;
+    } else {
+      const price = parseNumInput(c.official_price !== undefined && c.official_price !== null ? c.official_price : c.officialPrice);
+      if (price && price > 0) {
+        $("fCurrentPrice").value = price.toLocaleString("ko-KR");
+        state.formCatalogPrice = null;
+        state.formSourceType = "직접 입력";
+        state.formLastChecked = "";
+        $("lookupStatus").innerHTML =
+          `<strong class="up">AI가 읽은 정가 ${esc(fmtKRW(price))}</strong> · 등록 전에 공식 홈페이지에서 한 번 더 확인해 주세요.`;
+      }
+    }
+
+    // 영수증/보증서라면 구매일·구매가·구매처도 함께 채웁니다.
+    const pPrice = parseNumInput(c.purchase_price !== undefined && c.purchase_price !== null ? c.purchase_price : c.purchasePrice);
+    const pDate = normalizeIsoDate(c.purchase_date || c.purchaseDate);
+    const pPlace = String(c.place || c.purchase_place || "").trim();
+    if (pDate) $("fPurchaseDate").value = pDate;
+    if (pPrice && pPrice > 0) $("fPurchasePrice").value = pPrice.toLocaleString("ko-KR");
+    if (pPlace) $("fPurchasePlace").value = pPlace;
+
+    // 제품 사진으로 인식된 경우에만 사진을 등록 폼에 붙입니다. (영수증은 제품 사진이 아님)
+    const isReceipt = (c.kind || kind) === "receipt";
+    if (file && !isReceipt) {
+      state.formPhotoFile = file;
+      if (state.formPhotoPreviewUrl && state.formPhotoPreviewUrl.indexOf("blob:") === 0) {
+        URL.revokeObjectURL(state.formPhotoPreviewUrl);
+      }
+      state.formPhotoPreviewUrl = URL.createObjectURL(file);
+      updateFormPhotoPreview();
+    }
+
+    renderQuickChips("fBrand", "quickBrandChips");
+    switchTab("add");
+    const form = $("itemForm");
+    if (form && form.scrollIntoView) form.scrollIntoView({ behavior: "smooth", block: "start" });
+    showToast(isReceipt
+      ? "영수증에서 읽은 내용을 채웠어요. 확인하고 등록해 주세요."
+      : "사진에서 읽은 내용을 채웠어요. 확인하고 등록해 주세요.");
+  }
+
+  function bindAiCapture() {
+    const cameraInput = $("aiCameraInput");
+    const galleryInput = $("aiGalleryInput");
+    if (!cameraInput || !galleryInput) return;
+
+    const openCamera = () => cameraInput.click();
+    const openGallery = () => galleryInput.click();
+    $("btnAiCapture").addEventListener("click", openCamera);
+    $("btnAiCamera").addEventListener("click", openCamera);
+    $("btnAiGallery").addEventListener("click", openGallery);
+
+    [cameraInput, galleryInput].forEach((input) => {
+      input.addEventListener("change", async (e) => {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = "";
+        if (!f) return;
+        try {
+          await handleAiPhoto(f);
+        } catch (err) {
+          setAiStatus("AI 인식 중 문제가 생겼어요. 직접 입력해 주세요.", "notice");
+        }
+      });
+    });
+  }
+
   /* -------------------------------------------------------------- 네이티브 */
   function isNative() {
     return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
@@ -856,7 +1140,9 @@
     if (!filtered.length) {
       wrap.innerHTML = `
         <div class="card empty-state" style="grid-column:1/-1;">
-          <div class="empty-icon">💎</div>
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3.4 20.3 9.7 12 20.6 3.7 9.7z"/><path d="M3.9 9.7h16.2"/><path d="M12 9.7v10.6"/></svg>
+          </div>
           <div class="empty-title">${items.length ? "이 브랜드의 제품이 없어요" : "등록된 제품이 없어요"}</div>
           <div class="empty-desc">소장 중인 제품을 등록하고 공식 정가 변동을 확인해 보세요.</div>
           <button class="btn btn-gold btn-sm" data-goto="add">제품 등록하기</button>
@@ -872,7 +1158,9 @@
     if (!list.length) {
       wrap.innerHTML = `
         <div class="card empty-state" style="grid-column:1/-1;">
-          <div class="empty-icon">🤍</div>
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 20.1c-1.4-.9-7.7-4.7-7.7-9.4a4.15 4.15 0 0 1 7.7-2.2 4.15 4.15 0 0 1 7.7 2.2c0 4.7-6.3 8.5-7.7 9.4z"/></svg>
+          </div>
           <div class="empty-title">위시리스트가 비어 있어요</div>
           <div class="empty-desc">정가 인상 소식을 받고 싶은 제품을 담아두세요.</div>
         </div>`;
@@ -1817,6 +2105,9 @@
   }
 
   function bindUi() {
+    bindThemeSwitch();
+    bindAiCapture();
+
     $("btnGoogleLogin").addEventListener("click", signInWithGoogle);
 
     document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
@@ -2112,5 +2403,10 @@
   } else {
     init();
   }
-  window.WorthiqueApp = { refresh: () => loadAll().then(renderAll), state };
+  window.WorthiqueApp = {
+    refresh: () => loadAll().then(renderAll),
+    state,
+    // 화면 확인·디버깅용 (화면에 보이는 상태를 바꾸지 않는 점검 도구)
+    debug: { applyTheme, getTheme, renderAiCandidates, applyAiCandidate, handleAiPhoto }
+  };
 })();
