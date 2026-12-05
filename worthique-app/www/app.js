@@ -197,6 +197,12 @@
     updateKrwHint(input, hint);
   }
 
+  /* 값이 코드로 바뀐 경우(input 이벤트가 없을 때) 세 칸의 한글 단위를 다시 맞춥니다. */
+  function refreshKrwHints() {
+    [["fPurchasePrice", "fPurchasePriceKrw"], ["fCurrentPrice", "fCurrentPriceKrw"], ["pPurchasePrice", "pPurchasePriceKrw"]]
+      .forEach(([i, h]) => updateKrwHint($(i), $(h)));
+  }
+
   function openModal(id) { const el = $(id); if (el) el.classList.add("open"); }
   function closeModal(id) { const el = $(id); if (el) el.classList.remove("open"); }
 
@@ -2112,6 +2118,7 @@
     if (hint) hint.textContent = CATALOG_HINT;
     renderQuickChips("fBrand", "quickBrandChips");
     updateFormPhotoPreview();
+    refreshKrwHints();
   }
 
   function updateFormPhotoPreview() {
@@ -2164,6 +2171,7 @@
     state.formEstimatePrice = it.price_source === "검색 추정가" ? Number(it.current_price) || null : null;
     state.formEstimateNote = "";
     showPriceEstimateBadge(state.formEstimatePrice !== null, state.formEstimateNote);
+    refreshKrwHints();
     resetAiPanel();
     const editHint = $("catalogHint");
     if (editHint) editHint.textContent = CATALOG_HINT;
@@ -2373,6 +2381,7 @@
     setDateField("pPurchaseDate", todayStr());
     $("pPurchasePrice").value = "";
     $("pPurchasePlace").value = "";
+    updateKrwHint($("pPurchasePrice"), $("pPurchasePriceKrw"));
     openModal("purchaseModal");
     setTimeout(() => $("pPurchasePrice").focus(), 200);
   }
@@ -2491,7 +2500,7 @@
      · 카탈로그에서 온 가격(price_source = '공식 홈페이지')만 자동 동기화합니다.
        직접 입력했거나 검색 추정가인 가격은 지선님이 고른 값이므로 건드리지 않습니다. */
   async function syncCatalogPrices() {
-    if (!state.user || !state.items.length) return 0;
+    if (!state.user) return 0;
     const targets = [];
     state.items.forEach((it) => {
       if (it.current_price === null || it.current_price === undefined) return;
@@ -2501,7 +2510,6 @@
       if (Number(hit.current_price) === Number(it.current_price)) return;
       targets.push({ it, hit });
     });
-    if (!targets.length) return 0;
 
     let changed = 0;
     for (const { it, hit } of targets) {
@@ -2526,6 +2534,25 @@
         }
         changed += 1;
       } catch (e) { /* 한 건이 실패해도 나머지는 계속 */ }
+    }
+
+    // 위시리스트에 저장해 둔 정가('정가 다시 검색 → 이 정가 저장')도 카탈로그를 따라갑니다.
+    if (state.wishPriceSupported) {
+      for (const w of state.wishlist) {
+        if (w.current_price === null || w.current_price === undefined) continue;
+        if (w.price_source !== "공식 홈페이지") continue;
+        const hit = findCatalogMatch(w.brand, w.name, w.spec);
+        if (!hit || Number(hit.current_price) === Number(w.current_price)) continue;
+        try {
+          const { error } = await sb.from("wishlist").update({
+            current_price: Number(hit.current_price),
+            price_source: "공식 홈페이지",
+            source_url: hit.source || w.source_url || null,
+            last_checked: hit.checked_at || todayStr()
+          }).eq("id", w.id);
+          if (!error) changed += 1;
+        } catch (e) { /* 계속 */ }
+      }
     }
     return changed;
   }
