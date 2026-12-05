@@ -590,6 +590,10 @@ html.theme-dark .source-link { color: var(--gold); }
 html.theme-dark .link-row .chev { color: var(--text-muted); }
 html.theme-dark .link-row.danger { color: var(--up); }
 html.theme-dark .badge-dot { background: var(--gold); color: #141417; }
+html.theme-dark .news-dot { background: var(--gold); box-shadow: 0 0 0 2px var(--bg); }
+html.theme-dark .news-tag { background: rgba(212, 181, 129, 0.14); color: var(--gold); }
+html.theme-dark .news-tag.new { background: var(--gold); color: #141417; }
+html.theme-dark .news-item { border-bottom-color: var(--hairline); }
 
 /* --------------------------------------------------- 부팅 · 로그인 화면 */
 html.theme-dark .boot-screen { background: var(--bg); }

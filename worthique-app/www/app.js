@@ -29,6 +29,7 @@
     wishlist: [],
     docs: [],
     history: [],
+    notices: [],           // 명품 소식 (notices.json — 원격 갱신, 번들 대체)
     urls: {},              // storage path → signed URL
     tab: "overview",
     brandFilter: "전체",
@@ -156,6 +157,159 @@
 
   function openModal(id) { const el = $(id); if (el) el.classList.add("open"); }
   function closeModal(id) { const el = $(id); if (el) el.classList.remove("open"); }
+
+  /* ------------------------------------------------------------ 명품 소식
+     앱에 고정된 소식이 아니라 GitHub Pages의 notices.json을 실행 중에 받아와
+     앱 업데이트 없이도 모든 사용자에게 새 소식을 전할 수 있습니다.
+     실패하면 ① 마지막으로 받아 둔 사본 → ② 앱에 묶인 notices.json → ③ 기본 배열 순서로 대체. */
+  const NEWS_REMOTE_URL = "https://jisun0914-dotcom.github.io/Worthique/app/notices.json";
+  const NEWS_SEEN_KEY = "worthique_news_seen";
+  const NEWS_CACHE_KEY = "worthique_news_cache";
+
+  const DEFAULT_NOTICES = [
+    {
+      id: "2026-12-06-01",
+      date: "2026. 12. 06",
+      tag: "오픈",
+      title: "워티크 오픈 · 명품 소식 안내",
+      body: "보유 제품을 등록하면 구매가와 현재 공식 정가를 함께 남길 수 있어요.\n브랜드 정가 변동과 주요 명품 소식은 이곳에서 전해드릴게요."
+    }
+  ];
+
+  function normaliseNotices(list) {
+    return (Array.isArray(list) ? list : [])
+      .filter((n) => n && n.id != null && n.title)
+      .map((n) => ({
+        id: String(n.id),
+        date: n.date ? String(n.date) : "",
+        tag: n.tag ? String(n.tag) : "",
+        title: String(n.title),
+        body: n.body ? String(n.body) : ""
+      }))
+      .sort((a, b) => b.id.localeCompare(a.id));
+  }
+
+  function readStored(key) {
+    try { return localStorage.getItem(key) || ""; } catch (e) { return ""; }
+  }
+
+  function writeStored(key, val) {
+    try { localStorage.setItem(key, val); } catch (e) { /* 저장이 막혀도 화면은 동작 */ }
+  }
+
+  function applyNotices(list) {
+    const items = normaliseNotices(list);
+    if (!items.length) return false;
+    state.notices = items;
+    return true;
+  }
+
+  function readNoticeCache() {
+    const raw = readStored(NEWS_CACHE_KEY);
+    if (!raw) return [];
+    try {
+      const obj = JSON.parse(raw);
+      return normaliseNotices(obj && obj.items);
+    } catch (e) { return []; }
+  }
+
+  function writeNoticeCache(items) {
+    writeStored(NEWS_CACHE_KEY, JSON.stringify({ fetched_at: new Date().toISOString(), items }));
+  }
+
+  function latestNoticeId() {
+    return state.notices.length ? state.notices[0].id : "";
+  }
+
+  function markNoticesSeen() {
+    const id = latestNoticeId();
+    if (id) writeStored(NEWS_SEEN_KEY, id);
+  }
+
+  function hasUnreadNotice() {
+    const id = latestNoticeId();
+    return !!id && id !== readStored(NEWS_SEEN_KEY);
+  }
+
+  function renderNewsBadge() {
+    const dot = $("alertBadge");
+    if (!dot) return;
+    dot.classList.toggle("on", hasUnreadNotice());
+  }
+
+  async function fetchJson(url) {
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return res.json();
+  }
+
+  let noticesFetching = null;
+  function refreshNotices() {
+    if (noticesFetching) return noticesFetching;
+    noticesFetching = (async () => {
+      let updated = false;
+      try {
+        const data = await fetchJson(NEWS_REMOTE_URL + "?t=" + Date.now());
+        if (applyNotices(data)) { writeNoticeCache(state.notices); updated = true; }
+      } catch (e) {
+        if (!state.notices.length) {
+          const cached = readNoticeCache();
+          if (cached.length) { state.notices = cached; updated = true; }
+          else {
+            try {
+              const bundled = await fetchJson("notices.json?t=" + Date.now());
+              if (!applyNotices(bundled)) applyNotices(DEFAULT_NOTICES);
+            } catch (e2) {
+              applyNotices(DEFAULT_NOTICES);
+            }
+            updated = true;
+          }
+        }
+      }
+      if (!state.notices.length) applyNotices(DEFAULT_NOTICES);
+      renderNewsBadge();
+      const modal = $("newsModal");
+      if (updated && modal && modal.classList.contains("open")) {
+        renderNewsList();
+        markNoticesSeen();
+        renderNewsBadge();
+      }
+      return state.notices;
+    })();
+    return noticesFetching.finally(() => { noticesFetching = null; });
+  }
+
+  function renderNewsList() {
+    const list = $("newsList");
+    if (!list) return;
+    if (!state.notices.length) {
+      list.innerHTML = `<div class="empty-state"><div class="empty-desc">소식을 불러오는 중이에요.</div></div>`;
+      return;
+    }
+    const seen = readStored(NEWS_SEEN_KEY);
+    list.innerHTML = state.notices.map((n) => {
+      const isNew = !seen || n.id > seen;
+      return `
+        <article class="news-item">
+          <div class="news-meta">
+            ${n.tag ? `<span class="news-tag">${esc(n.tag)}</span>` : ""}
+            <span class="card-sub num" style="margin:0;">${esc(n.date)}</span>
+            ${isNew ? `<span class="news-tag new">NEW</span>` : ""}
+          </div>
+          <div class="news-title">${esc(n.title)}</div>
+          ${n.body ? `<div class="news-body">${esc(n.body)}</div>` : ""}
+        </article>`;
+    }).join("");
+  }
+
+  function openNewsModal() {
+    if (!state.notices.length) applyNotices(readNoticeCache().length ? readNoticeCache() : DEFAULT_NOTICES);
+    renderNewsList();
+    openModal("newsModal");
+    markNoticesSeen();
+    renderNewsBadge();
+    refreshNotices();
+  }
 
   /* ------------------------------------------------------------ 날짜 달력
      네이티브 date 다이얼로그는 안드로이드에서 흰 글씨가 크림 배경에 묻혀
@@ -864,6 +1018,8 @@
 
     bindUi();
     registerDeepLink();
+    renderNewsBadge();
+    refreshNotices();
 
     const fromLink = await consumeAuthCallback(window.location.href);
     const { data } = await sb.auth.getSession();
@@ -1163,6 +1319,7 @@
     renderVault();
     renderWishlist();
     renderSettings();
+    renderNewsBadge();
   }
 
   function renderAccount() {
@@ -1495,13 +1652,12 @@
             <svg viewBox="0 0 24 24"><path d="M12 20.1c-1.4-.9-7.7-4.7-7.7-9.4a4.15 4.15 0 0 1 7.7-2.2 4.15 4.15 0 0 1 7.7 2.2c0 4.7-6.3 8.5-7.7 9.4z"/></svg>
           </div>
           <div class="empty-title">위시리스트가 비어 있어요</div>
-          <div class="empty-desc">정가 인상 소식을 받고 싶은 제품을 담아두세요.</div>
+          <div class="empty-desc">갖고 싶은 제품을 담아 두고 정가와 예산을 확인해 보세요.</div>
         </div>`;
       return;
     }
 
     wrap.innerHTML = list.map((w) => {
-      const isOn = w.alert_enabled !== false;
       const url = photoUrl(w.photo_path);
       const thumb = url
         ? `<img src="${esc(url)}" alt="${esc(w.name)}"/>`
@@ -1516,15 +1672,9 @@
               ${w.spec ? `<div class="item-sub">${esc(w.spec)}</div>` : ""}
             </div>
           </div>
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding-top:10px; border-top:1px solid var(--bg-soft); gap:8px;">
-            <button type="button" data-wish-toggle="${esc(w.id)}" style="display:inline-flex; align-items:center; gap:7px; background:none; border:none; padding:4px 0; cursor:pointer; font-size:12px; font-weight:600; color:${isOn ? "var(--gold-dark)" : "var(--text-muted)"};">
-              <span class="toggle-btn ${isOn ? "on" : ""}" style="width:36px; height:20px; pointer-events:none;"></span>
-              <span>${isOn ? "인상 알림 받기" : "알림 받지 않기"}</span>
-            </button>
-            <div style="display:flex; gap:6px;">
-              <button class="btn btn-gold btn-sm" data-wish-move="${esc(w.id)}" type="button">구매 완료</button>
-              <button class="btn btn-danger btn-sm" data-wish-delete="${esc(w.id)}" type="button">삭제</button>
-            </div>
+          <div style="display:flex; justify-content:flex-end; align-items:center; margin-top:10px; padding-top:10px; border-top:1px solid var(--bg-soft); gap:6px;">
+            <button class="btn btn-gold btn-sm" data-wish-move="${esc(w.id)}" type="button">구매 완료</button>
+            <button class="btn btn-danger btn-sm" data-wish-delete="${esc(w.id)}" type="button">삭제</button>
           </div>
         </div>
       `;
@@ -2002,19 +2152,6 @@
       showToast(errorMessage(err));
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = "위시리스트에 담기"; }
-    }
-  }
-
-  async function toggleWishAlert(id, next) {
-    try {
-      const { error } = await sb.from("wishlist").update({ alert_enabled: next }).eq("id", id);
-      if (error) throw error;
-      const w = state.wishlist.find((x) => x.id === id);
-      if (w) w.alert_enabled = next;
-      renderWishlist();
-      showToast(next ? "인상 알림을 켰어요." : "인상 알림을 껐어요.");
-    } catch (e) {
-      showToast(errorMessage(e));
     }
   }
 
@@ -2679,6 +2816,8 @@
     document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 
     $("btnCloseConfirm").addEventListener("click", () => closeModal("confirmModal"));
+    $("btnAlerts").addEventListener("click", openNewsModal);
+    $("btnCloseNewsModal").addEventListener("click", () => closeModal("newsModal"));
     $("btnConfirmCancel").addEventListener("click", () => closeModal("confirmModal"));
     $("btnCloseDocPreview").addEventListener("click", () => closeModal("docPreviewModal"));
     $("btnCloseExport").addEventListener("click", () => closeModal("exportModal"));
@@ -2727,13 +2866,6 @@
           target.dispatchEvent(new Event("input"));
           target.focus();
         }
-        return;
-      }
-
-      const wishToggle = e.target.closest("[data-wish-toggle]");
-      if (wishToggle) {
-        const w = state.wishlist.find((x) => x.id === wishToggle.dataset.wishToggle);
-        if (w) toggleWishAlert(w.id, !(w.alert_enabled !== false));
         return;
       }
 

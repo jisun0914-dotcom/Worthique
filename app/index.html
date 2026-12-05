@@ -29,8 +29,8 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="워티크" />
-  <link rel="stylesheet" href="styles.css?v=20261206-02" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261206-02" />
+  <link rel="stylesheet" href="styles.css?v=20261206-12" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261206-12" />
 </head>
 <body>
   <!-- ====================================================================
@@ -122,6 +122,12 @@
             <div class="brand-slogan">Beyond Luxury, Into Assets.</div>
           </div>
         </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button class="icon-btn" id="btnAlerts" type="button" aria-label="명품 소식">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.9 9.9a5.1 5.1 0 0 1 10.2 0c0 3.3.6 4.9 1.5 5.9H5.4c.9-1 1.5-2.6 1.5-5.9z"/><path d="M10.2 18.6a1.9 1.9 0 0 0 3.6 0"/></svg>
+            <span class="news-dot" id="alertBadge" aria-hidden="true"></span>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -201,7 +207,7 @@
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px;">
           <div>
             <h2 class="card-title" style="margin:0;">위시리스트</h2>
-            <div class="card-sub">정가 인상 소식을 받고 싶은 제품을 가볍게 담아두세요.</div>
+            <div class="card-sub">갖고 싶은 명품을 담아 두고 현재 정가를 확인해 보세요.</div>
           </div>
           <button class="btn btn-gold btn-sm" id="btnOpenWishModal">+ 추가</button>
         </div>
@@ -544,6 +550,19 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="newsModal">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div style="min-width:0;">
+          <h3 class="card-title" style="margin:0;">명품 소식</h3>
+          <div class="card-sub" style="margin-top:3px;">브랜드 정가 변동과 주요 명품 소식을 전해드려요.</div>
+        </div>
+        <button class="modal-close" id="btnCloseNewsModal" type="button">✕</button>
+      </div>
+      <div id="newsList"></div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="confirmModal">
     <div class="modal-sheet">
       <div class="modal-head">
@@ -621,6 +640,6 @@
   <script src="config.js"></script>
   <script src="brands.js"></script>
   <script src="catalog.js?v=20261206-01"></script>
-  <script src="app.js?v=20261206-10"></script>
+  <script src="app.js?v=20261206-12"></script>
 </body>
 </html>

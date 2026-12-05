@@ -160,6 +160,60 @@ body {
   justify-content: center;
 }
 
+/* 헤더 명품 소식 — 안 읽은 새 소식이 있으면 금색 점만 조용히 표시 */
+.news-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold-dark);
+  box-shadow: 0 0 0 2px var(--card);
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  pointer-events: none;
+}
+.news-dot.on { opacity: 1; }
+
+/* 명품 소식 목록 */
+.news-item {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--bg-soft);
+}
+.news-item:last-child { border-bottom: none; padding-bottom: 2px; }
+.news-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+.news-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--gold-tint);
+  color: var(--gold-dark);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.news-tag.new { background: var(--gold-dark); color: #fff; }
+.news-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text);
+}
+.news-body {
+  margin-top: 5px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-sub);
+  white-space: pre-line;
+}
+
 /* 안드로이드 크롬이 가로 손짓을 '뒤로/앞으로 가기'로 가로채지 못하게 세로 팬만 허용.
    확대(핀치)는 그대로 살려 둔다. */
 html, body {
