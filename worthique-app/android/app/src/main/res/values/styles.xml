@@ -11,15 +11,15 @@
     <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
-        <item name="android:background">@color/worthiqueObsidian</item>
-        <item name="android:windowBackground">@color/worthiqueObsidian</item>
+        <item name="android:background">@color/worthiqueIvory</item>
+        <item name="android:windowBackground">@color/worthiqueIvory</item>
     </style>
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
         <item name="android:windowBackground">@drawable/splash</item>
-        <!-- 다크 럭셔리(#0B0B0D) 기본 — 안드로이드 12+ 시스템 스플래시도 검정으로 -->
-        <item name="windowSplashScreenBackground">@color/worthiqueObsidian</item>
-        <item name="android:windowSplashScreenBackground">@color/worthiqueObsidian</item>
+        <!-- 아이보리 부티크(#FAF7F2) 기본 — 안드로이드 12+ 시스템 스플래시도 아이보리로 -->
+        <item name="windowSplashScreenBackground">@color/worthiqueIvory</item>
+        <item name="android:windowSplashScreenBackground">@color/worthiqueIvory</item>
     </style>
 </resources>

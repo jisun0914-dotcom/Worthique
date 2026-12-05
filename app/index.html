@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="ko" class="theme-dark">
+<html lang="ko" data-theme="ivory">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0B0B0D" />
-  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#F7F3EC" />
+  <meta name="color-scheme" content="light" />
   <meta name="format-detection" content="telephone=no" />
   <title>Worthique (워티크)</title>
   <script>
-    /* 화면 테마 — 첫 페인트 전에 적용해 깜빡임을 막습니다. 기본값: 다크 럭셔리 */
+    /* 화면 테마 — 첫 페인트 전에 적용해 깜빡임을 막습니다. 기본값: 아이보리 부티크 */
     (function () {
-      var theme = "dark";
+      var theme = "ivory";
       try {
         var saved = localStorage.getItem("worthique_theme");
         if (saved === "ivory" || saved === "dark") theme = saved;
@@ -29,8 +29,8 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Worthique" />
-  <link rel="stylesheet" href="styles.css?v=20261205-13" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261205-13" />
+  <link rel="stylesheet" href="styles.css?v=20261205-14" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261205-14" />
 </head>
 <body>
   <!-- ====================================================================
@@ -249,16 +249,11 @@
                   </button>
                 </div>
 
-                <!-- 사진이 붙으면 아래에 미리보기 + 다시 인식 · 삭제가 조용히 나타난다 -->
+                <!-- 사진이 붙으면 아래에 미리보기와 안내 문구만 조용히 나타난다 -->
                 <div class="photo-ai-attached" id="photoAiAttached" hidden>
                   <div class="photo-preview photo-ai-thumb" id="fPhotoPreview">사진 없음</div>
                   <div class="photo-ai-attached-body">
-                    <div class="photo-ai-links">
-                      <button type="button" class="photo-link-btn" id="btnAiScan">다시 인식</button>
-                      <span class="photo-link-sep" aria-hidden="true">·</span>
-                      <button type="button" class="photo-link-btn" id="btnClearPhoto">삭제</button>
-                    </div>
-                    <div class="photo-ai-note" id="aiScanNote">사진은 등록 폼에 함께 저장됩니다.</div>
+                    <div class="photo-ai-note" id="aiScanNote">사진은 등록 폼에 함께 저장됩니다. AI 결과가 나오면 후보에서 골라 주세요.</div>
                   </div>
                 </div>
               </div>
@@ -624,7 +619,7 @@
   <script src="vendor/supabase.js"></script>
   <script src="config.js"></script>
   <script src="brands.js"></script>
-  <script src="catalog.js?v=20261205-13"></script>
-  <script src="app.js?v=20261205-13"></script>
+  <script src="catalog.js?v=20261205-14"></script>
+  <script src="app.js?v=20261205-14"></script>
 </body>
 </html>

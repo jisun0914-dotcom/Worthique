@@ -369,6 +369,24 @@ html.theme-dark .form-textarea:focus {
 html.theme-dark .form-select { color-scheme: dark; }
 html.theme-dark .form-select option { background: #141417; color: var(--text); }
 
+/* 날짜·시간 선택기 — 안드로이드 크롬/웹뷰는 입력칸의 color-scheme을 그대로 써서
+   네이티브 달력 다이얼로그를 그립니다. 다크 스킴에서는 배경만 어둡고 날짜 숫자가
+   검게 나와 안 보이므로, 입력칸만 라이트 스킴으로 열어 크림색 달력을 띄웁니다.
+   앱 화면 자체는 그대로 다크 럭셔리를 유지합니다. */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"],
+input[type="month"] {
+  color-scheme: light;
+}
+
+/* 라이트 스킴이 되면 달력 아이콘이 검게 그려지므로 다크 테마에서는 아이보리 톤으로 */
+html.theme-dark input[type="date"]::-webkit-calendar-picker-indicator,
+html.theme-dark input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.85) sepia(0.25) saturate(0.8);
+  opacity: 0.92;
+}
+
 html.theme-dark .form-hint { color: var(--text-muted); font-size: 10.5px; letter-spacing: 0.01em; }
 
 html.theme-dark .photo-preview {
@@ -846,7 +864,7 @@ html.theme-dark .theme-swatch { border-color: rgba(212, 181, 129, 0.18); }
   stroke-linejoin: round;
 }
 
-/* 사진이 붙었을 때만 조용히 나타나는 미리보기 + 다시 인식 · 삭제 */
+/* 사진이 붙었을 때만 조용히 나타나는 미리보기 + 안내 문구 */
 .photo-ai-attached {
   display: flex;
   align-items: center;
@@ -857,7 +875,7 @@ html.theme-dark .theme-swatch { border-color: rgba(212, 181, 129, 0.18); }
 }
 .photo-ai-attached[hidden] { display: none; }
 .photo-ai-thumb { width: 64px; height: 64px; border-radius: 12px; flex: none; }
-.photo-ai-attached-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.photo-ai-attached-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; justify-content: center; }
 .photo-ai-links { display: flex; align-items: center; gap: 7px; }
 .photo-link-btn {
   border: 0;

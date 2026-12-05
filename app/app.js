@@ -191,8 +191,8 @@
   function getTheme() {
     try {
       const saved = localStorage.getItem(THEME_KEY);
-      return saved === "ivory" ? "ivory" : "dark";
-    } catch (e) { return "dark"; }
+      return saved === "dark" ? "dark" : "ivory";
+    } catch (e) { return "ivory"; }
   }
 
   function applyTheme(theme, persist) {
@@ -513,27 +513,7 @@
       });
     }
 
-    const scanBtn = $("btnAiScan");
-    if (scanBtn) {
-      scanBtn.addEventListener("click", async () => {
-        let file = state.formPhotoFile;
-        // 방금 고른 사진이 없고 저장된 사진만 있으면, 그 사진을 다시 받아 AI에게 보낸다.
-        if (!file && state.formPhotoPath) {
-          try {
-            const res = await fetch(photoUrl(state.formPhotoPath));
-            if (!res.ok) throw new Error("photo fetch " + res.status);
-            const blob = await res.blob();
-            file = new File([blob], "photo.jpg", { type: blob.type || "image/jpeg" });
-          } catch (e) {
-            file = null;
-          }
-        }
-        if (!file) { showToast("사진을 다시 고르면 AI가 새로 인식해요."); return; }
-        handleAiPhoto(file);
-      });
-    }
-
-    // 사진을 고르면 → 등록 폼 사진으로 붙이고, 곰바로 AI 인식을 시작합니다.
+    // 사진을 고르면 → 등록 폼 사진으로 붙이고, 바로 AI 인식을 시작합니다.
     [gallery, camera].forEach((input) => {
       input.addEventListener("change", (e) => {
         const f = e.target.files && e.target.files[0];
@@ -1556,7 +1536,7 @@
     const attached = $("photoAiAttached");
     const hasPhoto = !!state.formPhotoPreviewUrl;
     if (box) box.innerHTML = hasPhoto ? `<img src="${esc(state.formPhotoPreviewUrl)}" alt="미리보기"/>` : "사진 없음";
-    // 사진이 없을 때는 버튼 두 개만 — 미리보기와 다시 인식 · 삭제는 사진이 있을 때만 보인다.
+    // 사진이 없을 때는 버튼 두 개만 — 미리보기와 안내 문구는 사진이 있을 때만 보인다.
     if (attached) attached.hidden = !hasPhoto;
 
     const note = $("aiScanNote");
@@ -2527,16 +2507,6 @@
 
     // 제품 폼 사진 — 새 사진을 골랐을 때만 AI 자동 인식 (bindPhotoAi)
     $("btnPickPhoto").addEventListener("click", () => $("fPhotoInput").click());
-    $("btnClearPhoto").addEventListener("click", () => {
-      state.formPhotoFile = null;
-      state.formPhotoPath = "";
-      state.formPhotoPreviewUrl = "";
-      $("fPhotoInput").value = "";
-      $("fPhotoCameraInput").value = "";
-      $("aiResult").hidden = true;
-      $("aiCandidates").innerHTML = "";
-      updateFormPhotoPreview();
-    });
 
     $("itemForm").addEventListener("submit", submitItemForm);
     $("btnCancelEdit").addEventListener("click", () => { resetItemForm(); switchTab("vault"); });
