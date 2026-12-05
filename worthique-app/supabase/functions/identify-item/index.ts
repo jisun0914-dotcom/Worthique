@@ -361,9 +361,9 @@ function priceGatherPrompt(query: string): string {
   ].join("\n");
 }
 
-function pricePickPrompt(input: PriceInput, evidence: string): string {
+function pricePickPrompt(input: PriceInput, evidence: string, sourceLabel = "구글 검색 결과"): string {
   return [
-    "아래는 구글 검색 결과에서 그대로 옮긴 목록이다. 이 목록에 적힌 것만 근거로,",
+    `아래는 ${sourceLabel}에서 그대로 옮긴 목록이다. 이 목록에 적힌 것만 근거로,`,
     `'${input.brand} ${input.name}${input.spec ? " " + input.spec : ""}'의 한국 정가(원화)를 하나 고른다.`,
     "목록에 없는 숫자는 절대 쓰지 않는다.",
     "",
@@ -437,6 +437,7 @@ async function pickPriceFromEvidence(
   apiKey: string,
   input: PriceInput,
   evidence: string,
+  sourceLabel = "구글 검색 결과",
 ): Promise<{ price: number | null; placeNote: string; basis: PriceBasis }> {
   try {
     const res = await fetch(
@@ -446,7 +447,7 @@ async function pickPriceFromEvidence(
         headers: { "Content-Type": "application/json" },
         signal: AbortSignal.timeout(PRICE_PICK_TIMEOUT_MS),
         body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: pricePickPrompt(input, evidence) }] }],
+          contents: [{ role: "user", parts: [{ text: pricePickPrompt(input, evidence, sourceLabel) }] }],
           generationConfig: { temperature: 0, maxOutputTokens: 200 },
         }),
       },
@@ -488,23 +489,39 @@ async function searchPrice(apiKey: string, input: PriceInput): Promise<PriceHit>
   ];
   const evidence: string[] = [];
   let attempts = 0;
-  for (const query of queries) {
-    for (let i = 0; i < 2 && attempts < 5; i++) {
-      attempts++;
-      const got = await gatherPriceEvidence(apiKey, query);
-      if (!got.searched) continue; // 검색이 실행되지 않은 답은 버립니다.
-      if (got.text.length >= 10) evidence.push(got.text);
-      break;
+
+  // 같은 검색어라도 회차마다 결과가 달라서(공식몰 페이지가 잡힐 때가 있고 아닐 때가 있음),
+  // 정가를 못 고르면 한 라운드 더 검색합니다.
+  async function gatherRound(budget: number, targetBlocks: number, queryList: string[]): Promise<void> {
+    for (const query of queryList) {
+      if (evidence.length >= targetBlocks) break;
+      for (let i = 0; i < 2 && attempts < budget; i++) {
+        attempts++;
+        const got = await gatherPriceEvidence(apiKey, query);
+        if (!got.searched) continue; // 검색이 실행되지 않은 답은 버립니다.
+        if (got.text.length >= 10 && !evidence.includes(got.text)) evidence.push(got.text);
+        break;
+      }
     }
-    if (evidence.length >= 3) break;
   }
+
+  await gatherRound(5, 3, queries);
   if (!evidence.length) {
     console.error("price search not executed", { brand, name, attempts });
     return { price: null, note: PRICE_SEARCH_NOTE, placeNote: PRICE_NO_SEARCH_NOTE, searched: false, basis: "none" };
   }
 
   // 2단계 — 검색으로 모은 목록 안에서만 정가를 고릅니다.
-  const picked = await pickPriceFromEvidence(apiKey, args, evidence.join("\n"));
+  let picked = await pickPriceFromEvidence(apiKey, args, evidence.join("\n"));
+  if (!picked.price && attempts < 8) {
+    const before = evidence.length;
+    await gatherRound(8, 6, queries.slice(0, 2));
+    if (evidence.length > before) {
+      console.log("price search retry", { brand, name, added: evidence.length - before });
+      picked = await pickPriceFromEvidence(apiKey, args, evidence.join("\n"));
+    }
+  }
+
   // '부터' 최저가는 추정가로 받아오되, 왜 추정가인지(note/place_note)를 반드시 함께 남깁니다.
   const fromMin = picked.basis === "from" && !!picked.price;
   const hit: PriceHit = {
