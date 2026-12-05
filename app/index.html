@@ -29,8 +29,8 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Worthique" />
-  <link rel="stylesheet" href="styles.css?v=20261205-11" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261205-11" />
+  <link rel="stylesheet" href="styles.css?v=20261205-12" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261205-12" />
 </head>
 <body>
   <!-- ====================================================================
@@ -241,18 +241,25 @@
               <p class="photo-ai-hint">실물 사진이나 영수증을 올리면 AI가 브랜드 · 제품명 · 공식 정가를 자동으로 찾아 채워 드립니다.</p>
 
               <div class="photo-ai-body">
-                <div class="photo-preview photo-ai-thumb" id="fPhotoPreview">사진 없음</div>
-                <div class="photo-ai-actions">
-                  <div class="photo-ai-btn-row">
-                    <button type="button" class="btn btn-gold btn-sm" id="btnPickPhoto">사진 선택</button>
-                    <button type="button" class="btn btn-outline btn-sm" id="btnPickPhotoCamera">촬영</button>
-                    <button type="button" class="btn btn-outline btn-sm" id="btnClearPhoto" style="display:none;">삭제</button>
-                  </div>
-                  <button type="button" class="ai-scan-btn" id="btnAiScan" disabled>
+                <div class="photo-ai-btn-row">
+                  <button type="button" class="btn btn-gold photo-ai-main-btn" id="btnPickPhoto">사진 선택</button>
+                  <button type="button" class="btn btn-outline photo-ai-main-btn" id="btnPickPhotoCamera">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.7 8.8a2.1 2.1 0 0 1 2.1-2.1h1.5l1.1-1.6a1.3 1.3 0 0 1 1.1-.6h5a1.3 1.3 0 0 1 1.1.6l1.1 1.6h1.5a2.1 2.1 0 0 1 2.1 2.1v7.9a2.1 2.1 0 0 1-2.1 2.1H5.8a2.1 2.1 0 0 1-2.1-2.1z"/><circle cx="12" cy="12.6" r="3.4"/></svg>
-                    <span>AI로 자동 인식</span>
+                    <span>AI 자동 인식 촬영</span>
                   </button>
-                  <div class="photo-ai-note" id="aiScanNote">사진을 올리면 자동으로 인식합니다.</div>
+                </div>
+
+                <!-- 사진이 붙으면 아래에 미리보기 + 다시 인식 · 삭제가 조용히 나타난다 -->
+                <div class="photo-ai-attached" id="photoAiAttached" hidden>
+                  <div class="photo-preview photo-ai-thumb" id="fPhotoPreview">사진 없음</div>
+                  <div class="photo-ai-attached-body">
+                    <div class="photo-ai-links">
+                      <button type="button" class="photo-link-btn" id="btnAiScan">다시 인식</button>
+                      <span class="photo-link-sep" aria-hidden="true">·</span>
+                      <button type="button" class="photo-link-btn" id="btnClearPhoto">삭제</button>
+                    </div>
+                    <div class="photo-ai-note" id="aiScanNote">사진은 등록 폼에 함께 저장됩니다.</div>
+                  </div>
                 </div>
               </div>
 
@@ -617,7 +624,7 @@
   <script src="vendor/supabase.js"></script>
   <script src="config.js"></script>
   <script src="brands.js"></script>
-  <script src="catalog.js?v=20261205-11"></script>
-  <script src="app.js?v=20261205-11"></script>
+  <script src="catalog.js?v=20261205-12"></script>
+  <script src="app.js?v=20261205-12"></script>
 </body>
 </html>

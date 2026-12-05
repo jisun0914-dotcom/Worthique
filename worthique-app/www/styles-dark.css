@@ -816,11 +816,62 @@ html.theme-dark .theme-swatch { border-color: rgba(212, 181, 129, 0.18); }
   color: var(--text-muted);
   word-break: keep-all;
 }
-.photo-ai-body { display: flex; align-items: flex-start; gap: 12px; }
-.photo-ai-thumb { width: 76px; height: 76px; border-radius: 14px; }
+.photo-ai-body { display: flex; flex-direction: column; }
+
+/* 기본 상태: 넓고 깔끔한 버튼 두 개 */
+.photo-ai-btn-row { display: flex; gap: 10px; }
+.photo-ai-main-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 46px;
+  padding: 12px 10px;
+  font-size: 13px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  gap: 7px;
+}
+.photo-ai-main-btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 사진이 붙었을 때만 조용히 나타나는 미리보기 + 다시 인식 · 삭제 */
+.photo-ai-attached {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-strong);
+}
+.photo-ai-attached[hidden] { display: none; }
+.photo-ai-thumb { width: 64px; height: 64px; border-radius: 12px; flex: none; }
+.photo-ai-attached-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.photo-ai-links { display: flex; align-items: center; gap: 7px; }
+.photo-link-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--gold-dark);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.photo-link-btn:active { opacity: 0.55; }
+.photo-link-btn:disabled { color: var(--text-muted); text-decoration: none; cursor: default; opacity: 0.7; }
+.photo-link-sep { color: var(--text-muted); font-size: 11px; }
+
 .photo-ai-actions { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.photo-ai-btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
-.photo-ai-btn-row .btn { padding: 8px 12px; font-size: 12.5px; }
 
 .ai-scan-btn {
   display: inline-flex;
@@ -915,6 +966,9 @@ html.theme-dark .ai-scan-btn {
   color: var(--gold-light);
 }
 html.theme-dark .ai-scan-btn:active { background: rgba(212, 181, 129, 0.16); }
+html.theme-dark .photo-link-btn { color: var(--gold-light); }
+html.theme-dark .photo-link-btn:disabled { color: var(--text-muted); }
+html.theme-dark .photo-ai-attached { border-top-color: rgba(212, 181, 129, 0.22); }
 html.theme-dark .ai-result { background: #141417; border: 1px solid var(--hairline-soft); }
 html.theme-dark .ai-status { color: var(--text-sub); }
 html.theme-dark .ai-status.notice { color: var(--text-muted); }

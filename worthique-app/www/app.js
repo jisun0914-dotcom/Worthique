@@ -515,9 +515,21 @@
 
     const scanBtn = $("btnAiScan");
     if (scanBtn) {
-      scanBtn.addEventListener("click", () => {
-        if (!state.formPhotoFile) { showToast("먼저 사진을 골라 주세요."); return; }
-        handleAiPhoto(state.formPhotoFile);
+      scanBtn.addEventListener("click", async () => {
+        let file = state.formPhotoFile;
+        // 방금 고른 사진이 없고 저장된 사진만 있으면, 그 사진을 다시 받아 AI에게 보낸다.
+        if (!file && state.formPhotoPath) {
+          try {
+            const res = await fetch(photoUrl(state.formPhotoPath));
+            if (!res.ok) throw new Error("photo fetch " + res.status);
+            const blob = await res.blob();
+            file = new File([blob], "photo.jpg", { type: blob.type || "image/jpeg" });
+          } catch (e) {
+            file = null;
+          }
+        }
+        if (!file) { showToast("사진을 다시 고르면 AI가 새로 인식해요."); return; }
+        handleAiPhoto(file);
       });
     }
 
@@ -1541,28 +1553,20 @@
 
   function updateFormPhotoPreview() {
     const box = $("fPhotoPreview");
-    const clearBtn = $("btnClearPhoto");
-    if (state.formPhotoPreviewUrl) {
-      box.innerHTML = `<img src="${esc(state.formPhotoPreviewUrl)}" alt="미리보기"/>`;
-      clearBtn.style.display = "inline-flex";
-    } else {
-      box.textContent = "사진 없음";
-      clearBtn.style.display = "none";
-    }
+    const attached = $("photoAiAttached");
+    const hasPhoto = !!state.formPhotoPreviewUrl;
+    if (box) box.innerHTML = hasPhoto ? `<img src="${esc(state.formPhotoPreviewUrl)}" alt="미리보기"/>` : "사진 없음";
+    // 사진이 없을 때는 버튼 두 개만 — 미리보기와 다시 인식 · 삭제는 사진이 있을 때만 보인다.
+    if (attached) attached.hidden = !hasPhoto;
 
-    // AI 인식 버튼은 방금 고른 사진이 있을 때만 살아납니다.
-    const scanBtn = $("btnAiScan");
     const note = $("aiScanNote");
     const hasNewPhoto = !!state.formPhotoFile;
-    if (scanBtn) scanBtn.disabled = !hasNewPhoto;
     if (note) {
       note.textContent = state.pendingReceiptFile
-        ? "영수증은 '영수증 · 보증서 보관함'에 따로 저장됩니다. 제품 사진을 올리면 카드 대표 사진으로 저장됩니다."
+        ? "영수증은 '영수증 · 보증서 보관함'에 따로 저장됩니다."
         : hasNewPhoto
           ? "사진은 등록 폼에 함께 저장됩니다. AI 결과가 나오면 후보에서 골라 주세요."
-          : state.formPhotoPath
-            ? "사진을 새로 올리면 AI가 다시 인식합니다."
-            : "사진을 올리면 자동으로 인식합니다.";
+          : "저장된 사진입니다. 새 사진을 올리면 AI가 다시 인식합니다.";
     }
   }
 
