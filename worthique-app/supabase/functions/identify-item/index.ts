@@ -376,7 +376,7 @@ function pricePickPrompt(input: PriceInput, evidence: string, sourceLabel = "구
     "3) 1)·2)에 단품 정가가 없고 이 제품(또는 이 제품이 속한 컬렉션)의 공식몰·백화점 페이지에",
     "   '₩6,290,000부터'처럼 최저 구성 기준 가격만 적혀 있으면 그 '부터' 최저가를 쓴다 → KIND: from",
     "   (다이아·골드·사이즈 옵션에 따라 실제 가격이 다를 수 있는 값이므로 추정가로만 쓴다. NOTE 에 '부터' 표기임을 적는다.)",
-    "   ('부터' 가격이 여러 개면 이 제품의 모델·사이즈에 가장 가까운 것을 고르고, 어느 모델인지 가늠하기 어려우면 같은 종류(네크리스·반지·브레이슬릿 등)의 가장 낮은 '부터' 가격을 쓴다.)",
+    "   ('부터' 가격이 여러 개면 이 제품과 같은 종류(네크리스·반지·브레이슬릿 등)의 '부터' 가격 중 가장 낮은 것을 쓴다 — 최저가 기준이다.)",
     "여러 모델이 섞인 컬렉션 페이지의 옵션 없는 단일 가격은 이 제품의 정가로 쓰지 않는다. (KIND: fixed 로 쓰지 않는다.)",
     "쓰지 않는다:",
     "- (중고)·(해외) 표시가 붙은 것, 중고·리셀·구제·병행수입 사이트(트렌비·필웨이·KREAM·구구스·페이브릴·머스트잇 등), 엔·달러 가격",
@@ -428,9 +428,13 @@ async function gatherPriceEvidence(
 
 /** '부터' 최저가일 때 화면에 이유가 남도록, 출처 문구에 '부터'와 '옵션별 확인'을 반드시 붙입니다. */
 function fromPlaceNote(source: string): string {
-  const s = clip(source, 80);
+  let s = clip(source, 80);
   const head = /부터/.test(s) ? s : `${s ? s + " " : ""}공식몰 '부터' 최저가`;
-  return clip(/옵션별/.test(head) ? head : `${head} · 옵션별 가격 확인 필요`, 120);
+  const text = /옵션별/.test(head) ? head : `${head} · 옵션별 가격 확인 필요`;
+  // 모델이 남긴 괄호가 짝이 안 맞으면 닫아 줍니다. (화면에 그대로 보이므로)
+  const open = (text.match(/\(/g) || []).length;
+  const close = (text.match(/\)/g) || []).length;
+  return `${text}${open > close ? ")".repeat(open - close) : ""}`;
 }
 
 async function pickPriceFromEvidence(
