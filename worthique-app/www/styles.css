@@ -98,6 +98,25 @@ body {
   white-space: nowrap;
 }
 
+.brand-line {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+
+/* 워드마크 옆 작은 한글 이름 — 색은 두 테마 공통 --text-muted */
+.brand-kr {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  color: var(--text-muted);
+  white-space: nowrap;
+  transform: translateY(-1px);
+}
+
 .brand-slogan {
   font-family: "Cormorant Garamond", "Noto Serif KR", Georgia, serif;
   font-size: 10.5px;
