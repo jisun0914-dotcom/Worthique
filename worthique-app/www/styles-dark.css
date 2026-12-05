@@ -102,18 +102,13 @@ html.theme-dark .brand-logo {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
 }
 
+/* 헤더 워드마크·슬로건은 두 테마가 같은 세리프(styles.css 공통 규칙) — 색만 테마별 */
 html.theme-dark .brand-title {
-  font-family: var(--font-serif);
-  font-weight: 600;
-  font-size: 20px;
-  letter-spacing: 0.015em;
   color: var(--text);
 }
 
 html.theme-dark .brand-slogan {
   color: var(--text-muted);
-  font-size: 10.5px;
-  letter-spacing: 0.045em;
 }
 
 html.theme-dark .icon-btn {
