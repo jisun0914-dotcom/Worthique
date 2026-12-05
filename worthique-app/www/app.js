@@ -642,6 +642,12 @@
     if (name) $("fName").value = name;
     if (spec) $("fSpec").value = spec;
 
+    // 다른 브랜드의 공식 URL 이 남아 있으면 그 브랜드의 홈으로 바꿉니다.
+    const brandHome = getBrandInfo(brand).home || "";
+    const currentUrl = $("fSourceUrl").value.trim();
+    const otherBrandHome = BRANDS.some((b) => b.home && b.home === currentUrl && b.name !== brand);
+    if (brandHome && (!currentUrl || otherBrandHome)) $("fSourceUrl").value = brandHome;
+
     if (hit) {
       applyCatalogToItemForm(hit);
       if (spec) $("fSpec").value = spec;
