@@ -1183,7 +1183,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .dp-nav:active { transform: scale(0.94); }
 .dp-month {
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: 0.02em;
   color: var(--text);
   font-variant-numeric: tabular-nums;
@@ -1209,7 +1209,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   color: var(--text-sub);
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
@@ -1218,7 +1218,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   background: var(--gold);
   border-color: transparent;
   color: #171614;
-  font-weight: 800;
+  font-weight: 500;
 }
 
 .dp-weekdays {
@@ -1230,7 +1230,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   padding: 4px 0;
   text-align: center;
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: 0.04em;
   color: var(--text-muted);
 }
@@ -1253,7 +1253,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
@@ -1265,7 +1265,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .dp-day.selected {
   background: var(--gold);
   color: #171614;
-  font-weight: 800;
+  font-weight: 500;
   box-shadow: 0 6px 14px -6px rgba(158, 126, 71, 0.75);
 }
 .dp-day.selected:active { background: var(--gold); }
@@ -1280,6 +1280,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   width: auto;
   padding: 12px 8px;
   font-size: 13.5px;
+  font-weight: 500;
 }
 .dp-actions .dp-clear { color: var(--up); }
 
