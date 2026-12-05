@@ -141,23 +141,43 @@ body {
   justify-content: center;
 }
 
+/* 안드로이드 크롬이 가로 손짓을 '뒤로/앞으로 가기'로 가로채지 못하게 세로 팬만 허용.
+   확대(핀치)는 그대로 살려 둔다. */
+html, body {
+  touch-action: pan-y pinch-zoom;
+  overscroll-behavior-x: contain;
+}
+
+#appShell {
+  touch-action: pan-y pinch-zoom;
+}
+
 .container {
   max-width: 1040px;
   margin: 0 auto;
   padding: 16px;
   /* 가로 제스처는 탭 스와이프에 쓰고 세로 스크롤은 브라우저에 맡긴다 */
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 
 /* 가로로 넘기는 칩·필터 줄은 가로 스크롤을 그대로 허용한다 */
 .chips-scroll, .brand-chips, .quick-chips {
-  touch-action: auto;
+  touch-action: pan-x pan-y;
 }
 
 .tab-pane { display: none; }
 .tab-pane.active {
   display: block;
   animation: fadeIn 0.18s ease-out;
+}
+
+/* 스와이프 중에는 손가락을 그대로 따라오고, 손을 떼면 부드럽게 제자리로 */
+.tab-pane.is-dragging {
+  will-change: transform;
+  transition: none;
+}
+.tab-pane.is-returning {
+  transition: transform 0.16s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 @keyframes fadeIn {
   from { opacity: 0; transform: translate3d(var(--tab-slide, 0px), 4px, 0); }

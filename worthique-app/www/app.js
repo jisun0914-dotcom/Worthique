@@ -2225,10 +2225,20 @@
   ].join(",");
 
   function bindTabSwipe() {
+    // 손을 떼는 순간 바로 넘어가는 기준: 30px 이상 + 세로보다 확실히 가로
+    const SWIPE_MIN = 30;
+    // 손가락을 따라오는 화면 이동량 (작게, 최대 ±36px) — "지금 반응했다"는 느낌만 준다
+    const DRAG_RATIO = 0.25;
+    const DRAG_MAX = 36;
+
     let sx = 0;
     let sy = 0;
-    let startedAt = 0;
+    let lastX = 0;
+    let lastY = 0;
     let tracking = false;
+    let axis = null; // null = 미정, "x" = 가로 스와이프, "y" = 세로 스크롤
+    let pane = null;
+    let dragging = false;
 
     // 앱 셸이 보이고 모달이 닫혀 있을 때만 스와이프를 인정한다.
     const appVisible = () => {
@@ -2238,46 +2248,101 @@
       return true;
     };
 
+    const nextTab = (dx) => {
+      const i = TAB_ORDER.indexOf(state.tab);
+      if (i < 0) return null;
+      const n = dx < 0 ? i + 1 : i - 1;
+      return n >= 0 && n < TAB_ORDER.length ? TAB_ORDER[n] : null;
+    };
+
+    // 손을 뗀 뒤 화면을 제자리로 되돌린다 (넘어갈 때는 애니메이션 없이 바로 비운다)
+    const releasePane = (animate) => {
+      if (!pane) return;
+      const el = pane;
+      pane = null;
+      el.classList.remove("is-dragging");
+      if (animate) {
+        el.classList.add("is-returning");
+        void el.offsetWidth; // 되돌아가는 transition 이 걸리도록 강제 리플로우
+        el.style.transform = "";
+        window.setTimeout(() => el.classList.remove("is-returning"), 220);
+      } else {
+        el.classList.remove("is-returning");
+        el.style.transform = "";
+      }
+    };
+
     // 탭이 비어 있으면 main.container 높이가 화면보다 짧아 손가락이 닿지 않는다.
     // 그래서 문서 전체(헤더·하단 내비 포함)에서 받고, 로그인 화면에서는 위에서 걸러낸다.
     document.addEventListener("touchstart", (e) => {
       tracking = false;
+      axis = null;
+      dragging = false;
+      pane = null;
       if (e.touches.length !== 1 || !appVisible()) return;
       const el = e.target instanceof Element ? e.target : null;
       if (el && el.closest(SWIPE_IGNORE)) return;
-      sx = e.touches[0].clientX;
-      sy = e.touches[0].clientY;
-      startedAt = Date.now();
+      sx = lastX = e.touches[0].clientX;
+      sy = lastY = e.touches[0].clientY;
       tracking = true;
     }, { passive: true });
 
-    document.addEventListener("touchend", (e) => {
+    // 손가락이 움직이는 즉시 방향을 정하고, 가로 스와이프면 화면을 살짝 따라오게 한다.
+    document.addEventListener("touchmove", (e) => {
       if (!tracking) return;
-      tracking = false;
-      if (!appVisible()) return;
-      const t = e.changedTouches && e.changedTouches[0];
+      const t = e.touches && e.touches[0];
       if (!t) return;
-      const dx = t.clientX - sx;
-      const dy = t.clientY - sy;
-      const adx = Math.abs(dx);
-      const ady = Math.abs(dy);
-      const elapsed = Date.now() - startedAt;
-      // 38px 이상 + 세로의 1.1배 이상이면 확실한 가로 스와이프,
-      // 300ms 안에 26px 이상 튕기면 빠른 플릭으로 인정 — 스크롤 중 오전환은 dy 조건으로 막는다.
-      const solid = adx >= 38 && adx > ady * 1.1;
-      const flick = elapsed < 300 && adx >= 26 && adx > ady;
-      if (!solid && !flick) return;
-      const i = TAB_ORDER.indexOf(state.tab);
-      if (i < 0) return;
-      const next = dx < 0 ? i + 1 : i - 1;
-      if (next < 0 || next >= TAB_ORDER.length) return;
-      switchTab(TAB_ORDER[next]);
+      lastX = t.clientX;
+      lastY = t.clientY;
+      const dx = lastX - sx;
+      const dy = lastY - sy;
+      if (axis === null) {
+        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return; // 아직 방향을 정할 만큼 안 움직임
+        if (Math.abs(dx) > Math.abs(dy) * 1.2) {
+          axis = "x";
+          const target = nextTab(dx);
+          if (!target) { axis = null; tracking = false; return; } // 첫/마지막 탭
+          pane = document.querySelector(".tab-pane.active");
+          if (pane) {
+            pane.classList.remove("is-returning");
+            pane.classList.add("is-dragging");
+            dragging = true;
+          }
+        } else {
+          axis = "y"; // 세로 스크롤 — 손을 뗄 때까지 건드리지 않는다
+          return;
+        }
+      }
+      if (axis !== "x" || !dragging || !pane) return;
+      const shift = Math.max(-DRAG_MAX, Math.min(DRAG_MAX, dx * DRAG_RATIO));
+      pane.style.transform = `translate3d(${shift}px, 0, 0)`;
     }, { passive: true });
 
-    document.addEventListener("touchcancel", () => { tracking = false; }, { passive: true });
+    // touchend / touchcancel 모두 같은 판단을 한다. touchcancel 은 changedTouches 가
+    // 비어 있을 수 있어 직전 touchmove 좌표(lastX/lastY)로 되짚는다.
+    const finishSwipe = (e) => {
+      if (!tracking) return;
+      tracking = false;
+      const ct = e && e.changedTouches && e.changedTouches[0];
+      const ex = ct ? ct.clientX : lastX;
+      const ey = ct ? ct.clientY : lastY;
+      const dx = ex - sx;
+      const dy = ey - sy;
+      const hit = Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > Math.abs(dy);
+      if (!hit || !appVisible()) { releasePane(dragging); dragging = false; axis = null; return; }
+      const target = nextTab(dx);
+      releasePane(false);
+      dragging = false;
+      axis = null;
+      if (!target) return;
+      switchTab(target, { instantScroll: true });
+    };
+
+    document.addEventListener("touchend", finishSwipe, { passive: true });
+    document.addEventListener("touchcancel", finishSwipe, { passive: true });
   }
 
-  function switchTab(tab) {
+  function switchTab(tab, opts) {
     const from = TAB_ORDER.indexOf(state.tab);
     const to = TAB_ORDER.indexOf(tab);
     state.tab = tab;
@@ -2292,7 +2357,9 @@
       el.classList.add("active");
     }
     document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    // 스와이프로 넘길 때는 부드러운 스크롤 대신 즉시 맨 위로 — 손맛이 늦게 느껴지지 않게
+    if (opts && opts.instantScroll) window.scrollTo(0, 0);
+    else window.scrollTo({ top: 0, behavior: "smooth" });
     if (tab === "add" && !$("editItemId").value) {
       renderQuickChips("fBrand", "quickBrandChips");
     }
