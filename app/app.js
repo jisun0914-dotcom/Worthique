@@ -141,6 +141,205 @@
   function openModal(id) { const el = $(id); if (el) el.classList.add("open"); }
   function closeModal(id) { const el = $(id); if (el) el.classList.remove("open"); }
 
+  /* ------------------------------------------------------------ 날짜 달력
+     네이티브 date 다이얼로그는 안드로이드에서 흰 글씨가 크림 배경에 묻혀
+     읽을 수 없었습니다. 그래서 앱 안에서 직접 그리는 달력 모달로 바꿉니다. */
+  const DP_WEEK = ["일", "월", "화", "수", "목", "금", "토"];
+  const dpState = { inputId: null, year: 0, month: 0, picked: "" };
+  let dpYearsKey = "";
+
+  function pad2(n) { return String(n).padStart(2, "0"); }
+
+  /* 입력칸에는 한국식으로 보여 주고, 실제 값(ISO)은 data-iso에 둡니다 */
+  function dateFieldIso(id) {
+    const el = $(id);
+    if (!el) return "";
+    if (el.dataset && el.dataset.iso) return el.dataset.iso;
+    const p = parseIsoDate(el.value);
+    return p ? isoDate(p.y, p.m, p.d) : "";
+  }
+
+  function setDateField(id, iso) {
+    const el = $(id);
+    if (!el) return;
+    const p = parseIsoDate(iso);
+    if (!p) {
+      el.value = "";
+      if (el.dataset) delete el.dataset.iso;
+      return;
+    }
+    el.dataset.iso = isoDate(p.y, p.m, p.d);
+    el.value = `${p.y}. ${pad2(p.m)}. ${pad2(p.d)}.`;
+  }
+
+  function parseIsoDate(v) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || "").trim());
+    if (!m) return null;
+    const y = Number(m[1]);
+    const mo = Number(m[2]);
+    const d = Number(m[3]);
+    if (mo < 1 || mo > 12) return null;
+    if (d < 1 || d > new Date(y, mo, 0).getDate()) return null;
+    return { y: y, m: mo, d: d };
+  }
+
+  function isoDate(y, m, d) { return `${y}-${pad2(m)}-${pad2(d)}`; }
+
+  function dpWeekdayIndex(y, m, d) { return new Date(y, m - 1, d).getDay(); }
+
+  function dpSetValue(iso) {
+    const el = dpState.inputId ? $(dpState.inputId) : null;
+    if (!el) return;
+    setDateField(dpState.inputId, iso);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function openDatePicker(inputId) {
+    const el = $(inputId);
+    if (!el) return;
+    const picked = parseIsoDate(dateFieldIso(inputId));
+    const base = picked || parseIsoDate(todayStr()) || { y: new Date().getFullYear(), m: 1, d: 1 };
+    dpState.inputId = inputId;
+    // 값이 비어 있으면 오늘을 미리 골라 둡니다 — 예전 네이티브 달력도 오늘을 헤더에 보였습니다.
+    dpState.picked = picked ? isoDate(picked.y, picked.m, picked.d) : todayStr();
+    dpState.year = base.y;
+    dpState.month = base.m;
+    renderDatePicker();
+    openModal("datePickerModal");
+    // 모달이 화면에 붙은 뒤에 고른 연도 칩을 가운데로 (숨은 상태에서는 좌표가 0이라 안 됩니다)
+    requestAnimationFrame(dpCenterYearChip);
+    setTimeout(dpCenterYearChip, 60);
+  }
+
+  function dpCenterYearChip() {
+    const wrap = $("dpYears");
+    if (!wrap) return;
+    const on = wrap.querySelector(".dp-year.on");
+    if (!on) return;
+    const w = wrap.getBoundingClientRect();
+    const r = on.getBoundingClientRect();
+    if (!w.width) return;
+    wrap.scrollLeft += (r.left - w.left) - (w.width - r.width) / 2;
+  }
+
+  function renderDatePicker() {
+    const y = dpState.year;
+    const m = dpState.month;
+    const picked = parseIsoDate(dpState.picked);
+
+    $("dpMonthLabel").textContent = `${y}년 ${m}월`;
+
+    const hero = $("dpSelectedLabel");
+    if (picked) {
+      hero.textContent = `${picked.y}년 ${picked.m}월 ${picked.d}일 (${DP_WEEK[dpWeekdayIndex(picked.y, picked.m, picked.d)]})`;
+      hero.classList.remove("placeholder");
+      $("dpSelectedHint").textContent = "이 날짜로 설정됩니다";
+    } else {
+      hero.textContent = "날짜를 선택하세요";
+      hero.classList.add("placeholder");
+      $("dpSelectedHint").textContent = `${y}년 ${m}월에서 하루를 골라 주세요`;
+    }
+
+    /* 연도 빠른 선택 — 최근 12년 + 내년, 고른 해가 범위 밖이면 함께 넣습니다 */
+    const thisYear = Number(todayStr().slice(0, 4));
+    let from = thisYear - 11;
+    let to = thisYear + 1;
+    if (picked && picked.y < from) from = picked.y;
+    if (picked && picked.y > to) to = picked.y;
+    const key = `${from}:${to}`;
+    if (key !== dpYearsKey) {
+      let chips = "";
+      for (let yy = from; yy <= to; yy++) {
+        chips += `<button type="button" class="dp-year" data-dp-year="${yy}">${yy}</button>`;
+      }
+      $("dpYears").innerHTML = chips;
+      dpYearsKey = key;
+    }
+    Array.prototype.forEach.call($("dpYears").children, (b) => {
+      const yy = Number(b.dataset.dpYear);
+      b.classList.toggle("on", yy === y);
+      b.classList.toggle("now", yy === thisYear);
+    });
+
+    /* 날짜 격자 — 일요일 시작 */
+    const firstDay = new Date(y, m - 1, 1).getDay();
+    const days = new Date(y, m, 0).getDate();
+    const today = todayStr();
+    let html = "";
+    for (let i = 0; i < firstDay; i++) html += `<span class="dp-day empty" aria-hidden="true"></span>`;
+    for (let d = 1; d <= days; d++) {
+      const wd = (firstDay + d - 1) % 7;
+      const iso = isoDate(y, m, d);
+      const cls = ["dp-day"];
+      if (wd === 0) cls.push("sun");
+      if (wd === 6) cls.push("sat");
+      if (iso === today) cls.push("today");
+      if (iso === dpState.picked) cls.push("selected");
+      html += `<button type="button" class="${cls.join(" ")}" data-dp-day="${d}" aria-label="${y}년 ${m}월 ${d}일 ${DP_WEEK[wd]}요일"${iso === dpState.picked ? ' aria-pressed="true"' : ""}>${d}</button>`;
+    }
+    const tail = (7 - ((firstDay + days) % 7)) % 7;
+    for (let i = 0; i < tail; i++) html += `<span class="dp-day empty" aria-hidden="true"></span>`;
+    $("dpGrid").innerHTML = html;
+  }
+
+  function dpShiftMonth(delta) {
+    let y = dpState.year;
+    let m = dpState.month + delta;
+    if (m < 1) { m = 12; y -= 1; }
+    if (m > 12) { m = 1; y += 1; }
+    dpState.year = y;
+    dpState.month = m;
+    renderDatePicker();
+  }
+
+  function bindDatePicker() {
+    ["fPurchaseDate", "pPurchaseDate"].forEach((id) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener("click", () => openDatePicker(id));
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDatePicker(id); }
+      });
+    });
+
+    $("btnCloseDatePicker").addEventListener("click", () => closeModal("datePickerModal"));
+    $("dpCancel").addEventListener("click", () => closeModal("datePickerModal"));
+    $("dpPrevMonth").addEventListener("click", () => dpShiftMonth(-1));
+    $("dpNextMonth").addEventListener("click", () => dpShiftMonth(1));
+
+    $("dpYears").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-dp-year]");
+      if (!b) return;
+      dpState.year = Number(b.dataset.dpYear);
+      renderDatePicker();
+      dpCenterYearChip();
+    });
+
+    $("dpGrid").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-dp-day]");
+      if (!b) return;
+      dpState.picked = isoDate(dpState.year, dpState.month, Number(b.dataset.dpDay));
+      renderDatePicker();
+    });
+
+    $("dpClear").addEventListener("click", () => {
+      dpSetValue("");
+      closeModal("datePickerModal");
+      showToast("구매일을 지웠어요.");
+    });
+
+    $("dpApply").addEventListener("click", () => {
+      if (!dpState.picked) { showToast("달력에서 날짜를 먼저 골라 주세요."); return; }
+      dpSetValue(dpState.picked);
+      closeModal("datePickerModal");
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && $("datePickerModal").classList.contains("open")) closeModal("datePickerModal");
+    });
+  }
+
   function askConfirm(opts) {
     $("confirmTitle").textContent = opts.title || "확인";
     $("confirmBody").innerHTML = opts.body || "";
@@ -423,7 +622,7 @@
     const pPrice = parseNumInput(c.purchase_price !== undefined && c.purchase_price !== null ? c.purchase_price : c.purchasePrice);
     const pDate = normalizeIsoDate(c.purchase_date || c.purchaseDate);
     const pPlace = String(c.place || c.purchase_place || "").trim();
-    if (pDate) $("fPurchaseDate").value = pDate;
+    if (pDate) setDateField("fPurchaseDate", pDate);
     if (pPrice && pPrice > 0) $("fPurchasePrice").value = pPrice.toLocaleString("ko-KR");
     if (pPlace) $("fPurchasePlace").value = pPlace;
 
@@ -1514,7 +1713,7 @@
     $("btnSubmitItem").textContent = "보석함에 등록하기";
     $("btnCancelEdit").style.display = "none";
     $("itemForm").reset();
-    $("fPurchaseDate").value = todayStr();
+    setDateField("fPurchaseDate", todayStr());
     $("fBrand").value = "";
     state.formPhotoFile = null;
     state.formPhotoPath = "";
@@ -1564,7 +1763,7 @@
     $("fBrand").value = it.brand || "";
     $("fName").value = it.name || "";
     $("fSpec").value = it.spec || "";
-    $("fPurchaseDate").value = String(it.purchase_date || "").slice(0, 10) || todayStr();
+    setDateField("fPurchaseDate", String(it.purchase_date || "").slice(0, 10) || todayStr());
     $("fPurchasePrice").value = it.purchase_price != null ? Number(it.purchase_price).toLocaleString("ko-KR") : "";
     $("fCurrentPrice").value = it.current_price != null ? Number(it.current_price).toLocaleString("ko-KR") : "";
     $("fSourceUrl").value = it.source_url || "";
@@ -1596,6 +1795,7 @@
 
     if (!brand) { showToast("브랜드를 입력해 주세요."); return; }
     if (!name) { showToast("제품명을 입력해 주세요."); return; }
+    if (!dateFieldIso("fPurchaseDate")) { showToast("구매일을 선택해 주세요."); return; }
     if (purchasePrice === null) { showToast("구매가격을 입력해 주세요."); return; }
 
     const btn = $("btnSubmitItem");
@@ -1607,7 +1807,7 @@
         brand: brand,
         name: name,
         spec: $("fSpec").value.trim() || null,
-        purchase_date: $("fPurchaseDate").value || todayStr(),
+        purchase_date: dateFieldIso("fPurchaseDate") || todayStr(),
         purchase_price: purchasePrice,
         current_price: currentPrice,
         purchase_place: $("fPurchasePlace").value.trim() || null,
@@ -1791,7 +1991,7 @@
     if (!w) return;
     state.purchaseWishId = id;
     $("purchaseItemName").textContent = `${w.brand} · ${w.name}`;
-    $("pPurchaseDate").value = todayStr();
+    setDateField("pPurchaseDate", todayStr());
     $("pPurchasePrice").value = "";
     $("pPurchasePlace").value = "";
     openModal("purchaseModal");
@@ -1805,6 +2005,7 @@
     const w = state.wishlist.find((x) => x.id === id);
     if (!w) return;
     const price = parseNumInput($("pPurchasePrice").value);
+    if (!dateFieldIso("pPurchaseDate")) { showToast("구매일을 선택해 주세요."); return; }
     if (price === null) { showToast("구매가격을 입력해 주세요."); return; }
 
     const btn = e.target.querySelector('button[type="submit"]');
@@ -1815,7 +2016,7 @@
         brand: w.brand,
         name: w.name,
         spec: w.spec || null,
-        purchase_date: $("pPurchaseDate").value || todayStr(),
+        purchase_date: dateFieldIso("pPurchaseDate") || todayStr(),
         purchase_price: price,
         purchase_place: $("pPurchasePlace").value.trim() || null,
         photo_path: w.photo_path || null,
@@ -2042,7 +2243,7 @@
   async function exportBackup() {
     const uid = state.user.id;
     const backup = {
-      app: "Worthique",
+      app: "워티크",
       version: CFG.APP_VERSION || "0.1.0",
       exported_at: new Date().toISOString(),
       user: { id: uid, email: state.user.email },
@@ -2073,7 +2274,7 @@
       try {
         const file = new File([blob], filename, { type: "application/json" });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: "Worthique 백업" });
+          await navigator.share({ files: [file], title: "워티크 백업" });
           $("exportResult").textContent = "공유 시트로 내보냈어요.";
           return;
         }
@@ -2353,6 +2554,7 @@
     bindThemeSwitch();
     bindPhotoAi();
     bindTabSwipe();
+    bindDatePicker();
 
     $("btnGoogleLogin").addEventListener("click", signInWithGoogle);
 

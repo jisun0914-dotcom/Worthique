@@ -1010,3 +1010,34 @@ html.theme-dark .ai-candidate .ac-name { color: var(--text); }
 html.theme-dark .ai-candidate .ac-spec { color: var(--text-sub); }
 html.theme-dark .ai-candidate .ac-meta { color: var(--text-sub); }
 html.theme-dark .ai-candidate .ac-reason { color: var(--text-muted); }
+
+/* ------------------------------------------------------ 구매일 달력 (다크) */
+html.theme-dark .date-field {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23D4B581' stroke-width='1.5' stroke-linecap='round'%3E%3Crect x='3.5' y='5.5' width='17' height='15' rx='2.5'/%3E%3Cpath d='M3.5 10h17'/%3E%3Cpath d='M8 3.5v4M16 3.5v4'/%3E%3C/svg%3E");
+}
+html.theme-dark .dp-hero {
+  background: #141418;
+  border-color: rgba(200, 168, 120, 0.5);
+}
+html.theme-dark .dp-hero-date { color: #F4EFE6; }
+html.theme-dark .dp-hero-date.placeholder { color: #B9B1A3; }
+html.theme-dark .dp-hero-hint { color: #C8A878; }
+html.theme-dark .dp-nav {
+  background: #1C1C20;
+  border-color: var(--hairline);
+  color: var(--text);
+}
+html.theme-dark .dp-year { border-color: var(--hairline-soft); }
+html.theme-dark .dp-year.now { border-color: var(--hairline-strong); }
+html.theme-dark .dp-year.on {
+  background: var(--gold);
+  border-color: transparent;
+  color: #171614;
+}
+html.theme-dark .dp-day:active { background: rgba(212, 181, 129, 0.12); }
+html.theme-dark .dp-day.selected {
+  background: var(--gold);
+  color: #171614;
+  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.85);
+}
+html.theme-dark .dp-day.selected:active { background: var(--gold); }

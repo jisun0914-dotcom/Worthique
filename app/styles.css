@@ -1085,3 +1085,190 @@ body {
 }
 input, textarea { -webkit-user-select: text; user-select: text; }
   
+
+/* ============================================================================
+   구매일 달력 — 네이티브 date 대화상자 대신 앱 안에서 그리는 달력
+   · 헤더 날짜는 아이보리(#171614 / #F7F3EC)·다크(#F4EFE6 / #141418) 모두 고대비
+   · 오늘은 골드 테두리, 선택한 날은 골드 바탕 + 진한 글씨
+   ========================================================================== */
+.date-field {
+  cursor: pointer;
+  padding-right: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239E7E47' stroke-width='1.5' stroke-linecap='round'%3E%3Crect x='3.5' y='5.5' width='17' height='15' rx='2.5'/%3E%3Cpath d='M3.5 10h17'/%3E%3Cpath d='M8 3.5v4M16 3.5v4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 17px 17px;
+}
+.date-field::placeholder { color: var(--text-muted); }
+
+.dp-sheet {
+  max-width: 420px;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
+}
+
+.dp-hero {
+  background: #F7F3EC;
+  border: 1px solid rgba(197, 164, 109, 0.45);
+  border-radius: 14px;
+  padding: 14px 12px 13px;
+  text-align: center;
+  margin-bottom: 14px;
+}
+.dp-hero-date {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  color: #171614;
+}
+.dp-hero-date.placeholder {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  color: #6B6255;
+}
+.dp-hero-hint {
+  margin-top: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #9E7E47;
+}
+
+.dp-monthbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.dp-nav {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0 2px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+}
+.dp-nav:active { transform: scale(0.94); }
+.dp-month {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.dp-years {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 1px 8px;
+  margin-bottom: 6px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+}
+.dp-years::-webkit-scrollbar { display: none; }
+.dp-year {
+  flex: none;
+  padding: 6px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-sub);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.dp-year.now { border-color: var(--border-strong); }
+.dp-year.on {
+  background: var(--gold);
+  border-color: transparent;
+  color: #171614;
+  font-weight: 800;
+}
+
+.dp-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-bottom: 2px;
+}
+.dp-weekdays span {
+  padding: 4px 0;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+.dp-weekdays span:first-child { color: var(--up); }
+.dp-weekdays span:last-child { color: var(--down); }
+
+.dp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+.dp-day {
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.dp-day.sun { color: var(--up); }
+.dp-day.sat { color: var(--down); }
+.dp-day.empty { visibility: hidden; pointer-events: none; }
+.dp-day.today { box-shadow: inset 0 0 0 1px var(--gold); }
+.dp-day:active { background: var(--gold-tint); }
+.dp-day.selected {
+  background: var(--gold);
+  color: #171614;
+  font-weight: 800;
+  box-shadow: 0 6px 14px -6px rgba(158, 126, 71, 0.75);
+}
+.dp-day.selected:active { background: var(--gold); }
+
+.dp-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.dp-actions .btn {
+  flex: 1;
+  width: auto;
+  padding: 12px 8px;
+  font-size: 13.5px;
+}
+.dp-actions .dp-clear { color: var(--up); }
+
+/* 작은 폰(높이 720px 이하)에서는 달력이 스크롤 없이 한눈에 들어오게 압축 */
+@media (max-height: 720px) {
+  .dp-hero { padding: 10px 10px 9px; margin-bottom: 10px; }
+  .dp-hero-date { font-size: 19px; }
+  .dp-hero-hint { margin-top: 2px; }
+  .dp-years { padding-bottom: 6px; margin-bottom: 2px; }
+  .dp-day { height: 34px; }
+  .dp-actions { margin-top: 10px; }
+}

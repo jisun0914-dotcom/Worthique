@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#F7F3EC" />
   <meta name="color-scheme" content="light" />
   <meta name="format-detection" content="telephone=no" />
-  <title>Worthique (워티크)</title>
+  <title>워티크</title>
   <script>
     /* 화면 테마 — 첫 페인트 전에 적용해 깜빡임을 막습니다. 기본값: 아이보리 부티크 */
     (function () {
@@ -28,16 +28,16 @@
   <link rel="icon" type="image/png" href="logo.png" />
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Worthique" />
-  <link rel="stylesheet" href="styles.css?v=20261205-14" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261205-14" />
+  <meta name="apple-mobile-web-app-title" content="워티크" />
+  <link rel="stylesheet" href="styles.css?v=20261205-15" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261205-15" />
 </head>
 <body>
   <!-- ====================================================================
        부팅 (세션 확인 중)
        ==================================================================== -->
   <div class="boot-screen" id="bootScreen">
-    <div class="boot-mark"><img src="logo.png" alt="Worthique" /></div>
+    <div class="boot-mark"><img src="logo.png" alt="워티크" /></div>
     <div class="boot-text">보석함을 여는 중…</div>
   </div>
 
@@ -46,8 +46,8 @@
        ==================================================================== -->
   <section class="auth-screen hidden" id="setupScreen">
     <div class="auth-inner">
-      <div class="auth-mark"><img src="logo.png" alt="Worthique" /></div>
-      <h1 class="auth-title">Worthique</h1>
+      <div class="auth-mark"><img src="logo.png" alt="워티크" /></div>
+      <h1 class="auth-title">워티크</h1>
       <p class="auth-lead">
         아직 Supabase 주소와 키가 연결되지 않았어요.<br />
         <strong>www/config.js</strong> 두 줄을 채우면 바로 시작할 수 있습니다.
@@ -70,9 +70,9 @@
        ==================================================================== -->
   <section class="auth-screen hidden" id="authScreen">
     <div class="auth-inner">
-      <div class="auth-mark"><img src="logo.png" alt="Worthique" /></div>
-      <h1 class="auth-title">Worthique</h1>
-      <div class="auth-sub">워티크</div>
+      <div class="auth-mark"><img src="logo.png" alt="워티크" /></div>
+      <h1 class="auth-title">워티크</h1>
+      <div class="auth-sub">Worthique</div>
       <p class="auth-slogan">Beyond Luxury, Into Assets.</p>
 
       <p class="auth-lead">
@@ -112,10 +112,10 @@
       <div class="topbar-inner">
         <div class="brand-lockup">
           <div class="brand-logo" aria-hidden="true" style="border:none; overflow:hidden; background:transparent;">
-            <img src="logo.png" alt="Worthique" style="width:100%; height:100%; object-fit:cover; display:block;" />
+            <img src="logo.png" alt="워티크" style="width:100%; height:100%; object-fit:cover; display:block;" />
           </div>
           <div>
-            <h1 class="brand-title">Worthique</h1>
+            <h1 class="brand-title">워티크</h1>
             <div class="brand-slogan">Beyond Luxury, Into Assets.</div>
           </div>
         </div>
@@ -307,7 +307,7 @@
             <div class="form-row-2">
               <div class="form-group">
                 <label class="form-label" for="fPurchaseDate">구매일</label>
-                <input class="form-input" id="fPurchaseDate" type="date" required />
+                <input class="form-input date-field" id="fPurchaseDate" type="text" readonly inputmode="none" autocomplete="off" placeholder="날짜를 선택하세요" aria-haspopup="dialog" />
               </div>
               <div class="form-group">
                 <label class="form-label" for="fPurchasePrice">구매가격 (원)</label>
@@ -443,7 +443,7 @@
         </div>
 
         <p style="font-size:11.5px; line-height:1.65; color:var(--text-muted); padding:0 4px 8px; word-break:keep-all;">
-          Worthique는 각 브랜드와 제휴·후원 관계가 없습니다. 모든 브랜드명은 제품 식별 목적으로만 사용됩니다.
+          워티크는 각 브랜드와 제휴·후원 관계가 없습니다. 모든 브랜드명은 제품 식별 목적으로만 사용됩니다.
           표시되는 가격은 각 브랜드 공식 홈페이지 기준이며, 실제 판매가와 다를 수 있습니다.
         </p>
       </section>
@@ -544,7 +544,7 @@
         <div class="form-row-2">
           <div class="form-group">
             <label class="form-label" for="pPurchaseDate">구매일</label>
-            <input class="form-input" id="pPurchaseDate" type="date" required />
+            <input class="form-input date-field" id="pPurchaseDate" type="text" readonly inputmode="none" autocomplete="off" placeholder="날짜를 선택하세요" aria-haspopup="dialog" />
           </div>
           <div class="form-group">
             <label class="form-label" for="pPurchasePrice">구매가격 (원)</label>
@@ -614,12 +614,49 @@
     </div>
   </div>
 
+  <!-- ====================================================================
+       구매일 달력 — 네이티브 date 다이얼로그(흰 글씨가 배경에 묻히던 문제) 대신
+       워티크 톤의 달력 모달. 아이보리·다크 두 테마 모두에서 또렷하게 보입니다.
+       ==================================================================== -->
+  <div class="modal-backdrop" id="datePickerModal">
+    <div class="modal-sheet dp-sheet">
+      <div class="modal-head">
+        <h3 class="card-title" style="margin:0;">구매일</h3>
+        <button class="modal-close" id="btnCloseDatePicker" type="button">✕</button>
+      </div>
+
+      <div class="dp-hero">
+        <div class="dp-hero-date" id="dpSelectedLabel">날짜를 선택하세요</div>
+        <div class="dp-hero-hint" id="dpSelectedHint">달력에서 하루를 골라 주세요</div>
+      </div>
+
+      <div class="dp-monthbar">
+        <button class="dp-nav" id="dpPrevMonth" type="button" aria-label="이전 달">‹</button>
+        <div class="dp-month" id="dpMonthLabel">2026년 12월</div>
+        <button class="dp-nav" id="dpNextMonth" type="button" aria-label="다음 달">›</button>
+      </div>
+
+      <div class="dp-years" id="dpYears" role="group" aria-label="연도 선택"></div>
+
+      <div class="dp-weekdays" aria-hidden="true">
+        <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+      </div>
+      <div class="dp-grid" id="dpGrid" role="group" aria-label="날짜 선택"></div>
+
+      <div class="dp-actions">
+        <button class="btn btn-outline dp-clear" id="dpClear" type="button">삭제</button>
+        <button class="btn btn-outline" id="dpCancel" type="button">취소</button>
+        <button class="btn btn-primary" id="dpApply" type="button">설정</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script src="vendor/supabase.js"></script>
   <script src="config.js"></script>
   <script src="brands.js"></script>
-  <script src="catalog.js?v=20261205-14"></script>
-  <script src="app.js?v=20261205-14"></script>
+  <script src="catalog.js?v=20261205-15"></script>
+  <script src="app.js?v=20261205-15"></script>
 </body>
 </html>
