@@ -2768,12 +2768,6 @@
 
     document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 
-    $("btnRefresh").addEventListener("click", async () => {
-      await loadAll();
-      renderAll();
-      showToast("새로고침했어요.");
-    });
-
     $("btnAlerts").addEventListener("click", openAlertsModal);
     $("btnViewAllAlerts").addEventListener("click", openAlertsModal);
     $("btnCloseAlertsModal").addEventListener("click", () => closeModal("alertsModal"));
