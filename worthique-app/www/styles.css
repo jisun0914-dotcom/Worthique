@@ -1836,7 +1836,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .sr-pin:hover { border-color: var(--gold); }
 .sr-pin:active { transform: scale(0.985); }
 .sr-pin:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.sr-pin-ico { flex: 0 0 auto; font-size: 13px; line-height: 1; }
+.sr-pin-ico { flex: 0 0 auto; display: inline-flex; align-items: center; color: var(--gold-dark); }
 .sr-pin-text { flex: 1 1 auto; }
 .sr-pin-ext { flex: 0 0 auto; font-size: 12px; color: var(--gold-dark); }
 

@@ -665,7 +665,6 @@
         <section class="sr-sec sr-sec-free" id="srSecFree">
           <div class="sr-sec-head">
             <span class="sr-sec-title">추천 스트릿 룩북 <em id="srFreeCount">(9)</em></span>
-            <span class="sr-sec-sub">무료 · 앱에서 바로</span>
           </div>
           <p class="sr-free-tags" id="srFreeTags"></p>
           <div class="sr-free-grid" id="srFreeGrid" data-no-swipe></div>
@@ -674,7 +673,12 @@
 
         <section class="sr-sec sr-sec-pin" id="srSecPin">
           <a class="sr-pin" id="srPin" href="https://www.google.com/search?tbm=isch" target="_blank" rel="noopener noreferrer">
-            <span class="sr-pin-ico" aria-hidden="true">🔍</span>
+            <span class="sr-pin-ico" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.9-3.9" />
+              </svg>
+            </span>
             <span class="sr-pin-text">구글에서 이 코디 찾아보기</span>
             <span class="sr-pin-ext" aria-hidden="true">↗</span>
           </a>
