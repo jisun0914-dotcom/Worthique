@@ -1880,6 +1880,128 @@ body.sr-lock { overflow: hidden; }
   color: var(--text-muted);
 }
 
+/* 화보 종류 — 제품 화보 / 코디 룩북 */
+.sr-mode-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-soft);
+}
+.sr-mode-tab {
+  flex: 1;
+  padding: 9px 8px 8px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.sr-mode-tab.active {
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(28, 24, 18, 0.10), 0 0 0 1px var(--gold) inset;
+}
+.sr-mode-name {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.sr-mode-desc {
+  display: block;
+  margin-top: 2px;
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+.sr-mode-tab.active .sr-mode-desc { color: var(--gold-dark); }
+
+/* 코디 룩북 — 톤 칩과 상황 칩 */
+.sr-tone-block { margin-top: 12px; }
+.sr-tone-block:first-child { margin-top: 2px; }
+.sr-tone-label {
+  margin-bottom: 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+.sr-tone-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.sr-chip {
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.sr-chip-tone {
+  padding: 9px 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  text-align: center;
+}
+.sr-chip-sw {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: 0 auto 6px;
+  border-radius: 50%;
+  background: var(--sw);
+  box-shadow: inset 0 0 0 1px var(--sw-ring), 0 1px 2px rgba(20, 18, 14, 0.12);
+}
+.sr-chip-text {
+  display: block;
+  font-size: 9.5px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-sub);
+  word-break: keep-all;
+}
+.sr-chip-tone.active,
+.sr-chip-occ.active {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold) inset;
+}
+.sr-chip-tone.active .sr-chip-text { color: var(--gold-dark); }
+
+.sr-occ-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sr-chip-occ {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 7px 11px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+}
+.sr-chip-occ .sr-chip-text { font-size: 11px; }
+.sr-chip-en {
+  font-family: var(--font-serif);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.sr-chip-occ.active .sr-chip-text { color: var(--gold-dark); }
+
+/* 일반 사용자 — 화보 종류 탭은 누를 수 있게 두고(코디 룩북 예시 확인),
+   코디 톤 설정은 숨깁니다. */
+.sr-backdrop.is-vip .sr-mode-tab { cursor: pointer; }
+
 /* 규격 */
 .sr-seg { display: flex; gap: 8px; }
 .sr-size {

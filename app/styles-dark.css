@@ -1104,3 +1104,31 @@ html.theme-dark .sr-vip-card {
     radial-gradient(120% 90% at 50% 0%, rgba(212, 181, 129, 0.16), rgba(212, 181, 129, 0) 72%),
     var(--card-2);
 }
+
+/* 화보 종류 탭 · 코디 룩북 톤 칩 (다크) */
+html.theme-dark .sr-mode-tabs {
+  background: #121215;
+  border-color: var(--hairline-soft);
+}
+html.theme-dark .sr-mode-tab { color: var(--text-muted); }
+html.theme-dark .sr-mode-tab.active {
+  background: var(--card-2);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--gold) inset;
+}
+html.theme-dark .sr-mode-tab.active .sr-mode-desc { color: var(--gold); }
+html.theme-dark .sr-chip-tone,
+html.theme-dark .sr-chip-occ {
+  background: var(--card-2);
+  border-color: var(--hairline-soft);
+}
+html.theme-dark .sr-chip-sw {
+  box-shadow: inset 0 0 0 1px var(--sw-ring), 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+html.theme-dark .sr-chip-tone.active,
+html.theme-dark .sr-chip-occ.active {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold) inset;
+}
+html.theme-dark .sr-chip-tone.active .sr-chip-text,
+html.theme-dark .sr-chip-occ.active .sr-chip-text { color: var(--gold); }

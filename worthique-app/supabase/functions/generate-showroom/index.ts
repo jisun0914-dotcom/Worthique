@@ -9,20 +9,27 @@
  *
  * 요청 (POST, Authorization: Bearer <사용자 access token>)
  *   {
+ *     "mode":    "flatlay" | "lookbook",   ← 생략하면 flatlay(제품 화보)
  *     "items":   [{ "brand": "샤넬", "name": "클래식 미디움", "image": "data:image/jpeg;base64,..." },
  *                 { "brand": "까르띠에", "name": "저스트앵끌루 팔찌" }],   ← 사진 없는 제품
- *     "mood":    "silk" | "marble" | "velvet" | "editorial",
+ *     "mood":    "silk" | "marble" | "velvet" | "editorial",   ← flatlay 전용
+ *     "topTone":    "ivory" | "black" | "beige" | "silver" | "pastel",   ← lookbook 전용
+ *     "bottomTone": "black" | "denim" | "ivory" | "beige" | "grey",      ← lookbook 전용
+ *     "occasion":   "office" | "date" | "guest" | "dinner" | "weekend",   ← lookbook 전용
  *     "ratio":   "feed" | "story",
  *     "title":   "My Private Gallery",     // 이미지에는 쓰지 않음(앱이 Canvas 로 합성)
  *     "subtitle":"2026년, 나의 작은 컬렉션"
  *   }
- *   · items 는 2~5점. image 는 data URL · 순수 base64 · https URL 모두 받습니다.
+ *   · items 는 flatlay 2~5점 · lookbook 1~4점. image 는 data URL · 순수 base64 · https URL 모두 받습니다.
  *   · image 는 선택입니다. 사진 없이 브랜드·이름만 보낸 제품은 모델이 그 명품
  *     모델의 실제 모습(형태·소재·금속·비율·시그니처 디테일)을 알고 그려 넣습니다.
+ *   · lookbook 은 고른 제품을 실제로 착용·소지한 모델의 매거진 에디토리얼 화보 1장입니다.
+ *     상의·하의 색감 톤과 상황(occasion)에 맞춰 의상을 스타일링합니다.
  *
  * 응답
  *   { ok: true, image: "data:image/jpeg;base64,...", mimeType: "image/jpeg",
- *     model: "gemini-3.1-flash-image", ratio: "feed", aspect: "4:5", ms: 8123 }
+ *     model: "gemini-3.1-flash-image", mode: "flatlay" | "lookbook",
+ *     ratio: "feed", aspect: "4:5", ms: 8123 }
  *   실패 — { ok: false, error: "사용자에게 보여 줄 한국어 한 줄", code: "..." } (HTTP 4xx/5xx)
  *
  * 모델
@@ -91,8 +98,62 @@ const RATIOS: Record<string, { aspect: string; label: string }> = {
   story: { aspect: "9:16", label: "스토리 1080×1920" },
 };
 
-const MIN_ITEMS = 2;
-const MAX_ITEMS = 5;
+/* 코디 룩북 — 상의·하의 색감 톤. 앱의 컬러 칩과 같은 순서·이름입니다. */
+const TOP_TONES: Record<string, { label: string; en: string }> = {
+  ivory: { label: "아이보리·화이트", en: "ivory, cream and white" },
+  black: { label: "블랙·차콜", en: "black and charcoal" },
+  beige: { label: "베이지·카멜", en: "beige, oat and camel" },
+  silver: { label: "그레이·실버", en: "soft grey and silver" },
+  pastel: { label: "파스텔·네이비", en: "pale pastel and deep navy" },
+};
+
+const BOTTOM_TONES: Record<string, { label: string; en: string }> = {
+  black: { label: "블랙·차콜", en: "black and charcoal" },
+  denim: { label: "생지·데님", en: "raw indigo denim" },
+  ivory: { label: "아이보리·크림", en: "ivory and cream" },
+  beige: { label: "베이지·브라운", en: "beige and warm brown" },
+  grey: { label: "그레이", en: "mid grey" },
+};
+
+/* 상황(Occasion) — 고급스러운 의상 구성과 분위기 */
+const OCCASIONS: Record<string, { label: string; look: string; mood: string }> = {
+  office: {
+    label: "출근룩",
+    look:
+      "a sharply tailored blazer over a fine-gauge knit or a crisp silk shirt, straight-leg tailored trousers or a pencil skirt, closed-toe pointed pumps, minimal and precise",
+    mood: "polished, confident and quietly powerful",
+  },
+  date: {
+    label: "데이트",
+    look:
+      "a soft silk blouse with a fluid bias-cut skirt or slim trousers, delicate slingback heels, romantic and effortless",
+    mood: "feminine, warm and softly luminous",
+  },
+  guest: {
+    label: "하객룩",
+    look:
+      "an elegant cropped tweed jacket with a midi skirt or high-waisted wide trousers, refined pointed pumps, immaculate and formal",
+    mood: "graceful, ceremonial and restrained",
+  },
+  dinner: {
+    label: "모임·디너",
+    look:
+      "a refined satin or crepe top with wide-leg trousers or a long column skirt, sculptural heels, an understated evening polish",
+    mood: "evening, sophisticated and slightly dramatic",
+  },
+  weekend: {
+    label: "주말 캐주얼",
+    look:
+      "an oversized cashmere knit or an open crisp shirt with straight jeans or pleated chinos, loafers or clean leather sneakers, relaxed but considered",
+    mood: "relaxed, sunlit and off-duty",
+  },
+};
+
+const MODES = ["flatlay", "lookbook"] as const;
+type Mode = (typeof MODES)[number];
+
+const MIN_ITEMS: Record<Mode, number> = { flatlay: 2, lookbook: 1 };
+const MAX_ITEMS: Record<Mode, number> = { flatlay: 5, lookbook: 4 };
 const MAX_IMAGE_BASE64 = 4_000_000;     // 장당 약 3MB
 const MAX_TOTAL_BASE64 = 14_000_000;    // 전체 약 10MB
 const MODEL_TIMEOUT_MS = 55_000;
@@ -169,7 +230,7 @@ async function fetchImage(url: string): Promise<{ mime: string; data: string } |
 
 /* ---------------------------------------------------------------- 프롬프트 */
 
-function buildPrompt(items: PreparedItem[], moodKey: string, aspect: string): string {
+function buildFlatlayPrompt(items: PreparedItem[], moodKey: string, aspect: string): string {
   const mood = MOODS[moodKey] || MOODS.silk;
 
   /* 사진이 있는 제품은 참고 이미지 순서(reference photo 1..n)와 짝을 짓고,
@@ -232,6 +293,87 @@ function buildPrompt(items: PreparedItem[], moodKey: string, aspect: string): st
     "",
     "[Strictly avoid]",
     "Any text, letters, numbers, captions, labels, price tags or typography of any kind. Any watermark, signature, border or frame. Any collage, split screen or multiple panels. Any hands, people, mannequins or packaging boxes. Any extra props (flowers, cosmetics, candles, books, trays) — only the listed products and the background surface. Do not reproduce the plain white studio background of the reference photos.",
+  ].join("\n");
+}
+
+/* 코디 룩북 — 고른 명품을 실제로 착용한 모델의 매거진 에디토리얼 화보.
+   사진이 있는 제품은 참고 이미지 순서(reference photo 1..n)와 짝을 짓고,
+   사진이 없는 제품은 브랜드·이름으로 실제 제품을 묘사하게 합니다. */
+function buildLookbookPrompt(
+  items: PreparedItem[],
+  topToneKey: string,
+  bottomToneKey: string,
+  occasionKey: string,
+  aspect: string,
+): string {
+  const top = TOP_TONES[topToneKey] || TOP_TONES.ivory;
+  const bottom = BOTTOM_TONES[bottomToneKey] || BOTTOM_TONES.black;
+  const occasion = OCCASIONS[occasionKey] || OCCASIONS.guest;
+
+  let refNo = 0;
+  const lines: string[] = [];
+  const photoNos: number[] = [];
+  const textOnly: { no: number; label: string }[] = [];
+
+  items.forEach((it, i) => {
+    const no = i + 1;
+    const label = `${it.brand || "제품"} ${it.name || ""}`.replace(/\s+/g, " ").trim();
+    if (it.image) {
+      refNo += 1;
+      photoNos.push(no);
+      lines.push(`${no}. ${label} — reference photo ${refNo}`);
+    } else {
+      textOnly.push({ no, label });
+      lines.push(`${no}. ${label} — no photo; drawn from the real product`);
+    }
+  });
+
+  const sections: string[] = [];
+
+  if (photoNos.length) {
+    sections.push(
+      `[Pieces with a reference photo — pieces ${photoNos.join(", ")}]`,
+      `The attached reference images follow that order (the first attached image is piece ${photoNos[0]}). Reproduce each of these pieces faithfully — the exact same shape, silhouette, material, colour, hardware colour, stitching and proportions as in its reference photo, shown worn or carried in use. Do not redesign, substitute, duplicate or invent any of them.`,
+      "",
+    );
+  }
+
+  if (textOnly.length) {
+    sections.push(
+      `[Pieces with no photo — pieces ${textOnly.map((t) => t.no).join(", ")}]`,
+      "There is no reference image for these. Draw each one exactly as the real, current product sold under that brand and model name, using your own knowledge of it: the true silhouette, material and finish, colour, hardware, proportions and signature details that make it recognisable (clasp, monogram, stone shape and setting, strap, case shape, logo plaque). Keep every piece faithful and immediately identifiable as that model — never approximate it with a similar generic piece, and never invent a fantasy design.",
+      ...textOnly.map((t) => `- ${t.label}`),
+      "",
+    );
+  }
+
+  return [
+    "Create ONE photorealistic luxury fashion magazine editorial photograph — a styling lookbook image for a private collector.",
+    "",
+    `The ${items.length} pieces below belong to the collector and are the reason for this photograph. They must all appear in the image, actually worn or carried by the model, and must be the sharp, clearly readable focus of the picture. Do not add any handbag, watch or jewellery other than these — no extra accessories of the same kind.`,
+    "",
+    `[The ${items.length} pieces]`,
+    ...lines,
+    "",
+    ...sections,
+    "[The model and the styling]",
+    "One adult woman model, a generic professional fashion model (not a celebrity and not a likeness of any real known person), standing in a relaxed three-quarter or full-length pose, turned slightly toward the camera, natural expression.",
+    `Build the complete outfit around the collector's pieces: the top in ${top.en}, the bottom in ${bottom.en}, styled for a ${occasion.label} (${occasion.look}). The clothing is elegant, well-fitted and expensive-looking, in fine fabrics — tweed, cashmere, silk, wool crepe, crisp cotton — and it exists only to frame the collector's pieces, never to compete with them.`,
+    "Wear the pieces the way they are really worn: the bag carried in the hand or on the shoulder with its strap falling naturally, the watch on the wrist, rings and bracelets on the fingers and wrist, earrings and necklace at the neck and ear. Keep each piece at its true scale and in its true material and colour — recognisable at a glance.",
+    `The mood is ${occasion.mood}.`,
+    "",
+    "[Setting and composition]",
+    "A clean, quiet editorial studio: a soft warm-neutral seamless backdrop with a smooth floor in a slightly deeper tone, no furniture and no props. Nothing in the frame but the model and her outfit.",
+    "[Framing — important]",
+    "Compose it like a fashion lookbook page, with the model placed high in the frame: about 6% of empty backdrop above her head, and her shoes finishing at roughly two-thirds of the way down the picture. The bottom third of the image is then only clean, empty floor.",
+    "No part of the model, her shoes, her bag or her cast shadow may reach into the bottom quarter of the picture — no feet, no hands, no props. That bottom band is where magazine typography will be placed afterwards, so it must stay calm, empty and uncluttered.",
+    `Vertical ${aspect} composition, full-bleed, edge to edge.`,
+    "",
+    "[Style]",
+    "High-end fashion editorial photography, shot on medium format, 85mm look, soft directional studio light with gentle falloff, delicate specular highlights on metal, leather and fine jewellery, natural skin texture, rich but restrained colour grading, subtle fine film grain, tack-sharp focus on the collector's pieces.",
+    "",
+    "[Strictly avoid]",
+    "Any text, letters, numbers, captions, labels, price tags, logos or typography of any kind. Any watermark, signature, border or frame. Any collage, split screen or multiple panels. More than one person, or a second model. Extra bags, extra watches, extra rings or necklaces that are not listed. Props such as flowers, cosmetics, candles, books, chairs or trays. Distorted anatomy, extra fingers, deformed hands, warped jewellery or a warped bag silhouette.",
   ].join("\n");
 }
 
@@ -439,8 +581,12 @@ Deno.serve(async (req: Request) => {
 
   /* 2) 요청 */
   let body: {
+    mode?: string;
     items?: Item[];
     mood?: string;
+    topTone?: string;
+    bottomTone?: string;
+    occasion?: string;
     ratio?: string;
     title?: string;
     subtitle?: string;
@@ -451,15 +597,48 @@ Deno.serve(async (req: Request) => {
     return fail("요청 형식이 올바르지 않습니다.", "BAD_JSON", 400);
   }
 
+  const modeKey = (String(body.mode || "flatlay").toLowerCase() || "flatlay") as Mode;
+  if (modeKey !== "flatlay" && modeKey !== "lookbook") {
+    return fail("화보 종류를 다시 골라 주세요.", "BAD_MODE", 400);
+  }
+
   const moodKey = String(body.mood || "silk").toLowerCase();
-  if (!MOODS[moodKey]) return fail("화보 무드를 다시 골라 주세요.", "BAD_MOOD", 400);
+  if (modeKey === "flatlay" && !MOODS[moodKey]) return fail("화보 무드를 다시 골라 주세요.", "BAD_MOOD", 400);
+
+  /* lookbook — 색감 톤과 상황. 값이 없거나 모르는 값이면 기본값으로 그립니다. */
+  const topToneKey = String(body.topTone || "ivory").toLowerCase();
+  const bottomToneKey = String(body.bottomTone || "black").toLowerCase();
+  const occasionKey = String(body.occasion || "guest").toLowerCase();
+  if (modeKey === "lookbook") {
+    if (!TOP_TONES[topToneKey]) return fail("상의 색감 톤을 다시 골라 주세요.", "BAD_TOP_TONE", 400);
+    if (!BOTTOM_TONES[bottomToneKey]) return fail("하의 색감 톤을 다시 골라 주세요.", "BAD_BOTTOM_TONE", 400);
+    if (!OCCASIONS[occasionKey]) return fail("상황을 다시 골라 주세요.", "BAD_OCCASION", 400);
+  }
 
   const ratioKey = String(body.ratio || "feed").toLowerCase();
   if (!RATIOS[ratioKey]) return fail("화보 규격을 다시 골라 주세요.", "BAD_RATIO", 400);
 
+  const minItems = MIN_ITEMS[modeKey];
+  const maxItems = MAX_ITEMS[modeKey];
   const rawItems = Array.isArray(body.items) ? body.items : [];
-  if (rawItems.length < MIN_ITEMS) return fail("화보에는 제품을 2점 이상 담아 주세요.", "TOO_FEW", 400);
-  if (rawItems.length > MAX_ITEMS) return fail("화보에는 제품을 5점까지 담을 수 있어요.", "TOO_MANY", 400);
+  if (rawItems.length < minItems) {
+    return fail(
+      modeKey === "lookbook"
+        ? "코디 룩북에는 제품을 1점 이상 담아 주세요."
+        : "화보에는 제품을 2점 이상 담아 주세요.",
+      "TOO_FEW",
+      400,
+    );
+  }
+  if (rawItems.length > maxItems) {
+    return fail(
+      modeKey === "lookbook"
+        ? "코디 룩북에는 제품을 4점까지 담을 수 있어요."
+        : "화보에는 제품을 5점까지 담을 수 있어요.",
+      "TOO_MANY",
+      400,
+    );
+  }
 
   /* 3) 재료 준비 — 사진이 있는 제품은 사진을, 없는 제품은 브랜드·이름만 */
   const items: PreparedItem[] = [];
@@ -511,7 +690,9 @@ Deno.serve(async (req: Request) => {
 
   /* 6) 생성 */
   const ratio = RATIOS[ratioKey];
-  const prompt = buildPrompt(items, moodKey, ratio.aspect);
+  const prompt = modeKey === "lookbook"
+    ? buildLookbookPrompt(items, topToneKey, bottomToneKey, occasionKey, ratio.aspect)
+    : buildFlatlayPrompt(items, moodKey, ratio.aspect);
   const photoCount = items.filter((it) => it.image).length;
   const deadline = startedAt + TOTAL_BUDGET_MS;
 
@@ -521,12 +702,24 @@ Deno.serve(async (req: Request) => {
     if (Date.now() > deadline - 8_000) break;
     const result = await callModel(apiKey, model, prompt, items, ratio.aspect, deadline);
     if (result.ok) {
-      console.log("showroom generated", { model: result.model, mood: moodKey, ratio: ratioKey, items: items.length, photos: photoCount, ms: Date.now() - startedAt });
+      console.log("showroom generated", {
+        mode: modeKey,
+        model: result.model,
+        mood: modeKey === "flatlay" ? moodKey : undefined,
+        topTone: modeKey === "lookbook" ? topToneKey : undefined,
+        bottomTone: modeKey === "lookbook" ? bottomToneKey : undefined,
+        occasion: modeKey === "lookbook" ? occasionKey : undefined,
+        ratio: ratioKey,
+        items: items.length,
+        photos: photoCount,
+        ms: Date.now() - startedAt,
+      });
       return json({
         ok: true,
         image: `data:${result.image.mime};base64,${result.image.data}`,
         mimeType: result.image.mime,
         model: result.model,
+        mode: modeKey,
         ratio: ratioKey,
         aspect: ratio.aspect,
         label: ratio.label,

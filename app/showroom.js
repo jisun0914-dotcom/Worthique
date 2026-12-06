@@ -6,14 +6,17 @@
  * 앱은 그 위에 얇은 골드/화이트 워드마크와 문구를 Canvas 로 얹어 저장·공유합니다.
  *
  *  · 진입   : 보석함 상단 `쇼룸` 버튼 (index.html)
- *  · 무드   : 샴페인 실크 / 화이트 대리석 / 블랙 벨벳 / 웜 스튜디오
+ *  · 종류   : 제품 화보(플랫레이) / 코디 룩북(VIP — 내 명품을 착용한 매거진 룩북)
+ *  · 무드   : 샴페인 실크 / 화이트 대리석 / 블랙 벨벳 / 웜 스튜디오   (제품 화보)
+ *  · 코디   : 상의·하의 색감 톤 + 상황(출근룩/데이트/하객룩/모임·디너/주말 캐주얼) (코디 룩북)
  *  · 규격   : 피드·쓰레드 1080×1350 / 스토리 1080×1920
  *  · 표시   : 위쪽에는 문구 없이 사진만. 아래쪽 두 줄(기본값 — 큰 필기체 `Worthique`,
  *             작은 이탤릭 세리프 `Beyond Luxury, Into Assets.`)을 사용자가 고쳐 쓸 수 있습니다.
  *             가격은 화보에 넣지 않습니다(기본 비공개).
  *  · 비용   : 이 기기 기준 하루 3회(관리자 10회) 생성. 남은 횟수를 화면에 표시.
- *  · VIP    : 일반 사용자에게는 무드별 **예시 화보**(samples/)만 보여 주고,
- *             실제 생성은 관리자(state.isAdmin === true)에게만 열려 있습니다.
+ *  · VIP    : 일반 사용자에게는 **예시 화보**(samples/)만 보여 주고, 실제 생성은
+ *             관리자(state.isAdmin === true)에게만 열려 있습니다. 코디 룩북 탭은
+ *             고급 룩북 예시(samples/lookbook-sample.jpg) + VIP 안내를 보여 줍니다.
  *             서버(generate-showroom)도 worthique_admins 로 한 번 더 막습니다.
  *
  * 사진은 서버로 보내 화보를 만들 때만 쓰이고, 그 외에는 이 기기 안에만 있습니다.
@@ -32,18 +35,18 @@
 
   const DAILY_LIMIT = 3;      // 일반 사용자 — 하루 3회
   const ADMIN_LIMIT = 10;     // 관리자(지선님) — 하루 10회
-  const MIN_ITEMS = 2;
-  const MAX_ITEMS = 5;
 
   /* ---- VIP 잠금 (일반 사용자) ----------------------------------------
-     실제 AI 생성은 관리자만. 일반 사용자에게는 무드별 예시 화보를 보여 주고
-     `VIP 멤버십 (정식 출시 후 오픈)` 안내만 띄웁니다. 서버도 같은 기준으로 막습니다. */
+     실제 AI 생성은 관리자만. 일반 사용자에게는 무드별 예시 화보(제품 화보)와
+     고급 룩북 예시(코디 룩북)를 보여 주고 `VIP 멤버십 (정식 출시 후 오픈)` 안내만 띄웁니다.
+     서버도 같은 기준으로 막습니다. */
   const SAMPLES = {
     silk: "samples/showroom-silk.jpg",
     marble: "samples/showroom-marble.jpg",
     velvet: "samples/showroom-velvet.jpg",
     editorial: "samples/showroom-editorial.jpg"
   };
+  const LOOKBOOK_SAMPLE = "samples/lookbook-sample.jpg";
   /* samples/ 는 이 스크립트와 같은 폴더 기준 — 앱이 어떤 경로에 올라가도 찾습니다. */
   const SCRIPT_DIR = (function () {
     try {
@@ -53,6 +56,7 @@
     return "";
   })();
   const VIP_CARD_TEXT = "내 보석함 명품들로 나만의 매거진 화보를 만들어 보세요. 정식 출시 후 VIP 멤버십에서 이용할 수 있습니다.";
+  const LOOKBOOK_VIP_CARD_TEXT = "내 명품을 실제로 착용한 매거진 룩북을 만들어 보세요. 상의·하의 톤과 상황만 고르면 AI가 완성합니다. 정식 출시 후 VIP 멤버십에서 이용할 수 있습니다.";
   const VIP_BUTTON_TEXT = "VIP 멤버십 (정식 출시 후 오픈)";
   const VIP_NOTICE = "Worthique VIP 혜택 — AI 매거진 화보 · 인상 전 막차 알림 · 영수증 금고. 정식 출시 후 멤버십에서 이용할 수 있어요.";
   const ITEM_IMAGE_MAX_SIDE = 640;   // 서버로 보내는 제품 사진 크기
@@ -104,11 +108,56 @@
     }
   ];
 
+  /* ---- 화보 종류 -----------------------------------------------------
+     `제품 화보`(플랫레이, 기존)과 `코디 룩북`(내 명품을 실제로 착용한 매거진 룩북).
+     코디 룩북은 VIP 전용 — 실제 생성은 관리자만, 일반 사용자는 예시 룩북을 봅니다. */
+  const MODES = [
+    { id: "flatlay", name: "제품 화보", desc: "플랫레이" },
+    { id: "lookbook", name: "코디 룩북", desc: "착용 화보" }
+  ];
+
+  /* 코디 룩북 — 상의 색감 톤 */
+  const TOP_TONES = [
+    { id: "ivory", name: "아이보리·화이트", chip: "#F2ECDF", ring: "#D6CCB8" },
+    { id: "black", name: "블랙·차콜", chip: "#26262A", ring: "#4A4A50" },
+    { id: "beige", name: "베이지·카멜", chip: "#C6A379", ring: "#A98357" },
+    { id: "silver", name: "그레이·실버", chip: "#B7BCC1", ring: "#969CA2" },
+    { id: "pastel", name: "파스텔·네이비", chip: "#8CA3C2", ring: "#6B84A6" }
+  ];
+
+  /* 코디 룩북 — 하의 색감 톤 */
+  const BOTTOM_TONES = [
+    { id: "black", name: "블랙·차콜", chip: "#26262A", ring: "#4A4A50" },
+    { id: "denim", name: "생지·데님", chip: "#3C5372", ring: "#2C3E58" },
+    { id: "ivory", name: "아이보리·크림", chip: "#EFE6D6", ring: "#D4C9B5" },
+    { id: "beige", name: "베이지·브라운", chip: "#997757", ring: "#7E6042" },
+    { id: "grey", name: "그레이", chip: "#8B8F94", ring: "#72767B" }
+  ];
+
+  /* 코디 룩북 — 상황(Occasion) */
+  const OCCASIONS = [
+    { id: "office", name: "출근룩", en: "Office" },
+    { id: "date", name: "데이트", en: "Date" },
+    { id: "guest", name: "하객룩", en: "Guest" },
+    { id: "dinner", name: "모임·디너", en: "Dinner" },
+    { id: "weekend", name: "주말 캐주얼", en: "Weekend" }
+  ];
+
+  /* 코디 룩북 — 담을 제품은 1~4점 (제품 화보는 2~5점) */
+  const ITEM_RANGE = {
+    flatlay: { min: 2, max: 5 },
+    lookbook: { min: 1, max: 4 }
+  };
+
   /* ================================================================ 상태 */
   const settings = {
+    mode: "flatlay",        // flatlay(제품 화보) | lookbook(코디 룩북)
     title: LINE1_DEFAULT,
     subtitle: LINE2_DEFAULT,
     mood: "silk",
+    topTone: "ivory",       // 코디 룩북 — 상의 색감
+    bottomTone: "black",    // 코디 룩북 — 하의 색감
+    occasion: "guest",      // 코디 룩북 — 상황
     ratio: "feed",
     order: null            // 담은 제품 id (null = 아직 고르지 않음 → 앞의 3점)
   };
@@ -133,6 +182,10 @@
       if (settings.title.trim() === LINE1_LEGACY) settings.title = LINE1_DEFAULT;
       if (settings.subtitle.trim() === LINE2_LEGACY) settings.subtitle = LINE2_DEFAULT;
       if (MOODS.some((m) => m.id === o.mood)) settings.mood = o.mood;
+      if (MODES.some((m) => m.id === o.mode)) settings.mode = o.mode;
+      if (TOP_TONES.some((t) => t.id === o.topTone)) settings.topTone = o.topTone;
+      if (BOTTOM_TONES.some((t) => t.id === o.bottomTone)) settings.bottomTone = o.bottomTone;
+      if (OCCASIONS.some((t) => t.id === o.occasion)) settings.occasion = o.occasion;
       if (SIZES[o.ratio]) settings.ratio = o.ratio;
       if (Array.isArray(o.order)) settings.order = o.order.filter((x) => typeof x === "string");
     } catch (e) { /* 깨진 값이면 기본값으로 */ }
@@ -142,7 +195,8 @@
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
         title: settings.title, subtitle: settings.subtitle,
-        mood: settings.mood, ratio: settings.ratio, order: settings.order
+        mode: settings.mode, mood: settings.mood, ratio: settings.ratio, order: settings.order,
+        topTone: settings.topTone, bottomTone: settings.bottomTone, occasion: settings.occasion
       }));
     } catch (e) { /* 저장이 막혀도 화면은 동작 */ }
   }
@@ -176,7 +230,25 @@
   }
 
   function sampleSrc(mood) {
+    if (isLookbook()) return SCRIPT_DIR + LOOKBOOK_SAMPLE;
     return SCRIPT_DIR + (SAMPLES[mood] || SAMPLES.silk);
+  }
+
+  function isLookbook() {
+    return settings.mode === "lookbook";
+  }
+
+  function itemRange() {
+    return ITEM_RANGE[isLookbook() ? "lookbook" : "flatlay"];
+  }
+
+  function toneName(list, id) {
+    const t = list.find((x) => x.id === id);
+    return t ? t.name : "";
+  }
+
+  function occasionOf(id) {
+    return OCCASIONS.find((o) => o.id === id) || OCCASIONS[0];
   }
 
   function limitCount() {
@@ -658,16 +730,34 @@
 
   function drawOverlayText(ctx, W, H, size) {
     const isStory = H > 1500;
+    const lookbook = isLookbook();
     const line1 = fixBrandSpelling(String(settings.title || "").trim());
     const line2 = String(settings.subtitle || "").trim();
     if (!line1 && !line2) return size;
 
     /* ---- 아래쪽: 두 줄 문구 ---- */
-    const bottomH = Math.round(H * 0.16);
+    const bottomH = Math.round(H * (lookbook ? 0.18 : 0.16));
     const lumBottom = regionLuminance(ctx, W * 0.08, H - bottomH, W * 0.84, bottomH * 0.92);
-    const light = lumBottom < 0.46;
+    let light = lumBottom < 0.46;
+    let ink = light ? WHITE_INK : DARK_INK;
+    let soft = light ? "rgba(247,243,234,0.86)" : "rgba(26,22,17,0.72)";
 
-    if (light && lumBottom > 0.30) {
+    /* 코디 룩북 — 사람이 서 있는 사진이라 발·가방 그림자가 글자 뒤로 지나갑니다.
+       매거진 페이지처럼 아래쪽을 아이보리 종이빛으로 부드럽게 페이드시켜 두고,
+       그 위에 두 줄을 얹습니다. 어떤 사진이 와도 글자가 읽힙니다. */
+    if (lookbook) {
+      const bandTop = H - bottomH * (isStory ? 1.75 : 1.55);
+      const fade = ctx.createLinearGradient(0, bandTop, 0, H);
+      fade.addColorStop(0, "rgba(247,243,234,0)");
+      fade.addColorStop(0.46, "rgba(247,243,234,0.62)");
+      fade.addColorStop(0.78, "rgba(247,243,234,0.92)");
+      fade.addColorStop(1, "rgba(247,243,234,0.98)");
+      ctx.fillStyle = fade;
+      ctx.fillRect(0, bandTop, W, H - bandTop);
+      light = false;
+      ink = DARK_INK;
+      soft = "rgba(26,22,17,0.72)";
+    } else if (light && lumBottom > 0.30) {
       const scrim = ctx.createLinearGradient(0, H - bottomH * 1.9, 0, H);
       scrim.addColorStop(0, "rgba(0,0,0,0)");
       scrim.addColorStop(1, "rgba(0,0,0,0.34)");
@@ -681,8 +771,6 @@
       ctx.fillRect(0, H - bottomH * 1.7, W, bottomH * 1.7);
     }
 
-    const ink = light ? WHITE_INK : DARK_INK;
-    const soft = light ? "rgba(247,243,234,0.86)" : "rgba(26,22,17,0.72)";
     const ruleY = H - (isStory ? 312 : 264);
     const line1Y = H - (isStory ? 226 : 184);
     const line2Y = H - (isStory ? 138 : 106);
@@ -701,6 +789,7 @@
     const W = size.w;
     const H = size.h;
     const isStory = H > 1500;
+    const lookbook = isLookbook();
     const mood = moodOf(settings.mood);
     const pal = mood.pal;
 
@@ -723,16 +812,18 @@
     setFont(ctx, 300, isStory ? 42 : 40, KR_SERIF);
     ctx.fillStyle = pal.ink;
     ctx.textAlign = "center";
-    ctx.fillText("아직 화보가 없습니다", W / 2, midY + 6);
+    ctx.fillText(lookbook ? "아직 룩북이 없습니다" : "아직 화보가 없습니다", W / 2, midY + 6);
 
     setFont(ctx, 300, isStory ? 26 : 25, KR_SERIF);
     ctx.fillStyle = pal.sub;
-    ctx.fillText("아래에서 무드와 제품을 고르고", W / 2, midY + (isStory ? 60 : 54));
-    ctx.fillText("AI 화보를 만들어 보세요", W / 2, midY + (isStory ? 96 : 86));
+    ctx.fillText(lookbook ? "위에서 톤과 상황을 고르고" : "아래에서 무드와 제품을 고르고", W / 2, midY + (isStory ? 60 : 54));
+    ctx.fillText(lookbook ? "AI 룩북을 만들어 보세요" : "AI 화보를 만들어 보세요", W / 2, midY + (isStory ? 96 : 86));
     ctx.textAlign = "left";
 
     const picked = selectedItems();
-    drawTracked(ctx, (picked.length ? picked.length + "점의 제품" : "제품 2~5점") + " · " + mood.name, W / 2, midY + (isStory ? 158 : 140), {
+    const caption = (picked.length ? picked.length + "점의 제품" : (lookbook ? "제품 1~4점" : "제품 2~5점")) +
+      " · " + (lookbook ? occasionOf(settings.occasion).name : mood.name);
+    drawTracked(ctx, caption, W / 2, midY + (isStory ? 158 : 140), {
       size: isStory ? 18 : 17, weight: 400, family: KR_SERIF, spacing: 3.2, color: pal.gold, align: "center", maxW: W - 240
     });
 
@@ -798,7 +889,10 @@
         return;
       }
       const gen = ui.generated;
-      if (gen && gen.img && gen.mood === settings.mood && gen.ratio === settings.ratio) {
+      const sameLook = gen && gen.mode === settings.mode &&
+        (settings.mode === "lookbook" || gen.mood === settings.mood) &&
+        gen.ratio === settings.ratio;
+      if (gen && gen.img && sameLook) {
         ctx.clearRect(0, 0, size.w, size.h);
         drawCover(ctx, gen.img, size.w, size.h);
         drawOverlayText(ctx, size.w, size.h, size);
@@ -813,7 +907,8 @@
     paint();                 // 필기체·한글 세리프가 준비되면 다시 그립니다
 
     if (ui.el.spec) {
-      ui.el.spec.textContent = size.spec + " · " + moodOf(settings.mood).name;
+      ui.el.spec.textContent = size.spec + " · " +
+        (isLookbook() ? occasionOf(settings.occasion).name + " 룩북" : moodOf(settings.mood).name);
     }
     const hasGen = !!(ui.generated && ui.generated.img);
     if (ui.el.stageHint) {
@@ -833,7 +928,7 @@
   /* ============================================================ 선택 계산 */
   function selectedItems() {
     if (!Array.isArray(settings.order)) return [];
-    return settings.order.map(findItem).filter(Boolean).slice(0, MAX_ITEMS);
+    return settings.order.map(findItem).filter(Boolean).slice(0, itemRange().max);
   }
 
   function syncSelection() {
@@ -847,7 +942,7 @@
     const known = new Set(all.map((it) => it.id));
     const before = settings.order.length;
     settings.order = settings.order.filter((id) => known.has(id));
-    if (settings.order.length > MAX_ITEMS) settings.order = settings.order.slice(0, MAX_ITEMS);
+    if (settings.order.length > itemRange().max) settings.order = settings.order.slice(0, itemRange().max);
     return settings.order.length !== before;
   }
 
@@ -881,9 +976,23 @@
       </div>
 
       <div class="sr-body" id="srBody">
+        <section class="sr-sec sr-sec-mode" id="srSecMode">
+          <div class="sr-sec-head">
+            <span class="sr-sec-title">화보 종류</span>
+            <span class="sr-sec-sub" id="srModeSub">제품만 담은 플랫레이</span>
+          </div>
+          <div class="sr-mode-tabs" id="srModes" role="tablist" aria-label="화보 종류">
+            ${MODES.map((m) => `
+              <button type="button" class="sr-mode-tab" data-mode="${m.id}" role="tab" aria-selected="false">
+                <span class="sr-mode-name">${escHtml(m.name)}</span>
+                <span class="sr-mode-desc">${escHtml(m.desc)}</span>
+              </button>`).join("")}
+          </div>
+        </section>
+
         <section class="sr-vip-card" id="srVipCard" hidden>
           <div class="sr-vip-title">Worthique <em>VIP</em></div>
-          <p class="sr-vip-text">${VIP_CARD_TEXT}</p>
+          <p class="sr-vip-text" id="srVipText">${VIP_CARD_TEXT}</p>
         </section>
 
         <section class="sr-sec" id="srSecMoods">
@@ -894,6 +1003,28 @@
           <div class="sr-mood-grid" id="srMoods"></div>
         </section>
 
+        <section class="sr-sec" id="srSecLooks" hidden>
+          <div class="sr-sec-head">
+            <span class="sr-sec-title">코디 톤</span>
+            <span class="sr-sec-sub">의상 색감과 상황을 고릅니다</span>
+          </div>
+
+          <div class="sr-tone-block">
+            <div class="sr-tone-label">상의 색감 톤</div>
+            <div class="sr-tone-row" id="srTopTones"></div>
+          </div>
+
+          <div class="sr-tone-block">
+            <div class="sr-tone-label">하의 색감 톤</div>
+            <div class="sr-tone-row" id="srBottomTones"></div>
+          </div>
+
+          <div class="sr-tone-block">
+            <div class="sr-tone-label">상황</div>
+            <div class="sr-occ-row" id="srOccasions"></div>
+          </div>
+        </section>
+
         <section class="sr-sec" id="srSecSizes">
           <div class="sr-sec-head"><span class="sr-sec-title">규격</span></div>
           <div class="sr-seg" id="srSizes"></div>
@@ -902,7 +1033,7 @@
         <section class="sr-sec" id="srSecItems">
           <div class="sr-sec-head">
             <span class="sr-sec-title">담을 제품 <em id="srCount">0 / 5</em></span>
-            <span class="sr-sec-sub">2~5점</span>
+            <span class="sr-sec-sub" id="srItemSub">2~5점</span>
           </div>
           <div class="sr-item-grid" id="srItems"></div>
           <div class="sr-note" id="srNote" hidden></div>
@@ -974,11 +1105,82 @@
     ui.el.vipCard = document.getElementById("srVipCard");
     ui.el.vipBadge = document.getElementById("srVipBadge");
     ui.el.vipBtn = document.getElementById("srVipBtn");
+    ui.el.vipText = document.getElementById("srVipText");
+    ui.el.secMode = document.getElementById("srSecMode");
+    ui.el.modes = document.getElementById("srModes");
+    ui.el.modeSub = document.getElementById("srModeSub");
+    ui.el.secMoods = document.getElementById("srSecMoods");
+    ui.el.looks = document.getElementById("srSecLooks");
+    ui.el.topTones = document.getElementById("srTopTones");
+    ui.el.bottomTones = document.getElementById("srBottomTones");
+    ui.el.occasions = document.getElementById("srOccasions");
+    ui.el.itemSub = document.getElementById("srItemSub");
     ui.el.secItems = document.getElementById("srSecItems");
     ui.el.secText = document.getElementById("srSecText");
     ui.el.privacy = document.getElementById("srPrivacy");
     ui.el.fallback = document.getElementById("srFallback");
     ui.el.fallbackImg = document.getElementById("srFallbackImg");
+
+    /* ---- 화보 종류 (제품 화보 ↔ 코디 룩북) */
+    ui.el.modes.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-mode]");
+      if (!btn) return;
+      if (settings.mode === btn.dataset.mode) return;
+      settings.mode = btn.dataset.mode;
+      saveSettings();
+      clearGenerated(isLookbook()
+        ? "코디 룩북으로 바뀌었어요. 톤과 상황을 고른 뒤 만들어 보세요."
+        : "제품 화보로 바뀌었어요. 무드와 제품을 고른 뒤 만들어 보세요.");
+      paintChips();
+      syncModeSections();
+      renderItemList();
+      renderSoon();
+    });
+
+    /* ---- 코디 톤 — 색감 칩과 상황 */
+    ui.el.topTones.innerHTML = TOP_TONES.map((t) => `
+      <button type="button" class="sr-chip sr-chip-tone" data-top="${t.id}" aria-pressed="false">
+        <span class="sr-chip-sw" style="--sw:${t.chip};--sw-ring:${t.ring}" aria-hidden="true"></span>
+        <span class="sr-chip-text">${escHtml(t.name)}</span>
+      </button>`).join("");
+    ui.el.bottomTones.innerHTML = BOTTOM_TONES.map((t) => `
+      <button type="button" class="sr-chip sr-chip-tone" data-bottom="${t.id}" aria-pressed="false">
+        <span class="sr-chip-sw" style="--sw:${t.chip};--sw-ring:${t.ring}" aria-hidden="true"></span>
+        <span class="sr-chip-text">${escHtml(t.name)}</span>
+      </button>`).join("");
+    ui.el.occasions.innerHTML = OCCASIONS.map((o) => `
+      <button type="button" class="sr-chip sr-chip-occ" data-occasion="${o.id}" aria-pressed="false">
+        <span class="sr-chip-text">${escHtml(o.name)}</span>
+        <span class="sr-chip-en">${escHtml(o.en)}</span>
+      </button>`).join("");
+
+    ui.el.topTones.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-top]");
+      if (!btn || settings.topTone === btn.dataset.top) return;
+      settings.topTone = btn.dataset.top;
+      saveSettings();
+      clearGenerated("상의 톤을 바꿨어요. 새 톤으로 룩북을 만들어 보세요.");
+      paintChips();
+      renderSoon();          // 규격·상황 안내 글자도 바로 맞춥니다
+    });
+    ui.el.bottomTones.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-bottom]");
+      if (!btn || settings.bottomTone === btn.dataset.bottom) return;
+      settings.bottomTone = btn.dataset.bottom;
+      saveSettings();
+      clearGenerated("하의 톤을 바꿨어요. 새 톤으로 룩북을 만들어 보세요.");
+      paintChips();
+      renderSoon();          // 규격·상황 안내 글자도 바로 맞춥니다
+    });
+    ui.el.occasions.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-occasion]");
+      if (!btn || settings.occasion === btn.dataset.occasion) return;
+      settings.occasion = btn.dataset.occasion;
+      saveSettings();
+      clearGenerated("상황을 바꿨어요. 새 상황으로 룩북을 만들어 보세요.");
+      paintChips();
+      renderSoon();          // 규격·상황 안내 글자도 바로 맞춥니다
+    });
 
     /* ---- 무드 */
     ui.el.moods.innerHTML = MOODS.map((m) => `
@@ -1050,8 +1252,8 @@
       if (idx >= 0) {
         settings.order.splice(idx, 1);
       } else {
-        if (settings.order.length >= MAX_ITEMS) {
-          toast("화보에는 " + MAX_ITEMS + "점까지 담을 수 있어요.");
+        if (settings.order.length >= itemRange().max) {
+          toast((isLookbook() ? "룩북에는 " : "화보에는 ") + itemRange().max + "점까지 담을 수 있어요.");
           return;
         }
         settings.order.push(id);
@@ -1082,6 +1284,11 @@
 
   function paintChips() {
     if (!ui.el.moods) return;
+    ui.el.modes.querySelectorAll("[data-mode]").forEach((b) => {
+      const on = b.dataset.mode === settings.mode;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
     ui.el.moods.querySelectorAll("[data-mood]").forEach((b) => {
       const on = b.dataset.mood === settings.mood;
       b.classList.toggle("active", on);
@@ -1092,6 +1299,40 @@
       b.classList.toggle("active", on);
       b.setAttribute("aria-pressed", on ? "true" : "false");
     });
+    ui.el.topTones.querySelectorAll("[data-top]").forEach((b) => {
+      const on = b.dataset.top === settings.topTone;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    ui.el.bottomTones.querySelectorAll("[data-bottom]").forEach((b) => {
+      const on = b.dataset.bottom === settings.bottomTone;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    ui.el.occasions.querySelectorAll("[data-occasion]").forEach((b) => {
+      const on = b.dataset.occasion === settings.occasion;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
+  /* 화보 종류에 따라 보이는 설정을 바꿉니다.
+     · 제품 화보 — 무드 / 코디 룩북 — 코디 톤·상황 (무드는 숨김)
+     · 일반 사용자(VIP)에게는 설정을 숨기고 예시만 */
+  function syncModeSections() {
+    if (!ui.el.secMoods) return;
+    const vip = !isAdmin();
+    const lookbook = isLookbook();
+    ui.el.secMoods.hidden = lookbook;
+    ui.el.looks.hidden = vip || !lookbook;
+    ui.el.modeSub.textContent = lookbook ? "내 명품을 착용한 룩북" : "제품만 담은 플랫레이";
+    if (ui.el.vipText) {
+      ui.el.vipText.textContent = lookbook ? LOOKBOOK_VIP_CARD_TEXT : VIP_CARD_TEXT;
+    }
+    if (ui.el.itemSub) {
+      const r = itemRange();
+      ui.el.itemSub.textContent = r.min + "~" + r.max + "점";
+    }
   }
 
   function paintLimit() {
@@ -1111,6 +1352,7 @@
     if (ui.el.secItems) ui.el.secItems.hidden = vip;
     if (ui.el.secText) ui.el.secText.hidden = vip;
     if (ui.el.privacy) ui.el.privacy.hidden = vip;
+    syncModeSections();
     syncActionButtons();
   }
 
@@ -1134,15 +1376,18 @@
     }
     const hasImage = !!(ui.generated && ui.generated.img);
     const left = remaining();
+    const range = itemRange();
+    const lookbook = isLookbook();
     ui.el.gen.hidden = hasImage;
     ui.el.save.hidden = false;
     ui.el.share.hidden = !hasImage;
     ui.el.save.disabled = !hasImage;
-    ui.el.gen.disabled = ui.busy || left <= 0 || selectedItems().length < MIN_ITEMS;
+    ui.el.gen.disabled = ui.busy || left <= 0 || selectedItems().length < range.min;
     if (ui.el.retry) ui.el.retry.hidden = !hasImage || left <= 0;
     if (left <= 0) ui.el.gen.textContent = "오늘 횟수를 다 썼어요";
-    else if (selectedItems().length < MIN_ITEMS) ui.el.gen.textContent = "2점 이상 골라 주세요";
-    else ui.el.gen.textContent = "화보 만들기";
+    else if (selectedItems().length < range.min) {
+      ui.el.gen.textContent = range.min === 1 ? "제품을 1점 골라 주세요" : range.min + "점 이상 골라 주세요";
+    } else ui.el.gen.textContent = lookbook ? "룩북 만들기" : "화보 만들기";
     ui.el.save.textContent = "이미지 저장";
     if (!hasImage) ui.el.save.classList.add("is-idle");
     else ui.el.save.classList.remove("is-idle");
@@ -1165,11 +1410,12 @@
   function renderItemList() {
     if (!ui.el.items) return;
     const all = vaultItems();
+    const maxItems = itemRange().max;
     if (!Array.isArray(settings.order)) settings.order = all.slice(0, 3).map((it) => it.id);
-    const chosen = settings.order.filter((id) => all.some((it) => it.id === id)).slice(0, MAX_ITEMS);
+    const chosen = settings.order.filter((id) => all.some((it) => it.id === id)).slice(0, maxItems);
     settings.order = chosen;
 
-    ui.el.count.textContent = chosen.length + " / " + MAX_ITEMS;
+    ui.el.count.textContent = chosen.length + " / " + maxItems;
 
     ui.el.items.innerHTML = all.map((it) => {
       const idx = chosen.indexOf(it.id);
@@ -1216,19 +1462,21 @@
   }
 
   /* ============================================================== 생성 */
-  const STEPS = ["배경을 고르는 중", "제품을 놓는 중", "빛을 다듬는 중", "마지막 손질 중"];
+  const STEPS_FLATLAY = ["배경을 고르는 중", "제품을 놓는 중", "빛을 다듬는 중", "마지막 손질 중"];
+  const STEPS_LOOKBOOK = ["의상을 고르는 중", "제품을 착용시키는 중", "빛을 다듬는 중", "마지막 손질 중"];
 
   function startBusy() {
+    const steps = isLookbook() ? STEPS_LOOKBOOK : STEPS_FLATLAY;
     ui.busy = true;
     ui.stepIndex = 0;
     ui.el.busy.hidden = false;
-    ui.el.busyText.textContent = STEPS[0];
+    ui.el.busyText.textContent = steps[0];
     ui.el.stage.classList.add("is-busy");
     ui.el.body.classList.add("is-busy");
     clearInterval(ui.stepTimer);
     ui.stepTimer = setInterval(() => {
-      ui.stepIndex = Math.min(STEPS.length - 1, ui.stepIndex + 1);
-      ui.el.busyText.textContent = STEPS[ui.stepIndex];
+      ui.stepIndex = Math.min(steps.length - 1, ui.stepIndex + 1);
+      ui.el.busyText.textContent = steps[ui.stepIndex];
     }, 3800);
     syncActionButtons();
   }
@@ -1247,12 +1495,14 @@
     if (ui.busy) return;
     if (!isAdmin()) { showVipNotice(); return; }
     const picked = selectedItems();
-    if (picked.length < MIN_ITEMS) {
-      toast("화보에는 제품을 2점 이상 담아 주세요.");
+    const range = itemRange();
+    const lookbook = isLookbook();
+    if (picked.length < range.min) {
+      toast(lookbook ? "룩북에는 제품을 1점 이상 담아 주세요." : "화보에는 제품을 2점 이상 담아 주세요.");
       return;
     }
-    if (picked.length > MAX_ITEMS) {
-      toast("화보에는 제품을 5점까지 담을 수 있어요.");
+    if (picked.length > range.max) {
+      toast((lookbook ? "룩북에는 " : "화보에는 ") + range.max + "점까지 담을 수 있어요.");
       return;
     }
     if (remaining() <= 0) {
@@ -1290,9 +1540,23 @@
       }
       if (!items.length) return;
 
-      /* 2) 서버 요청 */
+      /* 2) 서버 요청 — 제품 화보는 mood, 코디 룩북은 톤·상황을 함께 */
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+      const body = {
+        mode: settings.mode,
+        items,
+        ratio: settings.ratio,
+        title: settings.title,
+        subtitle: settings.subtitle
+      };
+      if (lookbook) {
+        body.topTone = settings.topTone;
+        body.bottomTone = settings.bottomTone;
+        body.occasion = settings.occasion;
+      } else {
+        body.mood = settings.mood;
+      }
       let res;
       try {
         const headers = { "Content-Type": "application/json", Authorization: "Bearer " + token };
@@ -1301,13 +1565,7 @@
           method: "POST",
           headers,
           signal: controller.signal,
-          body: JSON.stringify({
-            items,
-            mood: settings.mood,
-            ratio: settings.ratio,
-            title: settings.title,
-            subtitle: settings.subtitle
-          })
+          body: JSON.stringify(body)
         });
       } finally {
         clearTimeout(timer);
@@ -1339,12 +1597,15 @@
         toast("화보 이미지를 불러오지 못했어요. 다시 시도해 주세요.");
         return;
       }
-      ui.generated = { img, dataUrl: data.image, mood: settings.mood, ratio: settings.ratio, model: data.model || "" };
+      ui.generated = {
+        img, dataUrl: data.image, mode: settings.mode, mood: settings.mood,
+        ratio: settings.ratio, model: data.model || ""
+      };
       spendOne();
       await renderStage();
       toast(noPhoto > 0
-        ? "AI 화보가 완성됐어요 · 사진 없는 " + noPhoto + "점은 AI가 묘사했어요."
-        : "AI 화보가 완성됐어요 · 다시 만들 수 있어요.");
+        ? (lookbook ? "AI 룩북이 완성됐어요" : "AI 화보가 완성됐어요") + " · 사진 없는 " + noPhoto + "점은 AI가 묘사했어요."
+        : (lookbook ? "AI 룩북이 완성됐어요" : "AI 화보가 완성됐어요") + " · 다시 만들 수 있어요.");
       try { ui.el.body.scrollTop = 0; } catch (e) {}
     } finally {
       stopBusy();
@@ -1490,6 +1751,7 @@
     if (!isAdmin()) {
       /* 예시 화보를 미리 받아 두면 무드를 바꿀 때 바로 바뀝니다. */
       MOODS.forEach((m) => { loadImage(sampleSrc(m.id)); });
+      loadImage(SCRIPT_DIR + LOOKBOOK_SAMPLE);
       recheckAdminSoon();
     }
 
@@ -1513,6 +1775,16 @@
     open, close, settings, render: renderStage, generate,
     get generated() { return ui.generated; },
     get busy() { return ui.busy; },
+    get mode() { return settings.mode; },
+    setMode(mode) {
+      if (!MODES.some((m) => m.id === mode) || settings.mode === mode) return;
+      settings.mode = mode;
+      saveSettings();
+      paintChips();
+      syncModeSections();
+      renderItemList();
+      renderStage();
+    },
     remaining, limitText
   };
 
