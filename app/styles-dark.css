@@ -1144,6 +1144,10 @@ html.theme-dark .sr-pin-ext { color: var(--gold); }
 html.theme-dark .sr-pin-desc { color: var(--text-sub); }
 html.theme-dark .sr-pin-hint { color: var(--text-muted); }
 
+/* 무료 스트릿 룩북 — 다크에서는 사진 가장자리에 얇은 금빛 선 */
+html.theme-dark .sr-free-tags { color: var(--gold); }
+html.theme-dark .sr-free-item { background: var(--card-2); box-shadow: 0 0 0 1px var(--hairline-soft) inset; }
+
 /* 쇼룸 탭 버튼 줄 (다크) */
 html.theme-dark .sr-sheet-tab .sr-actions {
   border-color: var(--hairline-soft);

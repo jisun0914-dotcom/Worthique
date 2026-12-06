@@ -1399,126 +1399,7 @@
     $("metricPurchase").textContent = fmtKRW(totalPurchase);
     $("metricCount").textContent = `${items.length}점`;
 
-    renderPortfolioChart();
     renderOverviewHighlights();
-  }
-
-  function buildPortfolioSeries() {
-    const items = state.items;
-    if (!items.length) return [];
-    const dates = new Set();
-    items.forEach((it) => { if (it.purchase_date) dates.add(String(it.purchase_date).slice(0, 10)); });
-    state.history.forEach((h) => { if (h.recorded_on) dates.add(String(h.recorded_on).slice(0, 10)); });
-    const today = todayStr();
-    dates.add(today); // 마지막 점은 항상 '오늘' 시점의 현재 정가 합계
-    const sorted = [...dates].sort();
-
-    const points = sorted.map((d) => {
-      let purchase = 0;
-      let current = 0;
-      items.forEach((it) => {
-        const pd = String(it.purchase_date || "").slice(0, 10);
-        if (pd > d) return;
-        const p = Number(it.purchase_price || 0);
-        purchase += p;
-        const hist = state.history
-          .filter((h) => h.item_id === it.id && String(h.recorded_on).slice(0, 10) <= d)
-          .sort((a, b) => String(a.recorded_on).localeCompare(String(b.recorded_on)));
-        let val = p;
-        if (hist.length) val = Number(hist[hist.length - 1].price);
-        else if (it.current_price != null) val = Number(it.current_price);
-        current += val;
-      });
-      return { date: d, purchase: purchase, value: current };
-    });
-
-    // 오늘 점의 값은 히어로 합계와 같은 '현재 공식 정가 합계' 기준으로 맞춘다.
-    const last = points[points.length - 1];
-    if (last && last.date === today) {
-      last.value = items.reduce((sum, it) => {
-        return sum + (it.current_price != null && it.current_price !== "" ? Number(it.current_price) : Number(it.purchase_price || 0));
-      }, 0);
-    }
-    return points;
-  }
-
-  function renderPortfolioChart() {
-    const series = buildPortfolioSeries();
-    drawChart($("portfolioChart"), series, { emptyText: "제품을 등록하면 정가 추이 그래프가 표시됩니다." });
-  }
-
-  function drawChart(container, series, opts) {
-    if (!container) return;
-    const options = opts || {};
-    if (!series || !series.length) {
-      container.innerHTML = `<div class="empty-state" style="padding:20px 10px;">
-        <div class="empty-desc" style="margin:0;">${esc(options.emptyText || "가격 기록이 아직 없어요.")}</div>
-      </div>`;
-      return;
-    }
-
-    const W = 520, H = 165, padL = 10, padR = 10, padT = 14, padB = 26;
-    const innerW = W - padL - padR;
-    const innerH = H - padT - padB;
-    const vals = [];
-    series.forEach((p) => {
-      if (p.value != null) vals.push(p.value);
-      if (p.purchase != null) vals.push(p.purchase);
-    });
-    let minV = Math.min(...vals);
-    let maxV = Math.max(...vals);
-    if (minV === maxV) {
-      minV = Math.max(0, minV * 0.92);
-      maxV = maxV * 1.08 + 100000;
-    } else {
-      const span = maxV - minV;
-      minV = Math.max(0, minV - span * 0.14);
-      maxV = maxV + span * 0.14;
-    }
-
-    const xAt = (i) => (series.length === 1 ? padL + innerW / 2 : padL + (i / (series.length - 1)) * innerW);
-    const yAt = (v) => padT + innerH - ((v - minV) / (maxV - minV)) * innerH;
-
-    const valPts = series.map((p, i) => ({ x: xAt(i), y: yAt(p.value), v: p.value })).filter((p) => p.v != null);
-    const purPts = series.map((p, i) => ({ x: xAt(i), y: yAt(p.purchase), v: p.purchase }));
-
-    const valD = valPts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-    const purD = purPts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-
-    const first = valPts[0] ? valPts[0].v : 0;
-    const last = valPts[valPts.length - 1] ? valPts[valPts.length - 1].v : 0;
-    const color = last > first ? "#D9383A" : (last < first ? "#2268D8" : "#C5A46D");
-
-    let areaD = "";
-    if (valPts.length >= 2) {
-      areaD = valD
-        + ` L${valPts[valPts.length - 1].x.toFixed(1)},${(padT + innerH).toFixed(1)}`
-        + ` L${valPts[0].x.toFixed(1)},${(padT + innerH).toFixed(1)} Z`;
-    }
-    const gid = "g" + Math.random().toString(36).slice(2, 8);
-    const latest = series[series.length - 1];
-
-    container.innerHTML = `
-      <div class="chart-meta num">
-        <span>${esc(formatDate(latest.date))} 기준</span>
-        <strong>${esc(fmtKRW(latest.value))}</strong>
-      </div>
-      <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="정가 추이 그래프">
-        <defs>
-          <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="${color}" stop-opacity="0.16"/>
-            <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
-          </linearGradient>
-        </defs>
-        <line x1="${padL}" y1="${padT + innerH}" x2="${W - padR}" y2="${padT + innerH}" stroke="#E8DFCF" stroke-width="1"/>
-        ${purD ? `<path d="${purD}" fill="none" stroke="#C5A46D" stroke-width="1.5" stroke-dasharray="4 4"/>` : ""}
-        ${areaD ? `<path d="${areaD}" fill="url(#${gid})"/>` : ""}
-        ${valD ? `<path d="${valD}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
-        ${valPts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="${color}" stroke="#fff" stroke-width="1.5"/>`).join("")}
-        <text x="${padL}" y="${H - 6}" font-size="10" fill="#938B7E">${esc(formatDate(series[0].date))}</text>
-        <text x="${W - padR}" y="${H - 6}" font-size="10" fill="#938B7E" text-anchor="end">${esc(formatDate(latest.date))}</text>
-      </svg>
-    `;
   }
 
   function itemReturn(it) {
@@ -3150,8 +3031,7 @@
   const TAB_ORDER = ["vault", "showroom", "add", "wish", "settings"];
 
   // 좌우 스와이프로 탭을 넘기면 안 되는 영역 (가로 스크롤·입력·테마 스위치)
-  // 정가 추이 차트(.chart-wrap/.chart-svg)는 정적인 SVG라 화면 가운데를 지나는
-  // 자연스러운 스와이프를 막지 않는다. 모달은 열려 있을 때만 전체를 막는다.
+  // 모달은 열려 있을 때만 전체를 막는다.
   const SWIPE_IGNORE = [
     ".chips-scroll", ".brand-chips", ".quick-chips",
     "input", "textarea", "select",

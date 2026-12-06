@@ -6,19 +6,22 @@
  * 앱은 그 위에 얇은 골드/화이트 워드마크와 문구를 Canvas 로 얹어 저장·공유합니다.
  *
  *  · 진입   : 보석함 상단 `쇼룸` 버튼 (index.html)
- *  · 종류   : 제품 화보(플랫레이) / 코디 룩북(VIP — 내 명품을 착용한 유럽 스트릿 에디토리얼 룩북)
+ *  · 종류   : 제품 화보(AI 플랫레이, VIP) / 코디 룩북(무료 스트릿 룩북 9장)
+ *             전환 스위치는 `AI 잡지 화보` 헤더 바로 아래, 미리보기 위에 있습니다.
  *  · 무드   : 샴페인 실크 / 화이트 대리석 / 블랙 벨벳 / 웜 스튜디오   (제품 화보)
  *  · 코디   : 상의·하의 색감 톤 + 상황(출근룩/데이트/하객룩/모임·디너/주말 캐주얼) (코디 룩북)
- *  · 규격   : 피드·쓰레드 1080×1350 / 스토리 1080×1920
+ *  · 무료   : 코디 룩북 탭은 AI 생성 없이, 고른 톤·상황에 맞춘 `추천 스트릿 룩북 (9)`
+ *             3×3 갤러리를 앱 안에서 바로 보여 줍니다(API 비용 0원 · 로그인 없이 누구나 ·
+ *             탭하면 크게 보기). 사진은 AI로 미리 만든 12장(samples/lookbooks/) 중에서
+ *             순서만 바꿔 씁니다. 보석함 제품 0~2점은 선택이고, 브랜드가 코디 검색어에 들어갑니다.
+ *  · 규격   : 피드·쓰레드 1080×1350 / 스토리 1080×1920            (제품 화보)
  *  · 표시   : 제품 화보 — 위쪽에는 문구 없이 사진만. 아래쪽 두 줄(기본값 — 큰 필기체 `Worthique`,
  *             작은 이탤릭 세리프 `Beyond Luxury, Into Assets.`)을 사용자가 고쳐 쓸 수 있습니다.
- *             코디 룩북 — 워드마크·문구·아래 페이드 없이 순수 풀블리드 화보 사진 그대로.
  *             가격은 화보에 넣지 않습니다(기본 비공개).
  *  · 레퍼런스: 코디 룩북에서는 고른 제품·톤으로 구글 이미지 검색을 새 탭에 열어 줍니다(무료 · 로그인 없이).
- *  · 비용   : 이 기기 기준 하루 3회(관리자 10회) 생성. 남은 횟수를 화면에 표시.
- *  · VIP    : 일반 사용자에게는 **예시 화보**(samples/)만 보여 주고, 실제 생성은
- *             관리자(state.isAdmin === true)에게만 열려 있습니다. 코디 룩북 탭은
- *             고급 룩북 예시(samples/lookbook-sample.jpg) + VIP 안내를 보여 줍니다.
+ *  · 비용   : 제품 화보는 이 기기 기준 하루 3회(관리자 10회) 생성. 남은 횟수를 화면에 표시.
+ *  · VIP    : 제품 화보는 일반 사용자에게 **예시 화보**(samples/)만 보여 주고, 실제 생성은
+ *             관리자(state.isAdmin === true)에게만 열려 있습니다.
  *             서버(generate-showroom)도 worthique_admins 로 한 번 더 막습니다.
  *
  * 사진은 서버로 보내 화보를 만들 때만 쓰이고, 그 외에는 이 기기 안에만 있습니다.
@@ -48,7 +51,38 @@
     velvet: "samples/showroom-velvet.jpg",
     editorial: "samples/showroom-editorial.jpg"
   };
-  const LOOKBOOK_SAMPLE = "samples/lookbook-sample.jpg";
+  /* ---- 무료 스트릿 룩북 12장 -------------------------------------------
+     AI로 미리 만들어 둔 저작권 걱정 없는 이미지(samples/lookbooks/).
+     상의·하의 톤·상황 태그로 지금 고른 조합과 가장 가까운 9장을 골라
+     3×3 으로 바로 보여 줍니다 — 서버 호출도, 비용도 없습니다. */
+  const FREE_LOOKBOOK_DIR = "samples/lookbooks/";
+  const FREE_LOOKBOOK_SLOTS = 9;
+  const LOOKBOOKS = [
+    { id: "lb-01", file: "lb-01.jpg", top: ["ivory"], bottom: ["denim"], occ: ["weekend"],
+      alt: "올리브 야상에 아이보리 터틀넥, 데님 — 가을 파리 골목" },
+    { id: "lb-02", file: "lb-02.jpg", top: ["beige"], bottom: ["black"], occ: ["office"],
+      alt: "카멜 더블 코트에 베이지 니트, 블랙 슬랙스 — 출근룩" },
+    { id: "lb-03", file: "lb-03.jpg", top: ["ivory"], bottom: ["ivory"], occ: ["guest", "office"],
+      alt: "아이보리 트위드 재킷과 아이보리 와이드 팬츠 — 하객룩" },
+    { id: "lb-04", file: "lb-04.jpg", top: ["black"], bottom: ["denim"], occ: ["date", "weekend"],
+      alt: "블랙 블레이저에 블랙 니트, 생지 데님 — 저녁 카페" },
+    { id: "lb-05", file: "lb-05.jpg", top: ["silver"], bottom: ["grey"], occ: ["office", "weekend"],
+      alt: "그레이 캐시미어 니트와 그레이 와이드 팬츠 — 출근룩" },
+    { id: "lb-06", file: "lb-06.jpg", top: ["beige"], bottom: ["black"], occ: ["date"],
+      alt: "베이지 트렌치코트에 블랙 새틴 스커트 — 데이트" },
+    { id: "lb-07", file: "lb-07.jpg", top: ["pastel"], bottom: ["ivory"], occ: ["dinner", "date"],
+      alt: "네이비 실크 블라우스와 아이보리 새틴 스커트 — 디너" },
+    { id: "lb-08", file: "lb-08.jpg", top: ["black"], bottom: ["beige"], occ: ["dinner", "office"],
+      alt: "블랙 터틀넥에 카멜 와이드 팬츠, 롱 코트 — 갤러리" },
+    { id: "lb-09", file: "lb-09.jpg", top: ["ivory"], bottom: ["beige"], occ: ["guest", "date"],
+      alt: "크림 블라우스에 카멜 플리츠 스커트 — 가든 웨딩" },
+    { id: "lb-10", file: "lb-10.jpg", top: ["beige"], bottom: ["denim"], occ: ["weekend"],
+      alt: "카멜 니트 카디건에 빈티지 데님 — 주말 마켓" },
+    { id: "lb-11", file: "lb-11.jpg", top: ["silver"], bottom: ["black"], occ: ["dinner", "date"],
+      alt: "그레이 테일러드 재킷에 블랙 슬랙스 — 도심 저녁" },
+    { id: "lb-12", file: "lb-12.jpg", top: ["pastel"], bottom: ["grey"], occ: ["office", "guest"],
+      alt: "파우더 블루 셔츠에 그레이 슬랙스, 네이비 재킷 — 출근룩" }
+  ];
   /* samples/ 는 이 스크립트와 같은 폴더 기준 — 앱이 어떤 경로에 올라가도 찾습니다. */
   const SCRIPT_DIR = (function () {
     try {
@@ -58,7 +92,6 @@
     return "";
   })();
   const VIP_CARD_TEXT = "내 보석함 명품들로 나만의 매거진 화보를 만들어 보세요. 정식 출시 후 VIP 멤버십에서 이용할 수 있습니다.";
-  const LOOKBOOK_VIP_CARD_TEXT = "내 명품을 실제로 착용한 매거진 룩북을 만들어 보세요. 상의·하의 톤과 상황만 고르면 AI가 완성합니다. 정식 출시 후 VIP 멤버십에서 이용할 수 있습니다.";
   const VIP_BUTTON_TEXT = "VIP 멤버십 (정식 출시 후 오픈)";
   const VIP_NOTICE = "Worthique VIP 혜택 — AI 매거진 화보 · 인상 전 막차 알림 · 영수증 금고. 정식 출시 후 멤버십에서 이용할 수 있어요.";
   const ITEM_IMAGE_MAX_SIDE = 640;   // 서버로 보내는 제품 사진 크기
@@ -115,7 +148,7 @@
      코디 룩북은 VIP 전용 — 실제 생성은 관리자만, 일반 사용자는 예시 룩북을 봅니다. */
   const MODES = [
     { id: "flatlay", name: "제품 화보", desc: "플랫레이" },
-    { id: "lookbook", name: "코디 룩북", desc: "착용 화보" }
+    { id: "lookbook", name: "코디 룩북", desc: "스트릿 룩북" }
   ];
 
   /* 코디 룩북 — 상의 색감 톤 */
@@ -148,7 +181,7 @@
   /* 코디 룩북 — 담을 제품은 1~4점 (제품 화보는 2~5점) */
   const ITEM_RANGE = {
     flatlay: { min: 2, max: 5 },
-    lookbook: { min: 1, max: 4 }
+    lookbook: { min: 0, max: 2 }   // 코디 룩북 — 제품은 선택(0~2점), 코디 검색어에만 쓰임
   };
 
   /* ================================================================ 상태 */
@@ -238,7 +271,6 @@
   }
 
   function sampleSrc(mood) {
-    if (isLookbook()) return SCRIPT_DIR + LOOKBOOK_SAMPLE;
     return SCRIPT_DIR + (SAMPLES[mood] || SAMPLES.silk);
   }
 
@@ -309,6 +341,83 @@
 
   function occasionOf(id) {
     return OCCASIONS.find((o) => o.id === id) || OCCASIONS[0];
+  }
+
+  /* ---- 무료 룩북 정렬 ----------------------------------------------------
+     상의 톤 일치 100 · 하의 톤 일치 100 · 상황 일치 60,
+     같은 계열(아이보리↔베이지, 블랙↔그레이 …)은 18 을 더해 가까운 순서를 만듭니다.
+     점수가 같을 때는 고른 조합마다 조금씩 다른 순서가 되도록 고정된 회전값을 씁니다. */
+  const TOP_FAMILY = { ivory: "light", beige: "light", black: "dark", silver: "neutral", pastel: "cool" };
+  const BOTTOM_FAMILY = { ivory: "light", beige: "light", black: "dark", denim: "blue", grey: "neutral" };
+
+  function lookSalt() {
+    const s = settings.topTone + "|" + settings.bottomTone + "|" + settings.occasion;
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return h % LOOKBOOKS.length;
+  }
+
+  function rankedLookbooks() {
+    const topFam = TOP_FAMILY[settings.topTone];
+    const bottomFam = BOTTOM_FAMILY[settings.bottomTone];
+    const salt = lookSalt();
+    return LOOKBOOKS.map((lk, i) => {
+      let score = 0;
+      if (lk.top.indexOf(settings.topTone) >= 0) score += 100;
+      else if (lk.top.some((t) => TOP_FAMILY[t] === topFam)) score += 18;
+      if (lk.bottom.indexOf(settings.bottomTone) >= 0) score += 100;
+      else if (lk.bottom.some((b) => BOTTOM_FAMILY[b] === bottomFam)) score += 18;
+      if (lk.occ.indexOf(settings.occasion) >= 0) score += 60;
+      return { lk, score, tie: (i - salt + LOOKBOOKS.length) % LOOKBOOKS.length };
+    }).sort((a, b) => b.score - a.score || a.tie - b.tie).map((x) => x.lk);
+  }
+
+  function freeLookbookUrl(lk) {
+    return SCRIPT_DIR + FREE_LOOKBOOK_DIR + lk.file;
+  }
+
+  /* 무료 섹션 — 고른 톤·상황에 맞춘 9장을 3×3 으로 다시 그립니다. */
+  function renderFree() {
+    if (!ui.el.secFree) return;
+    ui.el.secFree.hidden = !isLookbook();
+    if (!isLookbook()) return;
+
+    const ranked = rankedLookbooks().slice(0, FREE_LOOKBOOK_SLOTS);
+    if (ui.el.freeCount) ui.el.freeCount.textContent = "(" + ranked.length + ")";
+    if (ui.el.freeTags) {
+      ui.el.freeTags.textContent = [
+        toneName(TOP_TONES, settings.topTone),
+        toneName(BOTTOM_TONES, settings.bottomTone),
+        occasionOf(settings.occasion).name
+      ].filter(Boolean).join(" · ");
+    }
+    if (ui.el.freeGrid) {
+      ui.el.freeGrid.innerHTML = ranked.map((lk) => `
+        <button type="button" class="sr-free-item" data-lb="${escHtml(lk.id)}"
+          aria-label="${escHtml(lk.alt)} — 크게 보기">
+          <img src="${escHtml(freeLookbookUrl(lk))}" alt="${escHtml(lk.alt)}"
+            loading="lazy" decoding="async" />
+        </button>`).join("");
+    }
+  }
+
+  /* 무료 룩북 크게 보기 — 라이트박스 */
+  function openLightbox(id) {
+    const lk = LOOKBOOKS.find((x) => x.id === id);
+    if (!lk || !ui.el.lightbox) return;
+    ui.el.lbImg.src = freeLookbookUrl(lk);
+    ui.el.lbImg.alt = lk.alt;
+    if (ui.el.lbCap) ui.el.lbCap.textContent = lk.alt;
+    ui.el.lightbox.hidden = false;
+    document.body.classList.add("sr-lb-open");
+    try { ui.el.lbClose.focus({ preventScroll: true }); } catch (e) { /* 무시 */ }
+  }
+
+  function closeLightbox() {
+    if (!ui.el.lightbox || ui.el.lightbox.hidden) return;
+    ui.el.lightbox.hidden = true;
+    document.body.classList.remove("sr-lb-open");
+    if (ui.el.lbImg) ui.el.lbImg.removeAttribute("src");
   }
 
   function limitCount() {
@@ -922,6 +1031,8 @@
 
   async function renderStage() {
     if (!ui.canvas) return;
+    /* 코디 룩북 — AI 캔버스가 없는 무료 스트릿 룩북 화면입니다. */
+    if (isLookbook()) { syncPinLink(); return; }
     const seq = ++ui.renderSeq;
     const size = SIZES[settings.ratio] || SIZES.feed;
     const vip = !isAdmin();
@@ -994,7 +1105,7 @@
     const all = vaultItems();
     if (!Array.isArray(settings.order)) {
       if (!all.length) return false;
-      settings.order = all.slice(0, 3).map((it) => it.id);
+      settings.order = isLookbook() ? [] : all.slice(0, 3).map((it) => it.id);
       saveSettings();
       return true;
     }
@@ -1016,6 +1127,20 @@
         </div>
       </div>
 
+      <section class="sr-sec sr-sec-mode" id="srSecMode">
+        <div class="sr-sec-head">
+          <span class="sr-sec-title">화보 종류</span>
+          <span class="sr-sec-sub" id="srModeSub">제품만 담은 플랫레이</span>
+        </div>
+        <div class="sr-mode-tabs" id="srModes" role="tablist" aria-label="화보 종류">
+          ${MODES.map((m) => `
+            <button type="button" class="sr-mode-tab" data-mode="${m.id}" role="tab" aria-selected="false">
+              <span class="sr-mode-name">${escHtml(m.name)}</span>
+              <span class="sr-mode-desc">${escHtml(m.desc)}</span>
+            </button>`).join("")}
+        </div>
+      </section>
+
       <div class="sr-stage" id="srStage">
         <div class="sr-stage-inner">
           <canvas id="srCanvas" width="1080" height="1350" aria-label="AI 화보 미리보기"></canvas>
@@ -1034,20 +1159,6 @@
       </div>
 
       <div class="sr-body" id="srBody">
-        <section class="sr-sec sr-sec-mode" id="srSecMode">
-          <div class="sr-sec-head">
-            <span class="sr-sec-title">화보 종류</span>
-            <span class="sr-sec-sub" id="srModeSub">제품만 담은 플랫레이</span>
-          </div>
-          <div class="sr-mode-tabs" id="srModes" role="tablist" aria-label="화보 종류">
-            ${MODES.map((m) => `
-              <button type="button" class="sr-mode-tab" data-mode="${m.id}" role="tab" aria-selected="false">
-                <span class="sr-mode-name">${escHtml(m.name)}</span>
-                <span class="sr-mode-desc">${escHtml(m.desc)}</span>
-              </button>`).join("")}
-          </div>
-        </section>
-
         <section class="sr-vip-card" id="srVipCard" hidden>
           <div class="sr-vip-title">Worthique <em>VIP</em></div>
           <p class="sr-vip-text" id="srVipText">${VIP_CARD_TEXT}</p>
@@ -1083,6 +1194,31 @@
           </div>
         </section>
 
+        <section class="sr-sec sr-sec-free" id="srSecFree" hidden>
+          <div class="sr-sec-head">
+            <span class="sr-sec-title">추천 스트릿 룩북 <em id="srFreeCount">(9)</em></span>
+            <span class="sr-sec-sub">무료 · 앱에서 바로</span>
+          </div>
+          <p class="sr-free-tags" id="srFreeTags"></p>
+          <div class="sr-free-grid" id="srFreeGrid" data-no-swipe></div>
+          <p class="sr-free-desc">마음에 드는 사진을 탭하면 크게 볼 수 있어요.</p>
+        </section>
+
+        <section class="sr-sec" id="srSecSizes">
+          <div class="sr-sec-head"><span class="sr-sec-title">규격</span></div>
+          <div class="sr-seg" id="srSizes"></div>
+        </section>
+
+        <section class="sr-sec" id="srSecItems">
+          <div class="sr-sec-head">
+            <span class="sr-sec-title"><span id="srItemsTitle">담을 제품</span> <em id="srCount">0 / 5</em></span>
+            <span class="sr-sec-sub" id="srItemSub">2~5점</span>
+          </div>
+          <div class="sr-item-grid" id="srItems"></div>
+          <div class="sr-note" id="srNote" hidden></div>
+          <div class="sr-empty" id="srNoItems" hidden>보석함에 등록된 제품이 없어요.<br />먼저 제품을 등록하면 화보에 담을 수 있습니다.</div>
+        </section>
+
         <section class="sr-sec sr-sec-pin" id="srSecPin" hidden>
           <div class="sr-sec-head">
             <span class="sr-sec-title">코디 레퍼런스</span>
@@ -1095,21 +1231,6 @@
           </a>
           <p class="sr-pin-desc">로그인 없이 코디 사진을 바로 볼 수 있어요.</p>
           <p class="sr-pin-hint" id="srPinHint"></p>
-        </section>
-
-        <section class="sr-sec" id="srSecSizes">
-          <div class="sr-sec-head"><span class="sr-sec-title">규격</span></div>
-          <div class="sr-seg" id="srSizes"></div>
-        </section>
-
-        <section class="sr-sec" id="srSecItems">
-          <div class="sr-sec-head">
-            <span class="sr-sec-title">담을 제품 <em id="srCount">0 / 5</em></span>
-            <span class="sr-sec-sub" id="srItemSub">2~5점</span>
-          </div>
-          <div class="sr-item-grid" id="srItems"></div>
-          <div class="sr-note" id="srNote" hidden></div>
-          <div class="sr-empty" id="srNoItems" hidden>보석함에 등록된 제품이 없어요.<br />먼저 제품을 등록하면 화보에 담을 수 있습니다.</div>
         </section>
 
         <section class="sr-sec" id="srSecText">
@@ -1142,6 +1263,13 @@
       <span>이미지를 길게 눌러 <b>사진에 저장</b>을 선택하세요.</span>
       <button class="btn btn-outline btn-sm" id="srFallbackClose" type="button">닫기</button>
     </div>
+  </div>
+  <div class="sr-lb" id="srLightbox" hidden role="dialog" aria-modal="true" aria-label="스트릿 룩북 크게 보기" data-no-swipe>
+    <button class="sr-lb-x" id="srLbClose" type="button" aria-label="닫기">×</button>
+    <figure class="sr-lb-fig">
+      <img id="srLbImg" alt="" />
+      <figcaption class="sr-lb-cap" id="srLbCap"></figcaption>
+    </figure>
   </div>`;
 
   function build() {
@@ -1158,6 +1286,7 @@
     ui.el.canvas = document.getElementById("srCanvas");
     ui.canvas = ui.el.canvas;
     ui.el.stage = document.getElementById("srStage");
+    ui.el.actions = host.querySelector(".sr-actions");
     ui.el.busy = document.getElementById("srBusy");
     ui.el.busyText = document.getElementById("srBusyText");
     ui.el.spec = document.getElementById("srSpec");
@@ -1192,9 +1321,19 @@
     ui.el.itemSub = document.getElementById("srItemSub");
     ui.el.secItems = document.getElementById("srSecItems");
     ui.el.secText = document.getElementById("srSecText");
+    ui.el.secSizes = document.getElementById("srSecSizes");
+    ui.el.itemsTitle = document.getElementById("srItemsTitle");
     ui.el.secPin = document.getElementById("srSecPin");
     ui.el.pin = document.getElementById("srPin");
     ui.el.pinHint = document.getElementById("srPinHint");
+    ui.el.secFree = document.getElementById("srSecFree");
+    ui.el.freeCount = document.getElementById("srFreeCount");
+    ui.el.freeTags = document.getElementById("srFreeTags");
+    ui.el.freeGrid = document.getElementById("srFreeGrid");
+    ui.el.lightbox = document.getElementById("srLightbox");
+    ui.el.lbImg = document.getElementById("srLbImg");
+    ui.el.lbCap = document.getElementById("srLbCap");
+    ui.el.lbClose = document.getElementById("srLbClose");
     ui.el.privacy = document.getElementById("srPrivacy");
     ui.el.fallback = document.getElementById("srFallback");
     ui.el.fallbackImg = document.getElementById("srFallbackImg");
@@ -1209,6 +1348,7 @@
       clearGenerated(isLookbook()
         ? "코디 룩북으로 바뀌었어요. 톤과 상황을 고른 뒤 만들어 보세요."
         : "제품 화보로 바뀌었어요. 무드와 제품을 고른 뒤 만들어 보세요.");
+      closeLightbox();
       paintChips();
       syncModeSections();
       renderItemList();
@@ -1237,27 +1377,33 @@
       if (!btn || settings.topTone === btn.dataset.top) return;
       settings.topTone = btn.dataset.top;
       saveSettings();
-      clearGenerated("상의 톤을 바꿨어요. 새 톤으로 룩북을 만들어 보세요.");
-      paintChips();
-      renderSoon();          // 규격·상황 안내 글자도 바로 맞춥니다
+      afterLookChange("상의 톤을 바꿨어요. 새 톤으로 룩북을 만들어 보세요.");
     });
     ui.el.bottomTones.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-bottom]");
       if (!btn || settings.bottomTone === btn.dataset.bottom) return;
       settings.bottomTone = btn.dataset.bottom;
       saveSettings();
-      clearGenerated("하의 톤을 바꿨어요. 새 톤으로 룩북을 만들어 보세요.");
-      paintChips();
-      renderSoon();          // 규격·상황 안내 글자도 바로 맞춥니다
+      afterLookChange("하의 톤을 바꿨어요. 새 톤으로 룩북을 만들어 보세요.");
     });
     ui.el.occasions.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-occasion]");
       if (!btn || settings.occasion === btn.dataset.occasion) return;
       settings.occasion = btn.dataset.occasion;
       saveSettings();
-      clearGenerated("상황을 바꿨어요. 새 상황으로 룩북을 만들어 보세요.");
-      paintChips();
-      renderSoon();          // 규격·상황 안내 글자도 바로 맞춥니다
+      afterLookChange("상황을 바꿨어요. 새 상황으로 룩북을 만들어 보세요.");
+    });
+
+    /* ---- 무료 룩북 — 탭하면 크게 보기 */
+    ui.el.freeGrid.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-lb]");
+      if (btn) openLightbox(btn.dataset.lb);
+    });
+    ui.el.lightbox.addEventListener("click", (e) => {
+      if (e.target === ui.el.lightbox || e.target === ui.el.lbClose) closeLightbox();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && ui.el.lightbox && !ui.el.lightbox.hidden) closeLightbox();
     });
 
     /* ---- 무드 */
@@ -1394,19 +1540,33 @@
     if (!ui.el.secMoods) return;
     const vip = !isAdmin();
     const lookbook = isLookbook();
+
+    /* `코디 룩북` — AI 생성 없이 무료 스트릿 룩북만. 미리보기 캔버스·생성 버튼·
+       VIP 잠금 카드/배지·규격은 모두 숨깁니다. */
+    if (ui.el.stage) ui.el.stage.hidden = lookbook;
+    if (ui.el.actions) ui.el.actions.hidden = lookbook;
+    if (ui.el.vipCard) ui.el.vipCard.hidden = !vip || lookbook;
+    if (ui.el.vipBadge) ui.el.vipBadge.hidden = !vip || lookbook;
+
     ui.el.secMoods.hidden = lookbook;
-    ui.el.looks.hidden = vip || !lookbook;
-    /* 하단 문구는 `제품 화보` 탭에서만. 코디 룩북은 로고·문구 없이 사진 그대로입니다. */
-    ui.el.secText.hidden = vip || lookbook;
+    /* 코디 톤·상황은 무료 스트릿 룩북을 고르는 기준 — 누구나 고를 수 있습니다. */
+    ui.el.looks.hidden = !lookbook;
     if (ui.el.secPin) ui.el.secPin.hidden = !lookbook;
-    ui.el.modeSub.textContent = lookbook ? "내 명품을 착용한 스트릿 룩북" : "제품만 담은 플랫레이";
-    if (ui.el.vipText) {
-      ui.el.vipText.textContent = lookbook ? LOOKBOOK_VIP_CARD_TEXT : VIP_CARD_TEXT;
-    }
+    if (ui.el.secSizes) ui.el.secSizes.hidden = lookbook;
+    /* 제품 고르기 — 코디 룩북에서는 선택(브랜드가 검색어에 들어감) */
+    if (ui.el.secItems) ui.el.secItems.hidden = vip && !lookbook;
+    /* 하단 문구·사진 안내는 `제품 화보`(관리자)에서만. */
+    ui.el.secText.hidden = vip || lookbook;
+    if (ui.el.privacy) ui.el.privacy.hidden = vip || lookbook;
+
+    ui.el.modeSub.textContent = lookbook ? "무료 스트릿 룩북 9장" : "제품만 담은 플랫레이";
+    if (ui.el.vipText) ui.el.vipText.textContent = VIP_CARD_TEXT;
+    if (ui.el.itemsTitle) ui.el.itemsTitle.textContent = lookbook ? "코디에 담을 제품" : "담을 제품";
     if (ui.el.itemSub) {
-      const r = itemRange();
-      ui.el.itemSub.textContent = r.min + "~" + r.max + "점";
+      ui.el.itemSub.textContent = lookbook ? "선택 · 0~2점" : "2~5점";
     }
+
+    renderFree();
     syncPinLink();
   }
 
@@ -1436,6 +1596,14 @@
 
   function syncActionButtons() {
     if (!ui.el.gen) return;
+    if (isLookbook()) {          // 무료 룩북 화면에는 생성·저장·공유가 없습니다
+      ui.el.gen.hidden = true;
+      ui.el.save.hidden = true;
+      ui.el.share.hidden = true;
+      if (ui.el.vipBtn) ui.el.vipBtn.hidden = true;
+      if (ui.el.retry) ui.el.retry.hidden = true;
+      return;
+    }
     const vip = !isAdmin();
     if (ui.el.vipBadge) ui.el.vipBadge.hidden = !vip;
     if (ui.el.vipBtn) ui.el.vipBtn.hidden = !vip;
@@ -1485,7 +1653,7 @@
     if (!ui.el.items) return;
     const all = vaultItems();
     const maxItems = itemRange().max;
-    if (!Array.isArray(settings.order)) settings.order = all.slice(0, 3).map((it) => it.id);
+    if (!Array.isArray(settings.order)) settings.order = isLookbook() ? [] : all.slice(0, 3).map((it) => it.id);
     const chosen = settings.order.filter((id) => all.some((it) => it.id === id)).slice(0, maxItems);
     settings.order = chosen;
 
@@ -1507,9 +1675,17 @@
     }).join("");
 
     ui.el.noItems.hidden = all.length > 0;
+    if (all.length === 0 && ui.el.noItems) {
+      ui.el.noItems.innerHTML = isLookbook()
+        ? "보석함에 등록된 제품이 없어요.<br />제품을 등록하면 브랜드가 코디 검색어에 들어가요."
+        : "보석함에 등록된 제품이 없어요.<br />먼저 제품을 등록하면 화보에 담을 수 있습니다.";
+    }
 
     /* 담은 제품 중 사진이 없는 것이 있으면, 화보에서 어떻게 그려지는지 한 줄로 알립니다. */
-    if (ui.el.note) {
+    if (ui.el.note && isLookbook()) {
+      ui.el.note.hidden = true;
+      ui.el.note.textContent = "";
+    } else if (ui.el.note) {
       const noPhoto = chosen.filter((id) => {
         const it = all.find((x) => x.id === id);
         return it && !thumbUrl(it);
@@ -1533,6 +1709,16 @@
     ui.generated = null;
     if (message) toast(message);
     renderSoon();
+  }
+
+  /* 코디 톤·상황을 바꿨을 때 — 관리자는 기존 AI 룩북을 비우고,
+     모두의 무료 룩북 9장과 구글 레퍼런스를 바로 다시 그립니다. */
+  function afterLookChange(message) {
+    if (isAdmin()) clearGenerated(message);
+    paintChips();
+    syncPinLink();
+    renderFree();
+    renderSoon();          // 규격·상황 안내 글자도 바로 맞춥니다
   }
 
   /* ============================================================== 생성 */
@@ -1567,6 +1753,7 @@
 
   async function generate() {
     if (ui.busy) return;
+    if (isLookbook()) return;          // 코디 룩북은 AI 생성 없이 무료 룩북으로
     if (!isAdmin()) { showVipNotice(); return; }
     const picked = selectedItems();
     const range = itemRange();
@@ -1831,7 +2018,6 @@
     if (!isAdmin()) {
       /* 예시 화보를 미리 받아 두면 무드를 바꿀 때 바로 바뀝니다. */
       MOODS.forEach((m) => { loadImage(sampleSrc(m.id)); });
-      loadImage(SCRIPT_DIR + LOOKBOOK_SAMPLE);
       recheckAdminSoon();
     }
 

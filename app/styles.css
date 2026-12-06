@@ -1880,7 +1880,14 @@ body.sr-lock { overflow: hidden; }
   color: var(--text-muted);
 }
 
-/* 화보 종류 — 제품 화보 / 코디 룩북 */
+/* 화보 종류 — 제품 화보 / 코디 룩북 (미리보기 위, 헤더 바로 아래) */
+.sr-sec-mode {
+  padding: 2px 2px 10px;
+  border-top: 0;
+  margin-top: 0;
+}
+.sr-stage[hidden],
+.sr-actions[hidden] { display: none !important; }
 .sr-mode-tabs {
   display: flex;
   gap: 4px;
@@ -2070,6 +2077,105 @@ body.sr-lock { overflow: hidden; }
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
+
+/* 무료 스트릿 룩북 — 고른 톤·상황에 맞춘 9장을 3×3 으로 앱 안에서 바로 */
+.sr-free-tags {
+  margin: 2px 0 9px;
+  font-size: 10.5px;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+  color: var(--gold-dark);
+}
+.sr-free-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.sr-free-item {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg-soft);
+  aspect-ratio: 4 / 5;
+  cursor: zoom-in;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.sr-free-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.sr-free-item:active { transform: scale(0.975); }
+.sr-free-item:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.sr-free-desc {
+  margin: 8px 2px 0;
+  font-size: 10.5px;
+  letter-spacing: -0.01em;
+  color: var(--text-muted);
+}
+
+/* 무료 룩북 크게 보기 — 라이트박스 */
+body.sr-lb-open { overflow: hidden; }
+.sr-lb {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 44px 16px 28px;
+  background: rgba(10, 9, 8, 0.95);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.sr-lb[hidden] { display: none; }
+.sr-lb-fig {
+  margin: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.sr-lb-fig img {
+  display: block;
+  max-width: min(94vw, 460px);
+  max-height: 76vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.sr-lb-cap {
+  max-width: 88vw;
+  font-size: 11.5px;
+  letter-spacing: -0.01em;
+  line-height: 1.45;
+  text-align: center;
+  color: rgba(246, 239, 226, 0.8);
+}
+.sr-lb-x {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: 14px;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid rgba(246, 239, 226, 0.28);
+  border-radius: 50%;
+  background: rgba(20, 18, 16, 0.55);
+  color: #F6EFE2;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sr-lb-x:active { transform: scale(0.94); }
+.sr-lb-x:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* 제품 선택 */
 .sr-item-grid {
@@ -2294,6 +2400,7 @@ body.sr-lock .toast { bottom: calc(84px + env(safe-area-inset-bottom)); z-index:
   box-shadow: none;
 }
 .sr-sheet-tab .sr-head { padding: 2px 2px 10px; }
+.sr-sheet-tab .sr-sec-mode { padding: 0 2px 8px; }
 .sr-sheet-tab .sr-stage { padding: 0 0 10px; }
 .sr-sheet-tab #srCanvas { max-height: 46vh; }
 .sr-sheet-tab .sr-body {
