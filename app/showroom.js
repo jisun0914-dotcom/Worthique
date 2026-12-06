@@ -360,7 +360,7 @@
     toast._timer = setTimeout(() => t.classList.remove("show"), 2800);
   }
 
-  /* 쇼룸 탭이 화면에 떠 있는지 */
+  /* 룩북 탭이 화면에 떠 있는지 */
   function isVisible() {
     const pane = document.getElementById("tab-showroom");
     return !!(pane && pane.classList.contains("active"));
