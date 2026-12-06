@@ -627,7 +627,7 @@
         <div class="sr-head-l">
           <div class="sr-eyebrow">Styling Lookbook</div>
           <h3 class="sr-head-title">코디 룩북</h3>
-          <p class="sr-head-sub">내 명품에 어울리는 스트릿 코디 아홉 가지</p>
+          <p class="sr-head-sub">내 명품에 어울리는 스트릿 코디</p>
         </div>
       </div>
 
@@ -635,7 +635,6 @@
         <section class="sr-sec" id="srSecTone">
           <div class="sr-sec-head">
             <span class="sr-sec-title">코디 톤</span>
-            <span class="sr-sec-sub">의상 색감과 상황을 고릅니다</span>
           </div>
 
           <div class="sr-tone-block">
