@@ -621,11 +621,10 @@
   /* =============================================================== UI 구축 */
   const MARKUP = `
   <div class="sr-backdrop sr-tab-root" id="srRoot">
-    <div class="sr-sheet sr-sheet-tab" role="region" aria-label="코디 룩북">
+    <div class="sr-sheet sr-sheet-tab" role="region" aria-label="Style Lookbook">
       <div class="sr-head">
         <div class="sr-head-l">
-          <div class="sr-eyebrow">Styling Lookbook</div>
-          <h3 class="sr-head-title">코디 룩북</h3>
+          <h3 class="sr-head-title sr-head-title-en">Style Lookbook</h3>
           <p class="sr-head-sub">내 명품에 어울리는 스트릿 코디</p>
         </div>
       </div>

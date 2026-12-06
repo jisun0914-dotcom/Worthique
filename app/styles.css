@@ -1524,21 +1524,21 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   box-shadow: none;
 }
 
-.sr-head { padding: 2px 2px 14px; }
-.sr-eyebrow {
-  font-family: var(--font-serif);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  color: var(--gold-dark);
-  text-transform: uppercase;
-}
+.sr-head { padding: 4px 2px 14px; }
 .sr-head-title {
-  margin: 3px 0 0;
+  margin: 0;
   font-size: 17px;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--text);
+}
+/* 룩북 제목은 영문 세리프 — "Style Lookbook" */
+.sr-head-title-en {
+  font-family: var(--font-serif);
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
 }
 .sr-head-sub {
   margin: 5px 0 0;
