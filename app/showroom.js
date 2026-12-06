@@ -678,7 +678,6 @@
         <section class="sr-sec sr-sec-pin" id="srSecPin">
           <div class="sr-sec-head">
             <span class="sr-sec-title">코디 레퍼런스</span>
-            <span class="sr-sec-sub">무료 · 새 탭</span>
           </div>
           <a class="sr-pin" id="srPin" href="https://www.google.com/search?tbm=isch" target="_blank" rel="noopener noreferrer">
             <span class="sr-pin-ico" aria-hidden="true">🔍</span>
