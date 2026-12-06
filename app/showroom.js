@@ -6,13 +6,15 @@
  * 앱은 그 위에 얇은 골드/화이트 워드마크와 문구를 Canvas 로 얹어 저장·공유합니다.
  *
  *  · 진입   : 보석함 상단 `쇼룸` 버튼 (index.html)
- *  · 종류   : 제품 화보(플랫레이) / 코디 룩북(VIP — 내 명품을 착용한 매거진 룩북)
+ *  · 종류   : 제품 화보(플랫레이) / 코디 룩북(VIP — 내 명품을 착용한 유럽 스트릿 에디토리얼 룩북)
  *  · 무드   : 샴페인 실크 / 화이트 대리석 / 블랙 벨벳 / 웜 스튜디오   (제품 화보)
  *  · 코디   : 상의·하의 색감 톤 + 상황(출근룩/데이트/하객룩/모임·디너/주말 캐주얼) (코디 룩북)
  *  · 규격   : 피드·쓰레드 1080×1350 / 스토리 1080×1920
- *  · 표시   : 위쪽에는 문구 없이 사진만. 아래쪽 두 줄(기본값 — 큰 필기체 `Worthique`,
+ *  · 표시   : 제품 화보 — 위쪽에는 문구 없이 사진만. 아래쪽 두 줄(기본값 — 큰 필기체 `Worthique`,
  *             작은 이탤릭 세리프 `Beyond Luxury, Into Assets.`)을 사용자가 고쳐 쓸 수 있습니다.
+ *             코디 룩북 — 워드마크·문구·아래 페이드 없이 순수 풀블리드 화보 사진 그대로.
  *             가격은 화보에 넣지 않습니다(기본 비공개).
+ *  · 레퍼런스: 코디 룩북에서는 고른 제품·톤으로 핀터레스트 검색을 새 탭에 열어 줍니다(무료).
  *  · 비용   : 이 기기 기준 하루 3회(관리자 10회) 생성. 남은 횟수를 화면에 표시.
  *  · VIP    : 일반 사용자에게는 **예시 화보**(samples/)만 보여 주고, 실제 생성은
  *             관리자(state.isAdmin === true)에게만 열려 있습니다. 코디 룩북 탭은
@@ -156,8 +158,8 @@
     subtitle: LINE2_DEFAULT,
     mood: "silk",
     topTone: "ivory",       // 코디 룩북 — 상의 색감
-    bottomTone: "black",    // 코디 룩북 — 하의 색감
-    occasion: "guest",      // 코디 룩북 — 상황
+    bottomTone: "denim",    // 코디 룩북 — 하의 색감 (예시 룩북과 같은 톤)
+    occasion: "weekend",    // 코디 룩북 — 상황
     ratio: "feed",
     order: null            // 담은 제품 id (null = 아직 고르지 않음 → 앞의 3점)
   };
@@ -240,6 +242,58 @@
 
   function itemRange() {
     return ITEM_RANGE[isLookbook() ? "lookbook" : "flatlay"];
+  }
+
+  /* ---- 코디 레퍼런스 (핀터레스트) ---------------------------------------
+     외국인 스트릿 룩북을 앱 안으로 긁어오지 않습니다 (저작권·초상권 문제 없음).
+     고른 제품 브랜드 영문명 + 상하의 색감 + 상황 + 스트릿 룩북 키워드로
+     핀터레스트 검색 페이지만 새 탭으로 열어 줍니다. */
+  const TOP_TONE_EN = {
+    ivory: "ivory knit", black: "black top", beige: "beige knit",
+    silver: "grey top", pastel: "pastel blouse"
+  };
+  const BOTTOM_TONE_EN = {
+    black: "black trousers", denim: "blue jeans", ivory: "ivory trousers",
+    beige: "beige trousers", grey: "grey trousers"
+  };
+  const OCCASION_EN = {
+    office: "office outfit", date: "date night outfit", guest: "wedding guest outfit",
+    dinner: "dinner outfit", weekend: "casual outfit"
+  };
+
+  /* 브랜드 한글명 → 영문명 (brands.js 의 목록). 목록에 없는 한글 브랜드는 건너뜁니다. */
+  function brandEn(b) {
+    const s = String(b || "").trim();
+    if (!s) return "";
+    const list = Array.isArray(window.WORTHIQUE_BRANDS) ? window.WORTHIQUE_BRANDS : [];
+    const hit = list.find((x) => x && (x.name === s || String(x.en || "").toLowerCase() === s.toLowerCase()));
+    if (hit) return String(hit.en || "");
+    return hasHangul(s) ? "" : s;
+  }
+
+  function pinKeywords() {
+    const brands = [];
+    selectedItems().forEach((it) => {
+      const en = brandEn(it.brand);
+      if (en && brands.indexOf(en) < 0 && brands.length < 2) brands.push(en);
+    });
+    const words = brands.concat([
+      TOP_TONE_EN[settings.topTone] || "",
+      BOTTOM_TONE_EN[settings.bottomTone] || "",
+      OCCASION_EN[settings.occasion] || "",
+      "street style lookbook"
+    ]).filter(Boolean);
+    return words;
+  }
+
+  function pinterestUrl() {
+    return "https://www.pinterest.com/search/pins/?q=" + encodeURIComponent(pinKeywords().join(" "));
+  }
+
+  function syncPinLink() {
+    if (!ui.el.pin) return;
+    ui.el.pin.href = pinterestUrl();
+    if (ui.el.pinHint) ui.el.pinHint.textContent = pinKeywords().join(" · ");
   }
 
   function toneName(list, id) {
@@ -730,34 +784,24 @@
 
   function drawOverlayText(ctx, W, H, size) {
     const isStory = H > 1500;
-    const lookbook = isLookbook();
+
+    /* 코디 룩북 — 사진 위에 워드마크·문구·아래쪽 페이드를 하나도 얹지 않습니다.
+       순수 풀블리드(full-bleed) 화보 사진 그대로 화면에 보이고 그대로 저장됩니다.
+       (2026-12-06 지선님 지시 — "아래 로고는 안 들어가도 되고") */
+    if (isLookbook()) return size;
+
     const line1 = fixBrandSpelling(String(settings.title || "").trim());
     const line2 = String(settings.subtitle || "").trim();
     if (!line1 && !line2) return size;
 
-    /* ---- 아래쪽: 두 줄 문구 ---- */
-    const bottomH = Math.round(H * (lookbook ? 0.18 : 0.16));
+    /* ---- 아래쪽: 두 줄 문구 (제품 화보 전용) ---- */
+    const bottomH = Math.round(H * 0.16);
     const lumBottom = regionLuminance(ctx, W * 0.08, H - bottomH, W * 0.84, bottomH * 0.92);
-    let light = lumBottom < 0.46;
-    let ink = light ? WHITE_INK : DARK_INK;
-    let soft = light ? "rgba(247,243,234,0.86)" : "rgba(26,22,17,0.72)";
+    const light = lumBottom < 0.46;
+    const ink = light ? WHITE_INK : DARK_INK;
+    const soft = light ? "rgba(247,243,234,0.86)" : "rgba(26,22,17,0.72)";
 
-    /* 코디 룩북 — 사람이 서 있는 사진이라 발·가방 그림자가 글자 뒤로 지나갑니다.
-       매거진 페이지처럼 아래쪽을 아이보리 종이빛으로 부드럽게 페이드시켜 두고,
-       그 위에 두 줄을 얹습니다. 어떤 사진이 와도 글자가 읽힙니다. */
-    if (lookbook) {
-      const bandTop = H - bottomH * (isStory ? 1.75 : 1.55);
-      const fade = ctx.createLinearGradient(0, bandTop, 0, H);
-      fade.addColorStop(0, "rgba(247,243,234,0)");
-      fade.addColorStop(0.46, "rgba(247,243,234,0.62)");
-      fade.addColorStop(0.78, "rgba(247,243,234,0.92)");
-      fade.addColorStop(1, "rgba(247,243,234,0.98)");
-      ctx.fillStyle = fade;
-      ctx.fillRect(0, bandTop, W, H - bandTop);
-      light = false;
-      ink = DARK_INK;
-      soft = "rgba(26,22,17,0.72)";
-    } else if (light && lumBottom > 0.30) {
+    if (light && lumBottom > 0.30) {
       const scrim = ctx.createLinearGradient(0, H - bottomH * 1.9, 0, H);
       scrim.addColorStop(0, "rgba(0,0,0,0)");
       scrim.addColorStop(1, "rgba(0,0,0,0.34)");
@@ -827,7 +871,15 @@
       size: isStory ? 18 : 17, weight: 400, family: KR_SERIF, spacing: 3.2, color: pal.gold, align: "center", maxW: W - 240
     });
 
-    /* 아래 — 실제 화보와 같은 자리의 두 줄 문구 */
+    /* 코디 룩북 — 아래 로고·문구 없이 사진 그대로 저장된다는 한 줄 안내만. */
+    if (lookbook) {
+      drawTracked(ctx, "글자·로고 없이 사진 그대로 저장", W / 2, midY + (isStory ? 200 : 180), {
+        size: isStory ? 16 : 15, weight: 400, family: KR_SERIF, spacing: 2.4, color: pal.sub, align: "center", maxW: W - 240
+      });
+      return;
+    }
+
+    /* 아래 — 실제 화보와 같은 자리의 두 줄 문구 (제품 화보 전용) */
     const ruleY = H - (isStory ? 312 : 264);
     const line1Y = H - (isStory ? 226 : 184);
     const line2Y = H - (isStory ? 138 : 106);
@@ -910,6 +962,7 @@
       ui.el.spec.textContent = size.spec + " · " +
         (isLookbook() ? occasionOf(settings.occasion).name + " 룩북" : moodOf(settings.mood).name);
     }
+    syncPinLink();
     const hasGen = !!(ui.generated && ui.generated.img);
     if (ui.el.stageHint) {
       ui.el.stageHint.hidden = vip || hasGen;
@@ -1025,6 +1078,19 @@
           </div>
         </section>
 
+        <section class="sr-sec sr-sec-pin" id="srSecPin" hidden>
+          <div class="sr-sec-head">
+            <span class="sr-sec-title">코디 레퍼런스</span>
+            <span class="sr-sec-sub">무료 · 새 탭</span>
+          </div>
+          <a class="sr-pin" id="srPin" href="https://www.pinterest.com/" target="_blank" rel="noopener noreferrer">
+            <span class="sr-pin-ico" aria-hidden="true">🔍</span>
+            <span class="sr-pin-text">핀터레스트에서 이 코디 찾아보기</span>
+            <span class="sr-pin-ext" aria-hidden="true">↗</span>
+          </a>
+          <p class="sr-pin-hint" id="srPinHint"></p>
+        </section>
+
         <section class="sr-sec" id="srSecSizes">
           <div class="sr-sec-head"><span class="sr-sec-title">규격</span></div>
           <div class="sr-seg" id="srSizes"></div>
@@ -1117,6 +1183,9 @@
     ui.el.itemSub = document.getElementById("srItemSub");
     ui.el.secItems = document.getElementById("srSecItems");
     ui.el.secText = document.getElementById("srSecText");
+    ui.el.secPin = document.getElementById("srSecPin");
+    ui.el.pin = document.getElementById("srPin");
+    ui.el.pinHint = document.getElementById("srPinHint");
     ui.el.privacy = document.getElementById("srPrivacy");
     ui.el.fallback = document.getElementById("srFallback");
     ui.el.fallbackImg = document.getElementById("srFallbackImg");
@@ -1325,7 +1394,10 @@
     const lookbook = isLookbook();
     ui.el.secMoods.hidden = lookbook;
     ui.el.looks.hidden = vip || !lookbook;
-    ui.el.modeSub.textContent = lookbook ? "내 명품을 착용한 룩북" : "제품만 담은 플랫레이";
+    /* 하단 문구는 `제품 화보` 탭에서만. 코디 룩북은 로고·문구 없이 사진 그대로입니다. */
+    ui.el.secText.hidden = vip || lookbook;
+    if (ui.el.secPin) ui.el.secPin.hidden = !lookbook;
+    ui.el.modeSub.textContent = lookbook ? "내 명품을 착용한 스트릿 룩북" : "제품만 담은 플랫레이";
     if (ui.el.vipText) {
       ui.el.vipText.textContent = lookbook ? LOOKBOOK_VIP_CARD_TEXT : VIP_CARD_TEXT;
     }
@@ -1333,6 +1405,7 @@
       const r = itemRange();
       ui.el.itemSub.textContent = r.min + "~" + r.max + "점";
     }
+    syncPinLink();
   }
 
   function paintLimit() {
@@ -1350,7 +1423,6 @@
     ui.el.modal.classList.toggle("is-vip", vip);
     if (ui.el.vipCard) ui.el.vipCard.hidden = !vip;
     if (ui.el.secItems) ui.el.secItems.hidden = vip;
-    if (ui.el.secText) ui.el.secText.hidden = vip;
     if (ui.el.privacy) ui.el.privacy.hidden = vip;
     syncModeSections();
     syncActionButtons();

@@ -2029,6 +2029,41 @@ body.sr-lock { overflow: hidden; }
   font-variant-numeric: tabular-nums;
 }
 
+/* 코디 레퍼런스 — 핀터레스트에서 같은 톤의 스트릿 룩북 찾기 (무료 · 새 탭) */
+.sr-pin {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--gold-tint);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  text-decoration: none;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+.sr-pin:hover { border-color: var(--gold); }
+.sr-pin:active { transform: scale(0.985); }
+.sr-pin:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.sr-pin-ico { flex: 0 0 auto; font-size: 13px; line-height: 1; }
+.sr-pin-text { flex: 1 1 auto; }
+.sr-pin-ext { flex: 0 0 auto; font-size: 12px; color: var(--gold-dark); }
+.sr-pin-hint {
+  margin: 7px 2px 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
 /* 제품 선택 */
 .sr-item-grid {
   display: grid;

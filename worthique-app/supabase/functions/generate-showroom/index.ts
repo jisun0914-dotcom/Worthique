@@ -23,8 +23,9 @@
  *   · items 는 flatlay 2~5점 · lookbook 1~4점. image 는 data URL · 순수 base64 · https URL 모두 받습니다.
  *   · image 는 선택입니다. 사진 없이 브랜드·이름만 보낸 제품은 모델이 그 명품
  *     모델의 실제 모습(형태·소재·금속·비율·시그니처 디테일)을 알고 그려 넣습니다.
- *   · lookbook 은 고른 제품을 실제로 착용·소지한 모델의 매거진 에디토리얼 화보 1장입니다.
- *     상의·하의 색감 톤과 상황(occasion)에 맞춰 의상을 스타일링합니다.
+ *   · lookbook 은 고른 제품을 실제로 착용·소지한 유럽 여성 모델의 35mm 스트릿 에디토리얼 화보 1장입니다.
+ *     상의·하의 색감 톤과 상황(occasion)에 맞춰 의상을 스타일링하고, 걷거나 기대선 자연스러운 포즈로 그립니다.
+ *     사진 위에 얹는 워드마크·문구·페이드는 없습니다 — 순수 풀블리드 화보 그대로입니다.
  *
  * 응답
  *   { ok: true, image: "data:image/jpeg;base64,...", mimeType: "image/jpeg",
@@ -296,7 +297,8 @@ function buildFlatlayPrompt(items: PreparedItem[], moodKey: string, aspect: stri
   ].join("\n");
 }
 
-/* 코디 룩북 — 고른 명품을 실제로 착용한 모델의 매거진 에디토리얼 화보.
+/* 코디 룩북 — 고른 명품을 실제로 착용한 유럽 여성 모델의 스트릿 에디토리얼 화보.
+   (자연광·유럽 골목/카페 앞 또는 내추럴 패브릭 스튜디오, 35mm 필름 스트릿 스냅 감성)
    사진이 있는 제품은 참고 이미지 순서(reference photo 1..n)와 짝을 짓고,
    사진이 없는 제품은 브랜드·이름으로 실제 제품을 묘사하게 합니다. */
 function buildLookbookPrompt(
@@ -348,7 +350,7 @@ function buildLookbookPrompt(
   }
 
   return [
-    "Create ONE photorealistic luxury fashion magazine editorial photograph — a styling lookbook image for a private collector.",
+    "Create ONE photorealistic street-style fashion editorial photograph — a candid magazine lookbook image of a real woman wearing a private collector's luxury pieces.",
     "",
     `The ${items.length} pieces below belong to the collector and are the reason for this photograph. They must all appear in the image, actually worn or carried by the model, and must be the sharp, clearly readable focus of the picture. Do not add any handbag, watch or jewellery other than these — no extra accessories of the same kind.`,
     "",
@@ -356,24 +358,29 @@ function buildLookbookPrompt(
     ...lines,
     "",
     ...sections,
-    "[The model and the styling]",
-    "One adult woman model, a generic professional fashion model (not a celebrity and not a likeness of any real known person), standing in a relaxed three-quarter or full-length pose, turned slightly toward the camera, natural expression.",
-    `Build the complete outfit around the collector's pieces: the top in ${top.en}, the bottom in ${bottom.en}, styled for a ${occasion.label} (${occasion.look}). The clothing is elegant, well-fitted and expensive-looking, in fine fabrics — tweed, cashmere, silk, wool crepe, crisp cotton — and it exists only to frame the collector's pieces, never to compete with them.`,
-    "Wear the pieces the way they are really worn: the bag carried in the hand or on the shoulder with its strap falling naturally, the watch on the wrist, rings and bracelets on the fingers and wrist, earrings and necklace at the neck and ear. Keep each piece at its true scale and in its true material and colour — recognisable at a glance.",
-    `The mood is ${occasion.mood}.`,
+    "[The model]",
+    "One adult woman model — a European, Caucasian fashion model with natural beauty, minimal makeup, loose natural hair, not a celebrity and not a likeness of any real known person. She looks like a stylish woman photographed on the street, not a catalogue mannequin: relaxed, at ease in her own body, a quiet confident expression, maybe a faint smile, looking away from or briefly toward the camera.",
+    "[The styling]",
+    `Build the complete outfit around the collector's pieces: the top in ${top.en}, the bottom in ${bottom.en}, styled for a ${occasion.label} (${occasion.look}). The clothing is elegant, modern and expensive-looking in fine natural fabrics — wool, cashmere, silk, crisp cotton, raw denim, leather — with an easy oversized line where it suits the look, and it exists only to frame the collector's pieces, never to compete with them.`,
+    "Wear the pieces the way they are really worn: the bag carried in the hand or hanging from the shoulder with its strap falling naturally, the watch on the wrist, rings and bracelets on the fingers and wrist, earrings and necklace at the neck and ear. Keep each piece at its true scale and in its true material and colour — recognisable at a glance.",
+    "Each piece appears exactly once in the picture — one bag only, worn once (either in the hand or on the shoulder, never both at the same time), one watch, one necklace. Never repeat or duplicate a piece.",
+    `The mood is ${occasion.mood}, but always natural and unhurried rather than posed.`,
     "",
-    "[Setting and composition]",
-    "A clean, quiet editorial studio: a soft warm-neutral seamless backdrop with a smooth floor in a slightly deeper tone, no furniture and no props. Nothing in the frame but the model and her outfit.",
-    "[Framing — important]",
-    "Compose it like a fashion lookbook page, with the model placed high in the frame: about 6% of empty backdrop above her head, and her shoes finishing at roughly two-thirds of the way down the picture. The bottom third of the image is then only clean, empty floor.",
-    "No part of the model, her shoes, her bag or her cast shadow may reach into the bottom quarter of the picture — no feet, no hands, no props. That bottom band is where magazine typography will be placed afterwards, so it must stay calm, empty and uncluttered.",
-    `Vertical ${aspect} composition, full-bleed, edge to edge.`,
+    "[Pose — candid street lookbook]",
+    "A relaxed, natural pose caught mid-moment, not a stiff catalogue stance: she is walking unhurriedly down the street with one foot in front of the other and the bag swinging gently, or standing with her weight on one leg and a shoulder leaned against a wall or a café window frame, one hand in a pocket or holding the bag, hair moving slightly in the air.",
+    "Full length or three-quarter length, the model large in the frame and clearly the subject. Never a symmetrical, squared-up pose facing the camera with both arms hanging straight — the attitude is off-duty, editorial and lived-in.",
+    "",
+    "[Setting]",
+    "A quiet, warm European side street or café front: old plaster or stone walls in warm cream and ochre, leafy green plants beside a doorway, a chair or small café table at the edge of the frame, warm light falling across the pavement — or, as an alternative, a calm natural-fabric studio with a raw linen or warm plaster backdrop and a worn wooden floor. Real daylight, soft and slightly directional, warm late-afternoon or bright open shade, gentle natural shadows on the ground.",
+    "The place should feel like an ordinary beautiful corner of a European city, quietly lived-in rather than a styled set: no signage with text, no brand names on the buildings, no other people in the frame.",
+    "",
+    `Vertical ${aspect} composition, full-bleed, edge to edge, the photograph filling the whole frame with no border.`,
     "",
     "[Style]",
-    "High-end fashion editorial photography, shot on medium format, 85mm look, soft directional studio light with gentle falloff, delicate specular highlights on metal, leather and fine jewellery, natural skin texture, rich but restrained colour grading, subtle fine film grain, tack-sharp focus on the collector's pieces.",
+    "Magazine street-style editorial photography shot on 35mm film: natural available light, shallow depth of field with the background softly out of focus, fine visible film grain, gentle halation around highlights, warm muted colour grading with slightly desaturated olive, cream and brown tones, natural real skin texture, an honest snapshot elegance like a page from a fashion magazine's street report. Tack-sharp on the collector's pieces and the face.",
     "",
     "[Strictly avoid]",
-    "Any text, letters, numbers, captions, labels, price tags, logos or typography of any kind. Any watermark, signature, border or frame. Any collage, split screen or multiple panels. More than one person, or a second model. Extra bags, extra watches, extra rings or necklaces that are not listed. Props such as flowers, cosmetics, candles, books, chairs or trays. Distorted anatomy, extra fingers, deformed hands, warped jewellery or a warped bag silhouette.",
+    "Any text, letters, numbers, captions, price tags, magazine logos, watermark, signature, border or typography of any kind added to the picture. Any collage, split screen or multiple panels. More than one person, or a second model, or a passer-by in the background. A studio seamless backdrop with harsh flash, a flat white e-commerce background, or a stiff full-frontal catalogue pose. Extra bags, extra watches, extra rings or necklaces that are not listed. Props such as flowers, cosmetics, candles or books. Distorted anatomy, extra fingers, deformed hands, warped jewellery or a warped bag silhouette.",
   ].join("\n");
 }
 
