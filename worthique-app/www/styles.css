@@ -2029,7 +2029,7 @@ body.sr-lock { overflow: hidden; }
   font-variant-numeric: tabular-nums;
 }
 
-/* 코디 레퍼런스 — 핀터레스트에서 같은 톤의 스트릿 룩북 찾기 (무료 · 새 탭) */
+/* 코디 레퍼런스 — 구글 이미지에서 같은 톤의 스트릿 룩북 찾기 (무료 · 로그인 없이 · 새 탭) */
 .sr-pin {
   display: flex;
   align-items: center;
@@ -2053,6 +2053,13 @@ body.sr-lock { overflow: hidden; }
 .sr-pin-ico { flex: 0 0 auto; font-size: 13px; line-height: 1; }
 .sr-pin-text { flex: 1 1 auto; }
 .sr-pin-ext { flex: 0 0 auto; font-size: 12px; color: var(--gold-dark); }
+.sr-pin-desc {
+  margin: 8px 2px 0;
+  font-size: 11px;
+  letter-spacing: -0.01em;
+  line-height: 1.45;
+  color: var(--text-sub);
+}
 .sr-pin-hint {
   margin: 7px 2px 0;
   font-family: var(--font-serif);
@@ -2260,3 +2267,49 @@ body.sr-lock .toast { bottom: calc(84px + env(safe-area-inset-bottom)); z-index:
   text-align: left;
 }
 .sr-fallback-bar b { color: #E4C793; }
+
+/* ====================================================================
+   쇼룸 탭 — 모달 대신 하단 `쇼룸` 탭 안에 상주하는 화면.
+   시트 높이를 화면에 묶지 않고 페이지가 그대로 스크롤되며,
+   미리보기 아래 버튼 줄은 하단 탭 바 위에 붙어 있습니다.
+   ==================================================================== */
+.sr-tab-root {
+  position: static;
+  z-index: auto;
+  display: block;
+  background: none;
+}
+.sr-sheet-tab {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.sr-sheet-tab .sr-head { padding: 2px 2px 10px; }
+.sr-sheet-tab .sr-stage { padding: 0 0 10px; }
+.sr-sheet-tab #srCanvas { max-height: 46vh; }
+.sr-sheet-tab .sr-body {
+  flex: 0 0 auto;
+  overflow: visible;
+  padding: 4px 0 20px;
+}
+/* 버튼 줄은 화면에 고정하지 않고 흐름 끝에 카드로 — 미리보기와 설정을 가리지 않습니다. */
+.sr-sheet-tab .sr-actions {
+  position: static;
+  margin: 2px 0 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.sr-sheet-tab .sr-actions-ai { padding-top: 10px; }
+#tab-showroom { padding-bottom: 12px; }

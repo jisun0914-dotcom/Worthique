@@ -1141,6 +1141,7 @@ html.theme-dark .sr-pin {
 }
 html.theme-dark .sr-pin:hover { border-color: var(--gold); }
 html.theme-dark .sr-pin-ext { color: var(--gold); }
+html.theme-dark .sr-pin-desc { color: var(--text-sub); }
 html.theme-dark .sr-pin-hint { color: var(--text-muted); }
 
 /* 쇼룸 탭 버튼 줄 (다크) */

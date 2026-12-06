@@ -35,7 +35,7 @@
     history: [],
     notices: [],           // 명품 소식 (notices.json — 원격 갱신, 번들 대체)
     urls: {},              // storage path → signed URL
-    tab: "overview",
+    tab: "vault",
     brandFilter: "전체",
     sortBy: "return",
     formPhotoFile: null,
@@ -1578,6 +1578,8 @@
     const items = sortByReturnDesc(state.items);
     const topWrap = $("overviewTopList");
     const brandWrap = $("overviewBrandSummary");
+    /* TOP 3·보랜드벌 합계는 통합 탭에서 빼되었습니다. */
+    if (!topWrap || !brandWrap) return;
 
     if (!items.length) {
       topWrap.innerHTML = `<div class="empty-state" style="padding:18px 10px;">
@@ -3145,7 +3147,7 @@
   }
 
   /* ---------------------------------------------------------------- 탭/이벤트 */
-  const TAB_ORDER = ["overview", "vault", "add", "wish", "settings"];
+  const TAB_ORDER = ["vault", "showroom", "add", "wish", "settings"];
 
   // 좌우 스와이프로 탭을 넘기면 안 되는 영역 (가로 스크롤·입력·테마 스위치)
   // 정가 추이 차트(.chart-wrap/.chart-svg)는 정적인 SVG라 화면 가운데를 지나는
@@ -3154,7 +3156,10 @@
     ".chips-scroll", ".brand-chips", ".quick-chips",
     "input", "textarea", "select",
     "[contenteditable='true']", "[contenteditable='']",
-    ".theme-switch", "[data-no-swipe]"
+    ".theme-switch", "[data-no-swipe]",
+    /* 쇼룸 — 무드·톤·규격·제품을 고르는 판 위에서는 탭이 넘어가지 않게 */
+    ".sr-mode-tabs", ".sr-mood-grid", ".sr-tone-row", ".sr-occ-row",
+    ".sr-item-grid", ".sr-seg", ".sr-mood"
   ].join(",");
 
   function bindTabSwipe() {
@@ -3295,6 +3300,10 @@
     else window.scrollTo({ top: 0, behavior: "smooth" });
     if (tab === "add" && !$("editItemId").value) {
       renderQuickChips("fBrand", "quickBrandChips");
+    }
+    /* 쇼룸은 탭에 상주합니다 — 들어올 때마다 보석함·관리자 상태를 다시 맞춥니다. */
+    if (tab === "showroom" && window.WorthiqueShowroom && window.WorthiqueShowroom.enter) {
+      window.WorthiqueShowroom.enter();
     }
   }
 
@@ -3619,6 +3628,6 @@
     refresh: () => loadAll().then(renderAll),
     state,
     // 화면 확인·디버깅용 (화면에 보이는 상태를 바꾸지 않는 점검 도구)
-    debug: { applyTheme, getTheme, renderAiCandidates, applyAiCandidate, handleAiPhoto }
+    debug: { applyTheme, getTheme, renderAiCandidates, applyAiCandidate, handleAiPhoto, renderAll, switchTab }
   };
 })();

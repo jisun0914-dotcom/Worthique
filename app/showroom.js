@@ -14,7 +14,7 @@
  *             작은 이탤릭 세리프 `Beyond Luxury, Into Assets.`)을 사용자가 고쳐 쓸 수 있습니다.
  *             코디 룩북 — 워드마크·문구·아래 페이드 없이 순수 풀블리드 화보 사진 그대로.
  *             가격은 화보에 넣지 않습니다(기본 비공개).
- *  · 레퍼런스: 코디 룩북에서는 고른 제품·톤으로 핀터레스트 검색을 새 탭에 열어 줍니다(무료).
+ *  · 레퍼런스: 코디 룩북에서는 고른 제품·톤으로 구글 이미지 검색을 새 탭에 열어 줍니다(무료 · 로그인 없이).
  *  · 비용   : 이 기기 기준 하루 3회(관리자 10회) 생성. 남은 횟수를 화면에 표시.
  *  · VIP    : 일반 사용자에게는 **예시 화보**(samples/)만 보여 주고, 실제 생성은
  *             관리자(state.isAdmin === true)에게만 열려 있습니다. 코디 룩북 탭은
@@ -250,10 +250,10 @@
     return ITEM_RANGE[isLookbook() ? "lookbook" : "flatlay"];
   }
 
-  /* ---- 코디 레퍼런스 (핀터레스트) ---------------------------------------
+  /* ---- 코디 레퍼런스 (구글 이미지) ---------------------------------------
      외국인 스트릿 룩북을 앱 안으로 긁어오지 않습니다 (저작권·초상권 문제 없음).
      고른 제품 브랜드 영문명 + 상하의 색감 + 상황 + 스트릿 룩북 키워드로
-     핀터레스트 검색 페이지만 새 탭으로 열어 줍니다. */
+     로그인 없이 바로 열리는 구글 이미지 검색 페이지만 새 탭으로 열어 줍니다. */
   const TOP_TONE_EN = {
     ivory: "ivory knit", black: "black top", beige: "beige knit",
     silver: "grey top", pastel: "pastel blouse"
@@ -292,13 +292,13 @@
     return words;
   }
 
-  function pinterestUrl() {
-    return "https://www.pinterest.com/search/pins/?q=" + encodeURIComponent(pinKeywords().join(" "));
+  function googleImageUrl() {
+    return "https://www.google.com/search?tbm=isch&q=" + encodeURIComponent(pinKeywords().join(" "));
   }
 
   function syncPinLink() {
     if (!ui.el.pin) return;
-    ui.el.pin.href = pinterestUrl();
+    ui.el.pin.href = googleImageUrl();
     if (ui.el.pinHint) ui.el.pinHint.textContent = pinKeywords().join(" · ");
   }
 
@@ -1088,11 +1088,12 @@
             <span class="sr-sec-title">코디 레퍼런스</span>
             <span class="sr-sec-sub">무료 · 새 탭</span>
           </div>
-          <a class="sr-pin" id="srPin" href="https://www.pinterest.com/" target="_blank" rel="noopener noreferrer">
+          <a class="sr-pin" id="srPin" href="https://www.google.com/search?tbm=isch" target="_blank" rel="noopener noreferrer">
             <span class="sr-pin-ico" aria-hidden="true">🔍</span>
-            <span class="sr-pin-text">핀터레스트에서 이 코디 찾아보기</span>
+            <span class="sr-pin-text">구글에서 이 코디 찾아보기</span>
             <span class="sr-pin-ext" aria-hidden="true">↗</span>
           </a>
+          <p class="sr-pin-desc">로그인 없이 코디 사진을 바로 볼 수 있어요.</p>
           <p class="sr-pin-hint" id="srPinHint"></p>
         </section>
 

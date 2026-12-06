@@ -2029,7 +2029,7 @@ body.sr-lock { overflow: hidden; }
   font-variant-numeric: tabular-nums;
 }
 
-/* 코디 레퍼런스 — 핀터레스트에서 같은 톤의 스트릿 룩북 찾기 (무료 · 새 탭) */
+/* 코디 레퍼런스 — 구글 이미지에서 같은 톤의 스트릿 룩북 찾기 (무료 · 로그인 없이 · 새 탭) */
 .sr-pin {
   display: flex;
   align-items: center;
@@ -2053,6 +2053,13 @@ body.sr-lock { overflow: hidden; }
 .sr-pin-ico { flex: 0 0 auto; font-size: 13px; line-height: 1; }
 .sr-pin-text { flex: 1 1 auto; }
 .sr-pin-ext { flex: 0 0 auto; font-size: 12px; color: var(--gold-dark); }
+.sr-pin-desc {
+  margin: 8px 2px 0;
+  font-size: 11px;
+  letter-spacing: -0.01em;
+  line-height: 1.45;
+  color: var(--text-sub);
+}
 .sr-pin-hint {
   margin: 7px 2px 0;
   font-family: var(--font-serif);
