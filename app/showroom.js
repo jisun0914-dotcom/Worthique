@@ -1077,7 +1077,7 @@
     if (!ui.el.picked) return;
     const all = vaultItems();
     const byId = new Map(all.map((it) => [it.id, it]));
-    if (!Array.isArray(settings.order)) settings.order = all.map((it) => it.id);
+    if (!Array.isArray(settings.order)) settings.order = all.slice(0, SIZES[settings.size].cap).map((it) => it.id);
 
     const picked = settings.order.map((id) => byId.get(id)).filter(Boolean);
     const rest = all.filter((it) => settings.order.indexOf(it.id) < 0);
@@ -1195,6 +1195,9 @@
   function syncSelection() {
     const all = vaultItems();
     if (!Array.isArray(settings.order)) {
+      /* 처음 연 경우 — 보석함의 제품을 한도까지 담아 둡니다.
+         아직 불러오는 중(0점)이라면 나중에 열 때 다시 채웁니다. */
+      if (!all.length) return false;
       settings.order = all.slice(0, SIZES[settings.size].cap).map((it) => it.id);
       return false;
     }
