@@ -1072,51 +1072,11 @@ html.theme-dark .cat-admin-fields .form-select {
 }
 html.theme-dark .wish-price-miss { color: var(--gold); }
 
-/* ---------------------------------------------------------------- 쇼룸 (다크) */
-html.theme-dark .showroom-entry {
-  background: linear-gradient(180deg, rgba(212, 181, 129, 0.12), rgba(212, 181, 129, 0.02));
-  border-color: var(--border-strong);
-}
-html.theme-dark .showroom-entry .sr-entry-ico { color: var(--gold); }
-html.theme-dark .sr-stage-inner { background: #0F0F12; border-color: var(--hairline-soft); }
-html.theme-dark #srCanvas { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6); }
-html.theme-dark .sr-badge { color: var(--gold); border-color: var(--hairline); }
-html.theme-dark .sr-mood,
-html.theme-dark .sr-size,
-html.theme-dark .sr-item { background: var(--card-2); border-color: var(--hairline-soft); }
-html.theme-dark .sr-mood.active,
-html.theme-dark .sr-size.active,
-html.theme-dark .sr-item.active { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
-html.theme-dark .sr-mood-sw { border-bottom-color: var(--hairline-soft); }
-html.theme-dark .sr-item-photo { background: #141417; border-bottom-color: var(--hairline-soft); }
-html.theme-dark .sr-item-no { background: var(--gold); color: #16120C; }
-html.theme-dark .sr-actions { background: var(--card); border-top-color: var(--hairline-soft); }
-html.theme-dark .sr-limit,
-html.theme-dark .sr-retry { color: var(--gold); }
-html.theme-dark .sr-limit-zero { color: var(--text-muted); }
-html.theme-dark .sr-vip-badge {
-  color: #17130D;
-  background: linear-gradient(135deg, #E4CD9E, #C6A469);
-}
-html.theme-dark .sr-vip-card {
-  border-color: var(--hairline);
-  background:
-    radial-gradient(120% 90% at 50% 0%, rgba(212, 181, 129, 0.16), rgba(212, 181, 129, 0) 72%),
-    var(--card-2);
-}
+/* ---------------------------------------------------------------- 룩북 (다크) */
+html.theme-dark .sr-head-title { color: var(--text); }
+html.theme-dark .sr-head-sub { color: var(--text-muted); }
 
-/* 화보 종류 탭 · 코디 룩북 톤 칩 (다크) */
-html.theme-dark .sr-mode-tabs {
-  background: #121215;
-  border-color: var(--hairline-soft);
-}
-html.theme-dark .sr-mode-tab { color: var(--text-muted); }
-html.theme-dark .sr-mode-tab.active {
-  background: var(--card-2);
-  color: var(--text);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--gold) inset;
-}
-html.theme-dark .sr-mode-tab.active .sr-mode-desc { color: var(--gold); }
+/* 색감 톤 · 상황 칩 */
 html.theme-dark .sr-chip-tone,
 html.theme-dark .sr-chip-occ {
   background: var(--card-2);
@@ -1133,7 +1093,21 @@ html.theme-dark .sr-chip-occ.active {
 html.theme-dark .sr-chip-tone.active .sr-chip-text,
 html.theme-dark .sr-chip-occ.active .sr-chip-text { color: var(--gold); }
 
-/* 코디 레퍼런스 버튼 (다크) */
+/* 코디에 담을 제품 */
+html.theme-dark .sr-item { background: var(--card-2); border-color: var(--hairline-soft); }
+html.theme-dark .sr-more { background: var(--card-2); border-color: var(--hairline-soft); color: var(--text-sub); }
+html.theme-dark .sr-item.active { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+html.theme-dark .sr-item-photo { background: #141417; border-bottom-color: var(--hairline-soft); }
+html.theme-dark .sr-item-no { background: var(--gold); color: #16120C; }
+html.theme-dark .sr-item-mono { color: var(--gold); }
+html.theme-dark .sr-note,
+html.theme-dark .sr-empty { color: var(--text-muted); }
+
+/* 스트릿 룩북 9장 */
+html.theme-dark .sr-free-tags { color: var(--gold); }
+html.theme-dark .sr-free-item { background: var(--card-2); box-shadow: 0 0 0 1px var(--hairline-soft) inset; }
+
+/* 코디 레퍼런스 */
 html.theme-dark .sr-pin {
   background: var(--gold-tint);
   border-color: var(--hairline);
@@ -1143,14 +1117,3 @@ html.theme-dark .sr-pin:hover { border-color: var(--gold); }
 html.theme-dark .sr-pin-ext { color: var(--gold); }
 html.theme-dark .sr-pin-desc { color: var(--text-sub); }
 html.theme-dark .sr-pin-hint { color: var(--text-muted); }
-
-/* 무료 스트릿 룩북 — 다크에서는 사진 가장자리에 얇은 금빛 선 */
-html.theme-dark .sr-free-tags { color: var(--gold); }
-html.theme-dark .sr-free-item { background: var(--card-2); box-shadow: 0 0 0 1px var(--hairline-soft) inset; }
-
-/* 쇼룸 탭 버튼 줄 (다크) */
-html.theme-dark .sr-sheet-tab .sr-actions {
-  border-color: var(--hairline-soft);
-  background: var(--card-2);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
-}

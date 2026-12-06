@@ -3037,9 +3037,8 @@
     "input", "textarea", "select",
     "[contenteditable='true']", "[contenteditable='']",
     ".theme-switch", "[data-no-swipe]",
-    /* 쇼룸 — 무드·톤·규격·제품을 고르는 판 위에서는 탭이 넘어가지 않게 */
-    ".sr-mode-tabs", ".sr-mood-grid", ".sr-tone-row", ".sr-occ-row",
-    ".sr-item-grid", ".sr-seg", ".sr-mood"
+    /* 룩북 — 톤·상황·제품을 고르는 판 위에서는 탭이 넘어가지 않게 */
+    ".sr-tone-row", ".sr-occ-row", ".sr-item-grid", ".sr-free-grid"
   ].join(",");
 
   function bindTabSwipe() {
@@ -3181,7 +3180,7 @@
     if (tab === "add" && !$("editItemId").value) {
       renderQuickChips("fBrand", "quickBrandChips");
     }
-    /* 쇼룸은 탭에 상주합니다 — 들어올 때마다 보석함·관리자 상태를 다시 맞춥니다. */
+    /* 룩북은 탭에 상주합니다 — 들어올 때마다 보석함 제품을 다시 맞춥니다. */
     if (tab === "showroom" && window.WorthiqueShowroom && window.WorthiqueShowroom.enter) {
       window.WorthiqueShowroom.enter();
     }
