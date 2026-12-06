@@ -1805,10 +1805,10 @@
           if (result.found) {
             const note = String(result.note || "").trim();
             msg.innerHTML = result.catalog
-              ? `<strong class="up">카탈로그 정가 ${esc(fmtKRW(result.price))}</strong> · ${esc(catalogBasisLabel(result.catalog.basis))} ${esc(formatDate(result.catalog.checked_at))} 확인`
+              ? `<strong>카탈로그 정가 ${esc(fmtKRW(result.price))}</strong> · ${esc(catalogBasisLabel(result.catalog.basis))} ${esc(formatDate(result.catalog.checked_at))} 확인`
               : result.estimated
                 ? `<strong class="num">${esc(fmtKRW(result.price))}</strong> · <strong>${esc(note || SEARCH_PRICE_NOTE)}</strong>`
-                : `<strong class="up">확인됨: ${esc(fmtKRW(result.price))}</strong>`;
+                : `<strong>확인됨: ${esc(fmtKRW(result.price))}</strong>`;
             if (state.wishPriceSupported) {
               saveBtn.hidden = false;
               saveBtn.textContent = "이 정가 저장";
@@ -2008,13 +2008,13 @@
             const note = String(result.note || "").trim();
             const placeNote = String(result.placeNote || "").trim().replace(/\s*[·,]\s*옵션별 가격 확인 필요\s*$/, "");
             if (result.catalog) {
-              msg.innerHTML = `<strong class="up">카탈로그 정가 ${esc(fmtKRW(result.price))}</strong> · ${esc(catalogBasisLabel(result.catalog.basis))} ${esc(formatDate(result.catalog.checked_at))} 확인`;
+              msg.innerHTML = `<strong>카탈로그 정가 ${esc(fmtKRW(result.price))}</strong> · ${esc(catalogBasisLabel(result.catalog.basis))} ${esc(formatDate(result.catalog.checked_at))} 확인`;
             } else if (result.estimated) {
               msg.innerHTML = `<strong class="num">${esc(fmtKRW(result.price))}</strong> · <strong>${esc(note || SEARCH_PRICE_NOTE)}</strong>`
                 + (placeNote ? ` · ${esc(placeNote)}` : "")
                 + " — 마음에 들면 '적용하고 저장'을 누르세요.";
             } else {
-              msg.innerHTML = `<strong class="up">확인됨: ${esc(fmtKRW(result.price))}</strong> — '적용하고 저장'을 누르면 기록됩니다.`;
+              msg.innerHTML = `<strong>확인됨: ${esc(fmtKRW(result.price))}</strong> — '적용하고 저장'을 누르면 기록됩니다.`;
             }
             detailSource = result.source || "공식 홈페이지";
           } else {
