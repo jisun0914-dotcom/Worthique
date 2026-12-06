@@ -11,6 +11,9 @@
  *  · 표시   : Worthique · 명품을 넘어, 자산으로 (+ 선택한 컬렉션 제목)
  *             가격은 화보에 넣지 않습니다(기본 비공개).
  *  · 비용   : 이 기기 기준 하루 3회(관리자 10회) 생성. 남은 횟수를 화면에 표시.
+ *  · VIP    : 일반 사용자에게는 무드별 **예시 화보**(samples/)만 보여 주고,
+ *             실제 생성은 관리자(state.isAdmin === true)에게만 열려 있습니다.
+ *             서버(generate-showroom)도 worthique_admins 로 한 번 더 막습니다.
  *
  * 사진은 서버로 보내 화보를 만들 때만 쓰이고, 그 외에는 이 기기 안에만 있습니다.
  * app.js 를 수정하지 않고 붙일 수 있게 따로 둔 파일입니다.
@@ -30,6 +33,27 @@
   const ADMIN_LIMIT = 10;     // 관리자(지선님) — 하루 10회
   const MIN_ITEMS = 2;
   const MAX_ITEMS = 5;
+
+  /* ---- VIP 잠금 (일반 사용자) ----------------------------------------
+     실제 AI 생성은 관리자만. 일반 사용자에게는 무드별 예시 화보를 보여 주고
+     `VIP 멤버십 (정식 출시 후 오픈)` 안내만 띄웁니다. 서버도 같은 기준으로 막습니다. */
+  const SAMPLES = {
+    silk: "samples/showroom-silk.jpg",
+    marble: "samples/showroom-marble.jpg",
+    velvet: "samples/showroom-velvet.jpg",
+    editorial: "samples/showroom-editorial.jpg"
+  };
+  /* samples/ 는 이 스크립트와 같은 폴더 기준 — 앱이 어떤 경로에 올라가도 찾습니다. */
+  const SCRIPT_DIR = (function () {
+    try {
+      const s = document.currentScript;
+      if (s && s.src) return s.src.replace(/[^/]*$/, "");
+    } catch (e) { /* 무시 */ }
+    return "";
+  })();
+  const VIP_CARD_TEXT = "내 보석함 명품들로 나만의 매거진 화보를 만들어 보세요. 정식 출시 후 VIP 멤버십에서 이용할 수 있습니다.";
+  const VIP_BUTTON_TEXT = "VIP 멤버십 (정식 출시 후 오픈)";
+  const VIP_NOTICE = "Worthique VIP 혜택 — AI 매거진 화보 · 인상 전 막차 알림 · 영수증 금고. 정식 출시 후 멤버십에서 이용할 수 있어요.";
   const ITEM_IMAGE_MAX_SIDE = 640;   // 서버로 보내는 제품 사진 크기
   const REQUEST_TIMEOUT_MS = 120000;
 
@@ -121,6 +145,23 @@
 
   function isAdmin() {
     return !!(appState().isAdmin);
+  }
+
+  /* 관리자 여부는 로그인 직후 비동기로 확인됩니다. 그 사이에 쇼룸을 열어
+     VIP 화면이 먼저 떴다면, 확인이 끝난 뒤 한 번만 다시 그립니다. */
+  function recheckAdminSoon() {
+    if (isAdmin()) return;
+    clearTimeout(recheckAdminSoon._t);
+    recheckAdminSoon._t = setTimeout(() => {
+      if (!isAdmin()) return;
+      if (!ui.el.modal || !ui.el.modal.classList.contains("open")) return;
+      applyVipChrome();
+      renderStage();
+    }, 1600);
+  }
+
+  function sampleSrc(mood) {
+    return SCRIPT_DIR + (SAMPLES[mood] || SAMPLES.silk);
   }
 
   function limitCount() {
@@ -784,20 +825,57 @@
     });
   }
 
+  /* 예시 화보(samples/)를 불러오지 못했을 때 — 무드 색으로 단순한 안내 화면. */
+  function drawVipFallback(ctx, size) {
+    const W = size.w;
+    const H = size.h;
+    const isStory = H > 1500;
+    const pal = moodOf(settings.mood).pal;
+    ctx.clearRect(0, 0, W, H);
+    drawBackdrop(ctx, pal, W, H);
+    ctx.strokeStyle = pal.line;
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(isStory ? 38 : 40, isStory ? 38 : 40, W - (isStory ? 76 : 80), H - (isStory ? 76 : 80));
+
+    drawTracked(ctx, "VIP", W / 2, H * 0.46, {
+      size: isStory ? 16 : 15, weight: 600, spacing: 8, color: pal.gold, align: "center"
+    });
+
+    setFont(ctx, 400, isStory ? 92 : 80, SCRIPT);
+    ctx.fillStyle = pal.ink;
+    ctx.textAlign = "center";
+    ctx.fillText("Worthique", W / 2, H * 0.52);
+    ctx.textAlign = "left";
+  }
+
   async function renderStage() {
     if (!ui.canvas) return;
     const seq = ++ui.renderSeq;
     const size = SIZES[settings.ratio] || SIZES.feed;
+    const vip = !isAdmin();
 
     if (ui.canvas.width !== size.w || ui.canvas.height !== size.h) {
       ui.canvas.width = size.w;
       ui.canvas.height = size.h;
     }
 
+    /* 일반 사용자 — 고른 무드의 예시 화보를 먼저 읽어 둡니다. */
+    let sampleImg = null;
+    if (vip) {
+      sampleImg = await loadImage(sampleSrc(settings.mood));
+      if (seq !== ui.renderSeq) return;
+    }
+
     const paint = () => {
+      const ctx = ui.canvas.getContext("2d");
+      if (vip) {
+        ctx.clearRect(0, 0, size.w, size.h);
+        if (sampleImg) drawCover(ctx, sampleImg, size.w, size.h);
+        else drawVipFallback(ctx, size);
+        return;
+      }
       const gen = ui.generated;
       if (gen && gen.img && gen.mood === settings.mood && gen.ratio === settings.ratio) {
-        const ctx = ui.canvas.getContext("2d");
         ctx.clearRect(0, 0, size.w, size.h);
         drawCover(ctx, gen.img, size.w, size.h);
         drawOverlayText(ctx, size.w, size.h, size);
@@ -816,10 +894,10 @@
     }
     const hasGen = !!(ui.generated && ui.generated.img);
     if (ui.el.stageHint) {
-      ui.el.stageHint.hidden = hasGen;
+      ui.el.stageHint.hidden = vip || hasGen;
       ui.el.stageHint.textContent = "생성하면 이 크기 그대로 저장돼요";
     }
-    if (ui.el.retry) ui.el.retry.hidden = !hasGen || remaining() <= 0;
+    if (ui.el.retry) ui.el.retry.hidden = vip || !hasGen || remaining() <= 0;
     if (ui.el.stage) ui.el.stage.classList.toggle("is-story", settings.ratio === "story");
     syncActionButtons();
   }
@@ -873,13 +951,19 @@
         </div>
         <div class="sr-stage-meta">
           <span class="sr-badge" id="srSpec">1080 × 1350</span>
+          <span class="sr-vip-badge" id="srVipBadge" hidden>SAMPLE · VIP 전용</span>
           <button class="sr-retry" id="srRetry" type="button" hidden>다시 만들기</button>
           <span class="sr-stage-hint" id="srStageHint">생성하면 이 크기 그대로 저장돼요</span>
         </div>
       </div>
 
       <div class="sr-body" id="srBody">
-        <section class="sr-sec">
+        <section class="sr-vip-card" id="srVipCard" hidden>
+          <div class="sr-vip-title">Worthique <em>VIP</em></div>
+          <p class="sr-vip-text">${VIP_CARD_TEXT}</p>
+        </section>
+
+        <section class="sr-sec" id="srSecMoods">
           <div class="sr-sec-head">
             <span class="sr-sec-title">화보 무드</span>
             <span class="sr-sec-sub">배경과 빛을 고릅니다</span>
@@ -887,12 +971,12 @@
           <div class="sr-mood-grid" id="srMoods"></div>
         </section>
 
-        <section class="sr-sec">
+        <section class="sr-sec" id="srSecSizes">
           <div class="sr-sec-head"><span class="sr-sec-title">규격</span></div>
           <div class="sr-seg" id="srSizes"></div>
         </section>
 
-        <section class="sr-sec">
+        <section class="sr-sec" id="srSecItems">
           <div class="sr-sec-head">
             <span class="sr-sec-title">담을 제품 <em id="srCount">0 / 5</em></span>
             <span class="sr-sec-sub">2~5점</span>
@@ -902,7 +986,7 @@
           <div class="sr-empty" id="srNoItems" hidden>보석함에 등록된 제품이 없어요.<br />먼저 제품을 등록하면 화보에 담을 수 있습니다.</div>
         </section>
 
-        <section class="sr-sec">
+        <section class="sr-sec" id="srSecText">
           <div class="sr-sec-head">
             <span class="sr-sec-title">컬렉션 제목 <em>선택</em></span>
             <span class="sr-sec-sub">화보 위에 얹힙니다</span>
@@ -912,7 +996,7 @@
           <div class="sr-counter" id="srSubCount">0 / 60</div>
         </section>
 
-        <p class="sr-privacy">선택한 제품 사진은 화보를 만드는 순간에만 AI 서버로 전달되고, 저장되지 않습니다.<br />사진이 없는 제품은 브랜드와 이름만 전달해 AI가 묘사합니다 · 가격은 화보에 넣지 않습니다.</p>
+        <p class="sr-privacy" id="srPrivacy">선택한 제품 사진은 화보를 만드는 순간에만 AI 서버로 전달되고, 저장되지 않습니다.<br />사진이 없는 제품은 브랜드와 이름만 전달해 AI가 묘사합니다 · 가격은 화보에 넣지 않습니다.</p>
       </div>
 
       <div class="sr-actions sr-actions-ai">
@@ -921,6 +1005,7 @@
           <button class="btn btn-outline sr-act" id="srSave" type="button" disabled>이미지 저장</button>
           <button class="btn btn-gold sr-act sr-act-main" id="srGen" type="button">화보 만들기</button>
           <button class="btn btn-gold sr-act sr-act-main" id="srShare" type="button" hidden>공유하기</button>
+          <button class="btn btn-gold sr-act sr-act-vip" id="srVipBtn" type="button" hidden>${VIP_BUTTON_TEXT}</button>
         </div>
       </div>
     </div>
@@ -963,6 +1048,12 @@
     ui.el.gen = document.getElementById("srGen");
     ui.el.save = document.getElementById("srSave");
     ui.el.share = document.getElementById("srShare");
+    ui.el.vipCard = document.getElementById("srVipCard");
+    ui.el.vipBadge = document.getElementById("srVipBadge");
+    ui.el.vipBtn = document.getElementById("srVipBtn");
+    ui.el.secItems = document.getElementById("srSecItems");
+    ui.el.secText = document.getElementById("srSecText");
+    ui.el.privacy = document.getElementById("srPrivacy");
     ui.el.fallback = document.getElementById("srFallback");
     ui.el.fallbackImg = document.getElementById("srFallbackImg");
 
@@ -1052,6 +1143,8 @@
     ui.el.retry.addEventListener("click", generate);
     ui.el.save.addEventListener("click", saveToDevice);
     ui.el.share.addEventListener("click", shareImage);
+    /* 일반 사용자 — VIP 안내만. 서버(generate-showroom)는 절대 부르지 않습니다. */
+    ui.el.vipBtn.addEventListener("click", showVipNotice);
     document.getElementById("srFallbackClose").addEventListener("click", closeFallback);
 
     /* ---- 닫기 */
@@ -1085,8 +1178,37 @@
     syncActionButtons();
   }
 
+  /* 일반 사용자 화면 — VIP 안내 카드·배지를 켜고, 실제 생성과 무관한
+     설정(제품 고르기·컬렉션 글·사진 안내)은 감춥니다. 관리자는 그대로. */
+  function applyVipChrome() {
+    if (!ui.el.modal) return;
+    const vip = !isAdmin();
+    ui.el.modal.classList.toggle("is-vip", vip);
+    if (ui.el.vipCard) ui.el.vipCard.hidden = !vip;
+    if (ui.el.secItems) ui.el.secItems.hidden = vip;
+    if (ui.el.secText) ui.el.secText.hidden = vip;
+    if (ui.el.privacy) ui.el.privacy.hidden = vip;
+    syncActionButtons();
+  }
+
+  function showVipNotice() {
+    toast(VIP_NOTICE);
+  }
+
   function syncActionButtons() {
     if (!ui.el.gen) return;
+    const vip = !isAdmin();
+    if (ui.el.vipBadge) ui.el.vipBadge.hidden = !vip;
+    if (ui.el.vipBtn) ui.el.vipBtn.hidden = !vip;
+    if (ui.el.limit) ui.el.limit.hidden = vip;
+    if (vip) {
+      /* 일반 사용자 — 저장·공유·생성 대신 VIP 멤버십 안내 한 개만. */
+      ui.el.gen.hidden = true;
+      ui.el.save.hidden = true;
+      ui.el.share.hidden = true;
+      if (ui.el.retry) ui.el.retry.hidden = true;
+      return;
+    }
     const hasImage = !!(ui.generated && ui.generated.img);
     const left = remaining();
     ui.el.gen.hidden = hasImage;
@@ -1200,6 +1322,7 @@
 
   async function generate() {
     if (ui.busy) return;
+    if (!isAdmin()) { showVipNotice(); return; }
     const picked = selectedItems();
     if (picked.length < MIN_ITEMS) {
       toast("화보에는 제품을 2점 이상 담아 주세요.");
@@ -1434,11 +1557,18 @@
     paintChips();
     renderItemList();
     paintLimit();
+    applyVipChrome();
 
     ui.el.modal.classList.add("open");
     ui.el.modal.setAttribute("aria-hidden", "false");
     document.body.classList.add("sr-lock");
     ui.el.body.scrollTop = 0;
+
+    if (!isAdmin()) {
+      /* 예시 화보를 미리 받아 두면 무드를 바꿀 때 바로 바뀝니다. */
+      MOODS.forEach((m) => { loadImage(sampleSrc(m.id)); });
+      recheckAdminSoon();
+    }
 
     renderStage();
   }

@@ -1094,3 +1094,13 @@ html.theme-dark .sr-actions { background: var(--card); border-top-color: var(--h
 html.theme-dark .sr-limit,
 html.theme-dark .sr-retry { color: var(--gold); }
 html.theme-dark .sr-limit-zero { color: var(--text-muted); }
+html.theme-dark .sr-vip-badge {
+  color: #17130D;
+  background: linear-gradient(135deg, #E4CD9E, #C6A469);
+}
+html.theme-dark .sr-vip-card {
+  border-color: var(--hairline);
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(212, 181, 129, 0.16), rgba(212, 181, 129, 0) 72%),
+    var(--card-2);
+}

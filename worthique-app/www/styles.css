@@ -1675,6 +1675,59 @@ body.sr-lock { overflow: hidden; }
 .sr-retry[hidden] { display: none; }
 .sr-retry + .sr-stage-hint { margin-left: 0; }
 
+/* ------------------------------------------------ VIP 잠금 (일반 사용자)
+   예시 화보 위에 붙는 작은 배지와, 안내 카드. 관리자에게는 보이지 않습니다. */
+.sr-vip-badge {
+  flex: 0 0 auto;
+  font-family: var(--font-sans);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  color: #FFF8EC;
+  background: linear-gradient(135deg, #C9A96E, #A98A52);
+  border-radius: 999px;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+.sr-vip-badge[hidden] { display: none; }
+
+.sr-vip-card {
+  margin: 8px 0 2px;
+  padding: 18px 16px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(197, 164, 109, 0.18), rgba(197, 164, 109, 0) 72%),
+    var(--gold-tint);
+  text-align: center;
+}
+.sr-vip-card[hidden] { display: none; }
+.sr-vip-title {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+.sr-vip-title em {
+  font-style: normal;
+  font-family: var(--font-sans);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--gold-dark);
+  margin-left: 3px;
+  vertical-align: 3px;
+}
+.sr-vip-text {
+  margin: 9px 0 0;
+  font-size: 12px;
+  line-height: 1.68;
+  color: var(--text-sub);
+  word-break: keep-all;
+}
+.sr-actions .sr-act-vip { flex: 1; letter-spacing: -0.01em; }
+
 /* 생성 중 */
 .sr-busy {
   position: absolute;

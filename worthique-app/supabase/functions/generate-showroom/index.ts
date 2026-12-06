@@ -34,6 +34,14 @@
  *   supabase secrets set GEMINI_API_KEY=...      ← identify-item 과 같은 시크릿
  *   supabase functions deploy generate-showroom  ← JWT 검증은 기본값(true) 그대로
  *
+ * VIP 잠금 (이중 잠금)
+ *   실제 생성은 관리자만. 로그인 사용자의 이메일이 public.worthique_admins 에 있으면
+ *   관리자로 보고, 아니면 모델을 부르지 않고 403 VIP_ONLY 로 돌려보냅니다.
+ *   (앱은 일반 사용자에게 예시 화보만 보여 주고 이 함수를 부르지 않습니다 —
+ *    앱을 거치지 않는 직접 호출까지 막는 것이 이 확인의 목적입니다.)
+ *   worthique_admins 는 RLS 로 '본인 이메일 한 줄'만 보이므로 사용자 토큰으로
+ *   조회해 한 줄이라도 돌아오면 관리자입니다.
+ *
  * 비용 보호
  *   앱이 localStorage 기준 하루 3회(관리자 10회)로 제한하고,
  *   이 함수도 같은 사용자 기준 시간당 20회를 넘으면 거절합니다. (인스턴스 메모리 기준)
@@ -91,6 +99,7 @@ const MODEL_TIMEOUT_MS = 55_000;
 const TOTAL_BUDGET_MS = 110_000;
 const URL_FETCH_TIMEOUT_MS = 12_000;
 const RATE_LIMIT_PER_HOUR = 20;
+const VIP_ONLY_MESSAGE = "VIP 멤버십 기능입니다. 정식 출시 후 이용할 수 있습니다.";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -383,8 +392,10 @@ Deno.serve(async (req: Request) => {
   }
 
   let userId = "";
+  let userEmail = "";
+  let supabase: ReturnType<typeof createClient> | null = null;
   try {
-    const supabase = createClient(supabaseUrl, anonKey, {
+    supabase = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
       auth: { persistSession: false, autoRefreshToken: false },
     });
@@ -393,8 +404,37 @@ Deno.serve(async (req: Request) => {
       return fail("로그인 세션이 유효하지 않습니다. 다시 로그인해 주세요.", "BAD_SESSION", 401);
     }
     userId = data.user.id;
+    userEmail = String(data.user.email || "").trim().toLowerCase();
   } catch (_e) {
     return fail("로그인 확인 중 문제가 생겼습니다.", "AUTH_CHECK", 401);
+  }
+
+  /* 1-2) VIP 잠금 — 관리자(worthique_admins)가 아니면 모델을 부르지 않습니다.
+        앱을 거치지 않고 직접 호출해도 여기서 막힙니다. (403 VIP_ONLY) */
+  if (!userEmail) {
+    return fail(VIP_ONLY_MESSAGE, "VIP_ONLY", 403);
+  }
+  {
+    let isAdmin = false;
+    try {
+      const { data: adminRows, error: adminError } = await supabase
+        .from("worthique_admins")
+        .select("email")
+        .limit(5);
+      if (adminError) {
+        console.error("admin check failed", adminError.message);
+        return fail("VIP 여부를 확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.", "ADMIN_CHECK", 500);
+      }
+      isAdmin = (adminRows || []).some(
+        (row) => String((row as { email?: string }).email || "").trim().toLowerCase() === userEmail,
+      );
+    } catch (e) {
+      console.error("admin check error", e);
+      return fail("VIP 여부를 확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.", "ADMIN_CHECK", 500);
+    }
+    if (!isAdmin) {
+      return fail(VIP_ONLY_MESSAGE, "VIP_ONLY", 403);
+    }
   }
 
   /* 2) 요청 */
