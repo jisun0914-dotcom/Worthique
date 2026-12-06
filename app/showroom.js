@@ -8,7 +8,7 @@
  *    1. 상의 색감 톤 · 하의 색감 톤 · 상황 칩
  *    2. 코디에 담을 제품 (0~2점) — 보석함 제품에서 고릅니다
  *    3. 추천 스트릿 룩북 (9) — 3×3, 탭하면 크게 보기
- *    4. 🔍 구글에서 이 코디 찾아보기 — 새 탭 (로그인 없이)
+ *    4. 🔍 구글에서 이 코디 찾아보기 — 새 탭
  *
  *  정렬 — 상의 톤(100) · 하의 톤(100) · 상황(60)에, 담은 제품의 아이템 종류와
  *  색(백·주얼리·워치·슈즈 …)을 더해 18장 중 9장을 골라 순서를 정합니다.
@@ -616,7 +616,6 @@
   function syncPinLink() {
     if (!ui.el.pin) return;
     ui.el.pin.href = googleImageUrl();
-    if (ui.el.pinHint) ui.el.pinHint.textContent = googleKeywords().join(" · ");
   }
 
   /* =============================================================== UI 구축 */
@@ -683,8 +682,6 @@
             <span class="sr-pin-text">구글에서 이 코디 찾아보기</span>
             <span class="sr-pin-ext" aria-hidden="true">↗</span>
           </a>
-          <p class="sr-pin-desc">로그인 없이 코디 사진을 바로 볼 수 있어요.</p>
-          <p class="sr-pin-hint" id="srPinHint"></p>
         </section>
       </div>
     </div>
@@ -721,7 +718,6 @@
     ui.el.freeTags = document.getElementById("srFreeTags");
     ui.el.freeGrid = document.getElementById("srFreeGrid");
     ui.el.pin = document.getElementById("srPin");
-    ui.el.pinHint = document.getElementById("srPinHint");
     ui.el.lightbox = document.getElementById("srLightbox");
     ui.el.lbImg = document.getElementById("srLbImg");
     ui.el.lbCap = document.getElementById("srLbCap");
