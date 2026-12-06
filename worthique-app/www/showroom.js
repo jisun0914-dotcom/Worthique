@@ -91,7 +91,7 @@
       if (!raw) return;
       const o = JSON.parse(raw);
       if (!o || typeof o !== "object") return;
-      if (typeof o.title === "string") settings.title = o.title.slice(0, 30);
+      if (typeof o.title === "string") settings.title = fixBrandSpelling(o.title.slice(0, 30));
       if (typeof o.subtitle === "string") settings.subtitle = o.subtitle.slice(0, 60);
       if (MOODS.some((m) => m.id === o.mood)) settings.mood = o.mood;
       if (SIZES[o.ratio]) settings.ratio = o.ratio;
@@ -183,10 +183,39 @@
     return /[가-힣]/.test(s) ? s : s.toUpperCase();
   }
 
-  function initialsOf(b) {
-    const s = String(b || "").trim();
-    const m = s.match(/[A-Za-z가-힣]/g) || [];
-    return m.slice(0, 2).join("").toUpperCase() || "W";
+  /* 컬렉션 제목에 브랜드 이름을 직접 적었을 때, 한 글자 빠지거나 바뀐
+     흔한 오타(Wortique · Worthiq · Worthuque …)를 Worthique 로 바로잡습니다.
+     그 밖의 글은 사용자가 쓴 그대로 둡니다. */
+  const BRAND_WORD = "Worthique";
+
+  function editDistance(a, b) {
+    const m = a.length, n = b.length;
+    let prev = Array.from({ length: n + 1 }, (_, j) => j);
+    for (let i = 1; i <= m; i++) {
+      const cur = [i];
+      for (let j = 1; j <= n; j++) {
+        cur[j] = Math.min(
+          prev[j] + 1,
+          cur[j - 1] + 1,
+          prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+        );
+      }
+      prev = cur;
+    }
+    return prev[n];
+  }
+
+  function fixBrandSpelling(text) {
+    const s = String(text == null ? "" : text);
+    if (!/[A-Za-z]{6,}/.test(s)) return s;
+    const target = BRAND_WORD.toLowerCase();
+    return s.replace(/[A-Za-z]{6,}/g, (word) => {
+      const low = word.toLowerCase();
+      if (low === target) return BRAND_WORD;
+      if (!low.startsWith("wor")) return word;
+      const near = Math.abs(low.length - target.length) <= 1 && editDistance(low, target) <= 1;
+      return near ? BRAND_WORD : word;
+    });
   }
 
   /* ================================================================ 유틸 */
@@ -575,7 +604,7 @@
 
   function drawOverlayText(ctx, W, H, size) {
     const isStory = H > 1500;
-    const title = String(settings.title || "").trim();
+    const title = fixBrandSpelling(String(settings.title || "").trim());
     const sub = String(settings.subtitle || "").trim();
 
     /* ---- 아래쪽: 워드마크 + 슬로건 ---- */
@@ -696,7 +725,7 @@
       size: isStory ? 13.5 : 12.5, weight: 600, spacing: 6.4, color: pal.gold, align: "center", maxW: W - 260
     });
 
-    const title = String(settings.title || "").trim();
+    const title = fixBrandSpelling(String(settings.title || "").trim());
     let ty = isStory ? 250 : 220;
     if (title) {
       const kr = hasHangul(title);
@@ -869,6 +898,7 @@
             <span class="sr-sec-sub">2~5점</span>
           </div>
           <div class="sr-item-grid" id="srItems"></div>
+          <div class="sr-note" id="srNote" hidden></div>
           <div class="sr-empty" id="srNoItems" hidden>보석함에 등록된 제품이 없어요.<br />먼저 제품을 등록하면 화보에 담을 수 있습니다.</div>
         </section>
 
@@ -882,7 +912,7 @@
           <div class="sr-counter" id="srSubCount">0 / 60</div>
         </section>
 
-        <p class="sr-privacy">선택한 제품 사진은 화보를 만드는 순간에만 AI 서버로 전달되고, 저장되지 않습니다.<br />가격은 화보에 넣지 않습니다.</p>
+        <p class="sr-privacy">선택한 제품 사진은 화보를 만드는 순간에만 AI 서버로 전달되고, 저장되지 않습니다.<br />사진이 없는 제품은 브랜드와 이름만 전달해 AI가 묘사합니다 · 가격은 화보에 넣지 않습니다.</p>
       </div>
 
       <div class="sr-actions sr-actions-ai">
@@ -922,6 +952,7 @@
     ui.el.moods = document.getElementById("srMoods");
     ui.el.sizes = document.getElementById("srSizes");
     ui.el.items = document.getElementById("srItems");
+    ui.el.note = document.getElementById("srNote");
     ui.el.noItems = document.getElementById("srNoItems");
     ui.el.count = document.getElementById("srCount");
     ui.el.title = document.getElementById("srTitle");
@@ -977,6 +1008,16 @@
       settings.title = ui.el.title.value.slice(0, 30);
       saveSettings();
       renderSoon();
+    });
+    /* 포커스를 떠날 때 브랜드 이름 오타를 정리합니다 (타이핑 중에는 건드리지 않음) */
+    ui.el.title.addEventListener("change", () => {
+      const fixed = fixBrandSpelling(ui.el.title.value.slice(0, 30));
+      if (fixed !== settings.title) {
+        settings.title = fixed;
+        ui.el.title.value = fixed;
+        saveSettings();
+        renderSoon();
+      }
     });
     ui.el.subtitle.addEventListener("input", () => {
       settings.subtitle = ui.el.subtitle.value.slice(0, 60);
@@ -1068,6 +1109,14 @@
     return url || "";
   }
 
+  /* 사진이 등록되지 않은 제품(텍스트·정가 검색으로만 등록)은
+     보석함과 같은 안내 배지로 표시하고, 화보에서는 AI가 이름으로 묘사합니다. */
+  function noPhotoBadgeHtml() {
+    return `<span class="sr-item-mono sr-item-aiphoto" aria-label="사진 없음 — AI가 묘사">` +
+      `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l1.75 4.9 4.9 1.75-4.9 1.75L12 16.5l-1.75-4.9L5.35 9.85l4.9-1.75z"/><path d="M18.4 15.2l.85 2.35 2.35.85-2.35.85-.85 2.35-.85-2.35-2.35-.85 2.35-.85z"/></svg>` +
+      `<em>AI 묘사</em></span>`;
+  }
+
   function renderItemList() {
     if (!ui.el.items) return;
     const all = vaultItems();
@@ -1083,7 +1132,7 @@
       const url = thumbUrl(it);
       const photo = url
         ? `<img src="${escHtml(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" />`
-        : `<span class="sr-item-mono">${escHtml(initialsOf(it.brand))}</span>`;
+        : noPhotoBadgeHtml();
       return `
         <button type="button" class="sr-item${on ? " active" : ""}" data-id="${escHtml(it.id)}" aria-pressed="${on ? "true" : "false"}">
           <span class="sr-item-photo">${photo}${on ? `<span class="sr-item-no">${idx + 1}</span>` : ""}</span>
@@ -1093,6 +1142,24 @@
     }).join("");
 
     ui.el.noItems.hidden = all.length > 0;
+
+    /* 담은 제품 중 사진이 없는 것이 있으면, 화보에서 어떻게 그려지는지 한 줄로 알립니다. */
+    if (ui.el.note) {
+      const noPhoto = chosen.filter((id) => {
+        const it = all.find((x) => x.id === id);
+        return it && !thumbUrl(it);
+      }).length;
+      if (noPhoto > 0) {
+        ui.el.note.hidden = false;
+        ui.el.note.textContent = noPhoto === chosen.length
+          ? "사진 없이 담은 제품은 브랜드와 이름으로 AI가 묘사해 그려 넣어요."
+          : "사진이 없는 " + noPhoto + "점은 브랜드와 이름으로 AI가 묘사해 그려 넣어요.";
+      } else {
+        ui.el.note.hidden = true;
+        ui.el.note.textContent = "";
+      }
+    }
+
     syncActionButtons();
   }
 
@@ -1158,16 +1225,22 @@
 
     startBusy();
     try {
-      /* 1) 제품 사진을 서버로 보낼 형태로 */
+      /* 1) 제품 사진을 서버로 보낼 형태로.
+            사진이 없는 제품은 사진 없이 브랜드·이름만 보냅니다.
+            서버가 그 제품의 실제 모습을 알고 그려 넣습니다. */
       const items = [];
+      let noPhoto = 0;
       for (let i = 0; i < picked.length; i++) {
         const it = picked[i];
         const image = await itemImageFor(it);
-        if (!image) {
-          toast((it.name || "제품") + " 사진을 불러오지 못했어요. 사진을 확인해 주세요.");
+        const entry = { brand: brandText(it.brand), name: String(it.name || "").trim() };
+        if (image) entry.image = image;
+        else noPhoto++;
+        if (!entry.name && !entry.brand && !image) {
+          toast("이름도 사진도 없는 제품이 있어 화보에 담을 수 없어요.");
           return;
         }
-        items.push({ brand: brandText(it.brand), name: it.name || "", image });
+        items.push(entry);
       }
       if (!items.length) return;
 
@@ -1223,7 +1296,9 @@
       ui.generated = { img, dataUrl: data.image, mood: settings.mood, ratio: settings.ratio, model: data.model || "" };
       spendOne();
       await renderStage();
-      toast("AI 화보가 완성됐어요 · 다시 만들 수 있어요.");
+      toast(noPhoto > 0
+        ? "AI 화보가 완성됐어요 · 사진 없는 " + noPhoto + "점은 AI가 묘사했어요."
+        : "AI 화보가 완성됐어요 · 다시 만들 수 있어요.");
       try { ui.el.body.scrollTop = 0; } catch (e) {}
     } finally {
       stopBusy();
@@ -1351,7 +1426,8 @@
     forgetStaleFailures();
     syncSelection();
 
-    ui.el.title.value = settings.title;
+    ui.el.title.value = settings.title = fixBrandSpelling(settings.title);
+    saveSettings();
     ui.el.subtitle.value = settings.subtitle;
     ui.el.subCount.textContent = settings.subtitle.length + " / 60";
 

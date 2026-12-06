@@ -9,13 +9,16 @@
  *
  * 요청 (POST, Authorization: Bearer <사용자 access token>)
  *   {
- *     "items":   [{ "brand": "샤넬", "name": "클래식 미디움", "image": "data:image/jpeg;base64,..." }],
+ *     "items":   [{ "brand": "샤넬", "name": "클래식 미디움", "image": "data:image/jpeg;base64,..." },
+ *                 { "brand": "까르띠에", "name": "저스트앵끌루 팔찌" }],   ← 사진 없는 제품
  *     "mood":    "silk" | "marble" | "velvet" | "editorial",
  *     "ratio":   "feed" | "story",
  *     "title":   "My Private Gallery",     // 이미지에는 쓰지 않음(앱이 Canvas 로 합성)
  *     "subtitle":"2026년, 나의 작은 컬렉션"
  *   }
  *   · items 는 2~5점. image 는 data URL · 순수 base64 · https URL 모두 받습니다.
+ *   · image 는 선택입니다. 사진 없이 브랜드·이름만 보낸 제품은 모델이 그 명품
+ *     모델의 실제 모습(형태·소재·금속·비율·시그니처 디테일)을 알고 그려 넣습니다.
  *
  * 응답
  *   { ok: true, image: "data:image/jpeg;base64,...", mimeType: "image/jpeg",
@@ -112,8 +115,9 @@ function clip(value: unknown, max: number): string {
   return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
-type Item = { brand: string; name: string; image: string };
-type PreparedImage = { mime: string; data: string; brand: string; name: string };
+type Item = { brand?: unknown; name?: unknown; image?: unknown };
+type PreparedImage = { mime: string; data: string };
+type PreparedItem = { brand: string; name: string; image: PreparedImage | null };
 
 function dataUrlToImage(raw: string): { mime: string; data: string } | null {
   const s = String(raw || "").trim();
@@ -156,20 +160,57 @@ async function fetchImage(url: string): Promise<{ mime: string; data: string } |
 
 /* ---------------------------------------------------------------- 프롬프트 */
 
-function buildPrompt(images: PreparedImage[], moodKey: string, aspect: string): string {
+function buildPrompt(items: PreparedItem[], moodKey: string, aspect: string): string {
   const mood = MOODS[moodKey] || MOODS.silk;
-  const lines = images.map(
-    (it, i) => `${i + 1}. ${it.brand || "제품"} ${it.name || ""} — reference image ${i + 1}`.replace(/\s+/g, " ").trim(),
-  );
+
+  /* 사진이 있는 제품은 참고 이미지 순서(reference photo 1..n)와 짝을 짓고,
+     사진이 없는 제품은 브랜드·이름으로 실제 제품을 묘사하게 합니다. */
+  let refNo = 0;
+  const lines: string[] = [];
+  const photoNos: number[] = [];
+  const textOnly: { no: number; label: string }[] = [];
+
+  items.forEach((it, i) => {
+    const no = i + 1;
+    const label = `${it.brand || "제품"} ${it.name || ""}`.replace(/\s+/g, " ").trim();
+    if (it.image) {
+      refNo += 1;
+      photoNos.push(no);
+      lines.push(`${no}. ${label} — reference photo ${refNo}`);
+    } else {
+      textOnly.push({ no, label });
+      lines.push(`${no}. ${label} — no photo; drawn from the real product`);
+    }
+  });
+
+  const sections: string[] = [];
+
+  if (photoNos.length) {
+    sections.push(
+      `[Products with a reference photo — products ${photoNos.join(", ")}]`,
+      `The attached reference images follow that order (the first attached image is product ${photoNos[0]}). Reproduce each of these products faithfully — the exact same shape, silhouette, material, colour, hardware colour, stitching and proportions as in its reference photo. Do not redesign, substitute, duplicate or invent any of them.`,
+      "",
+    );
+  }
+
+  if (textOnly.length) {
+    sections.push(
+      `[Products with no photo — products ${textOnly.map((t) => t.no).join(", ")}]`,
+      "There is no reference image for these. Draw each one exactly as the real, current product sold under that brand and model name, using your own knowledge of it: the true silhouette, material and finish, colour, hardware, proportions and signature details that make it recognisable (clasp, monogram, stone shape and setting, strap, case shape, logo plaque). Keep every piece faithful and immediately identifiable as that model — never approximate it with a similar generic piece, and never invent a fantasy design.",
+      ...textOnly.map((t) => `- ${t.label}`),
+      "",
+    );
+  }
 
   return [
     "Create ONE photorealistic luxury magazine flat-lay photograph, shot from directly above (top-down), for a private collector's editorial feature.",
     "",
-    `The ${images.length} reference images show the collector's own luxury products. Each product must be reproduced faithfully — the exact same shape, silhouette, material, colour, hardware colour, stitching and proportions as in its reference photo. Do not redesign, substitute, duplicate or invent any product. Do not add any product that is not shown in the references.`,
+    `The ${items.length} products below are the collector's own luxury pieces, all of them shown together in this single photograph. Do not add any product that is not listed below.`,
     "",
-    `[The ${images.length} products]`,
+    `[The ${items.length} products]`,
     ...lines,
     "",
+    ...sections,
     "[Setting]",
     `Place these products together on ${mood.setting}.`,
     `Lighting: ${mood.light}. The overall mood is ${mood.note}.`,
@@ -216,13 +257,14 @@ async function callModel(
   apiKey: string,
   model: string,
   prompt: string,
-  images: PreparedImage[],
+  items: PreparedItem[],
   aspect: string,
   deadline: number,
 ): Promise<GemResult> {
   const parts: unknown[] = [{ text: prompt }];
-  images.forEach((it) => {
-    parts.push({ inline_data: { mime_type: it.mime, data: it.data } });
+  /* 사진이 있는 제품만 inline_data 로 붙입니다 (순서 = 프롬프트의 reference photo 순서). */
+  items.forEach((it) => {
+    if (it.image) parts.push({ inline_data: { mime_type: it.image.mime, data: it.image.data } });
   });
 
   const baseBody = {
@@ -379,8 +421,8 @@ Deno.serve(async (req: Request) => {
   if (rawItems.length < MIN_ITEMS) return fail("화보에는 제품을 2점 이상 담아 주세요.", "TOO_FEW", 400);
   if (rawItems.length > MAX_ITEMS) return fail("화보에는 제품을 5점까지 담을 수 있어요.", "TOO_MANY", 400);
 
-  /* 3) 사진 준비 */
-  const images: PreparedImage[] = [];
+  /* 3) 재료 준비 — 사진이 있는 제품은 사진을, 없는 제품은 브랜드·이름만 */
+  const items: PreparedItem[] = [];
   let total = 0;
   for (let i = 0; i < rawItems.length; i++) {
     const it = rawItems[i] || ({} as Item);
@@ -389,19 +431,30 @@ Deno.serve(async (req: Request) => {
     const raw = String(it.image || "").trim();
 
     let got: { mime: string; data: string } | null = null;
-    if (/^https?:\/\//i.test(raw)) got = await fetchImage(raw);
-    else got = dataUrlToImage(raw);
+    if (raw) {
+      if (/^https?:\/\//i.test(raw)) got = await fetchImage(raw);
+      else got = dataUrlToImage(raw);
+      if (!got && !name && !brand) {
+        return fail(`${i + 1}번째 제품의 사진을 읽지 못했어요. 사진을 다시 확인해 주세요.`, "BAD_IMAGE", 400);
+      }
+    }
 
     if (!got) {
-      return fail(`${i + 1}번째 제품의 사진을 읽지 못했어요. 보석함에서 사진을 다시 확인해 주세요.`, "BAD_IMAGE", 400);
+      /* 사진이 없거나 사진을 읽지 못한 경우 — 이름으로 AI가 묘사합니다. */
+      if (!name && !brand) {
+        return fail(`${i + 1}번째 제품의 이름이나 사진이 없어 화보에 담을 수 없어요.`, "BAD_ITEM", 400);
+      }
+      items.push({ brand, name, image: null });
+      continue;
     }
+
     if (got.data.length > MAX_IMAGE_BASE64) {
       return fail(`${i + 1}번째 제품의 사진이 너무 큽니다. 다시 시도해 주세요.`, "IMAGE_TOO_BIG", 413);
     }
     total += got.data.length;
     if (total > MAX_TOTAL_BASE64) return fail("사진 용량이 너무 큽니다. 제품 수를 줄여 주세요.", "IMAGES_TOO_BIG", 413);
 
-    images.push({ mime: got.mime, data: got.data, brand, name });
+    items.push({ brand, name, image: got });
   }
 
   /* 4) 비용 보호 — 같은 사용자가 짧은 시간에 반복하지 않도록 */
@@ -418,16 +471,17 @@ Deno.serve(async (req: Request) => {
 
   /* 6) 생성 */
   const ratio = RATIOS[ratioKey];
-  const prompt = buildPrompt(images, moodKey, ratio.aspect);
+  const prompt = buildPrompt(items, moodKey, ratio.aspect);
+  const photoCount = items.filter((it) => it.image).length;
   const deadline = startedAt + TOTAL_BUDGET_MS;
 
   let lastError = "";
   let busy = false;
   for (const model of MODELS) {
     if (Date.now() > deadline - 8_000) break;
-    const result = await callModel(apiKey, model, prompt, images, ratio.aspect, deadline);
+    const result = await callModel(apiKey, model, prompt, items, ratio.aspect, deadline);
     if (result.ok) {
-      console.log("showroom generated", { model: result.model, mood: moodKey, ratio: ratioKey, items: images.length, ms: Date.now() - startedAt });
+      console.log("showroom generated", { model: result.model, mood: moodKey, ratio: ratioKey, items: items.length, photos: photoCount, ms: Date.now() - startedAt });
       return json({
         ok: true,
         image: `data:${result.image.mime};base64,${result.image.data}`,

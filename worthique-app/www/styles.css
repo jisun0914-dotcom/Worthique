@@ -1894,6 +1894,39 @@ body.sr-lock { overflow: hidden; }
   font-weight: 600;
   color: var(--gold-dark);
 }
+/* 사진 없는 제품 — 깔끔한 'AI 묘사' 안내 (깨진 사진처럼 보이지 않게) */
+.sr-item-aiphoto {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--gold-dark);
+}
+.sr-item-aiphoto svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+.sr-item-aiphoto em {
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  opacity: 0.9;
+}
+/* 사진 없는 제품이 섞였을 때의 한 줄 안내 */
+.sr-note {
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
 .sr-item-no {
   position: absolute;
   top: 4px;
