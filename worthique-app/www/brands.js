@@ -40,7 +40,7 @@ window.WORTHIQUE_BRANDS = [
   { name: "셀린느", en: "CELINE", home: "https://www.celine.com/ko-kr/home", color: "#3A3228" },
   { name: "생로랑", en: "Saint Laurent", home: "https://www.ysl.com/ko-kr", color: "#111111" },
   { name: "보테가 베네타", en: "Bottega Veneta", home: "https://www.bottegaveneta.com/ko-kr", color: "#2D5A27" },
-  { name: "로에베", en: "LOEWE", home: "https://www.loewe.com/kr/ko/home", color: "#7B4B2A" },
+  { name: "로에베", en: "LOEWE", home: "https://www.loewe.com/int/ko/home", color: "#7B4B2A" },
   { name: "고야드", en: "GOYARD", home: "https://www.goyard.com/", color: "#2C5E3B" },
   { name: "구찌", en: "GUCCI", home: "https://www.gucci.com/kr/ko/", color: "#386641" },
   { name: "크롬하츠", en: "Chrome Hearts", home: "https://www.chromehearts.com/", color: "#1F1F1F" }
