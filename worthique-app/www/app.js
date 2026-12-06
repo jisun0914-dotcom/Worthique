@@ -1878,7 +1878,7 @@
 
       <div class="card" style="box-shadow:none; padding:14px; margin-bottom:14px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-          <span class="card-title">현재 공식 정가</span>
+          <span class="card-title">공식 정가 업데이트</span>
           <button class="btn btn-gold btn-sm" id="btnDetailLookup" type="button">정가 확인</button>
         </div>
         <div id="detailLookupMsg" class="card-sub" style="margin-bottom:8px;"></div>
