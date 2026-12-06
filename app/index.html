@@ -29,8 +29,8 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="워티크" />
-  <link rel="stylesheet" href="styles.css?v=20261206-28" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261206-28" />
+  <link rel="stylesheet" href="styles.css?v=20261206-29" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261206-29" />
 <meta name="description" content="사진 찍으면 제품명·스펙·현시세까지 자동완성. 내가 산 가격과 지금 가격을 한눈에 비교하세요." />
 <link rel="canonical" href="https://jisun0914-dotcom.github.io/Worthique/app/" />
 <meta property="og:type" content="website" />
@@ -149,75 +149,34 @@
     </header>
 
     <main class="container">
-      <!-- 1. 자산현황 -->
-      <section id="tab-overview" class="tab-pane active">
-        <div class="dashboard-grid">
-          <div>
-            <div class="card">
-              <div class="hero-label" id="heroBasisLabel">현재 공식 정가 합계</div>
-              <div class="hero-value num" id="heroTotal">0<span class="hero-won">원</span></div>
-              <div class="hero-diff flat-pill num" id="heroDiff">등록된 제품이 없습니다</div>
-              <div class="hero-metrics">
-                <div>
-                  <span class="metric-label">총 구매금액</span>
-                  <span class="metric-val num" id="metricPurchase">0원</span>
-                </div>
-                <div>
-                  <span class="metric-label">보유 제품</span>
-                  <span class="metric-val num" id="metricCount">0점</span>
-                </div>
-              </div>
+      <!-- 1. 나의 보석함 (자산현황 + 보석함 통합) -->
+      <section id="tab-vault" class="tab-pane active">
+        <div class="card">
+          <div class="hero-label" id="heroBasisLabel">현재 공식 정가 합계</div>
+          <div class="hero-value num" id="heroTotal">0<span class="hero-won">원</span></div>
+          <div class="hero-diff flat-pill num" id="heroDiff">등록된 제품이 없습니다</div>
+          <div class="hero-metrics">
+            <div>
+              <span class="metric-label">총 구매금액</span>
+              <span class="metric-val num" id="metricPurchase">0원</span>
             </div>
-
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <h2 class="card-title">정가 추이</h2>
-                  <div class="card-sub">구매가(점선)와 확인된 정가</div>
-                </div>
-              </div>
-              <div id="portfolioChart"></div>
-            </div>
-          </div>
-
-          <div>
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <h2 class="card-title">가장 많이 오른 TOP 3</h2>
-                  <div class="card-sub">구매가 대비 정가 상승률 기준</div>
-                </div>
-                <button class="btn btn-outline btn-sm" data-goto="vault">전체 보기</button>
-              </div>
-              <div class="items-grid" id="overviewTopList"></div>
-            </div>
-
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <h2 class="card-title">브랜드별 합계</h2>
-                  <div class="card-sub">현재 공식 정가 기준</div>
-                </div>
-              </div>
-              <div id="overviewBrandSummary"></div>
+            <div>
+              <span class="metric-label">보유 제품</span>
+              <span class="metric-val num" id="metricCount">0점</span>
             </div>
           </div>
         </div>
-      </section>
 
-      <!-- 2. 나의 보석함 -->
-      <section id="tab-vault" class="tab-pane">
-        <!-- 쇼룸 — 내 제품으로 만드는 AI 잡지 화보 (showroom.js) -->
-        <button class="showroom-entry" id="btnOpenShowroom" type="button">
-          <span class="sr-entry-ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><rect x="3.6" y="4.4" width="16.8" height="15.2" rx="1.8" /><path d="M3.8 16.2 8.8 11l3.3 3.1 2.5-2.2 5.6 5" /><circle cx="8.7" cy="8.9" r="1.35" /></svg>
-          </span>
-          <span class="sr-entry-text">
-            <span class="sr-entry-title">쇼룸</span>
-            <span class="sr-entry-sub">AI 잡지 화보 · 내 제품으로</span>
-          </span>
-          <span class="sr-entry-chev" aria-hidden="true">›</span>
-        </button>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">정가 추이</h2>
+              <div class="card-sub">구매가(점선)와 확인된 정가</div>
+            </div>
+          </div>
+          <div id="portfolioChart"></div>
+        </div>
+
         <div class="chips-scroll" id="brandFilterChips"></div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
           <span class="card-sub num" id="vaultCountText">보유 제품 0점</span>
@@ -228,6 +187,11 @@
           </select>
         </div>
         <div class="items-grid" id="vaultList"></div>
+      </section>
+
+      <!-- 2. 쇼룸 — 내 제품으로 만드는 AI 잡지 화보 (showroom.js가 이 자리에 그립니다) -->
+      <section id="tab-showroom" class="tab-pane">
+        <div id="srTabMount"></div>
       </section>
 
       <!-- 3. 위시리스트 -->
@@ -469,17 +433,17 @@
     </main>
 
     <nav class="bottom-nav">
-      <button class="nav-btn active" data-tab="overview">
-        <span class="nav-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M4 4.6v14.8h15.4"/><path d="M7.2 15.4 11 11.2l2.9 2.2 4.6-5.4"/><circle cx="18.5" cy="8" r="1.15"/></svg>
-        </span>
-        <span>자산현황</span>
-      </button>
-      <button class="nav-btn" data-tab="vault">
+      <button class="nav-btn active" data-tab="vault">
         <span class="nav-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M12 3.4 20.3 9.7 12 20.6 3.7 9.7z"/><path d="M3.9 9.7h16.2"/><path d="M12 9.7v10.6"/></svg>
         </span>
         <span>나의 보석함</span>
+      </button>
+      <button class="nav-btn" data-tab="showroom">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="3.7" y="5.2" width="13.1" height="14.4" rx="1.7"/><path d="M6.9 9.3h6.7"/><path d="M6.9 12.2h6.7"/><path d="M6.9 15.1h4.1"/><path d="M18.3 3.1l.72 1.93 1.93.72-1.93.72-.72 1.93-.72-1.93L15.6 5.75l1.93-.72z"/></svg>
+        </span>
+        <span>쇼룸</span>
       </button>
       <button class="nav-btn" data-tab="add">
         <span class="nav-icon" aria-hidden="true">
@@ -744,7 +708,7 @@
   <script src="config.js"></script>
   <script src="brands.js?v=20261206-22"></script>
   <script src="catalog.js?v=20261206-22"></script>
-  <script src="app.js?v=20261206-22"></script>
-  <script src="showroom.js?v=20261206-28"></script>
+  <script src="app.js?v=20261206-29"></script>
+  <script src="showroom.js?v=20261206-29"></script>
 </body>
 </html>

@@ -225,10 +225,16 @@
     clearTimeout(recheckAdminSoon._t);
     recheckAdminSoon._t = setTimeout(() => {
       if (!isAdmin()) return;
-      if (!ui.el.modal || !ui.el.modal.classList.contains("open")) return;
+      if (!isVisible()) return;
       applyVipChrome();
       renderStage();
     }, 1600);
+  }
+
+  /* 쇼룸 탭이 화면에 떠 있는지 */
+  function isVisible() {
+    const pane = document.getElementById("tab-showroom");
+    return !!(pane && pane.classList.contains("active"));
   }
 
   function sampleSrc(mood) {
@@ -1001,14 +1007,13 @@
 
   /* =============================================================== UI 구축 */
   const MARKUP = `
-  <div class="modal-backdrop sr-backdrop" id="showroomModal" aria-hidden="true">
-    <div class="modal-sheet sr-sheet" role="dialog" aria-modal="true" aria-label="AI 잡지 화보 쇼룸">
+  <div class="sr-backdrop sr-tab-root" id="showroomModal">
+    <div class="sr-sheet sr-sheet-tab" role="region" aria-label="AI 잡지 화보 쇼룸">
       <div class="sr-head">
         <div class="sr-head-l">
           <div class="sr-eyebrow">AI Magazine · My Private Gallery</div>
           <h3 class="sr-head-title">AI 잡지 화보</h3>
         </div>
-        <button class="modal-close sr-close" id="srClose" type="button" aria-label="닫기">✕</button>
       </div>
 
       <div class="sr-stage" id="srStage">
@@ -1141,11 +1146,14 @@
   function build() {
     if (ui.built) return;
     const host = document.createElement("div");
+    host.className = "sr-host";
     host.innerHTML = MARKUP;
-    document.body.appendChild(host);
+    /* 쇼룸은 모달이 아니라 하단 `쇼룸` 탭 안에 상주합니다. */
+    const mount = document.getElementById("srTabMount") || document.body;
+    mount.appendChild(host);
 
     ui.el.root = host;
-    ui.el.modal = document.getElementById("showroomModal");
+    ui.el.modal = host.querySelector("#showroomModal");
     ui.el.canvas = document.getElementById("srCanvas");
     ui.canvas = ui.el.canvas;
     ui.el.stage = document.getElementById("srStage");
@@ -1340,13 +1348,6 @@
     /* 일반 사용자 — VIP 안내만. 서버(generate-showroom)는 절대 부르지 않습니다. */
     ui.el.vipBtn.addEventListener("click", showVipNotice);
     document.getElementById("srFallbackClose").addEventListener("click", closeFallback);
-
-    /* ---- 닫기 */
-    document.getElementById("srClose").addEventListener("click", close);
-    ui.el.modal.addEventListener("click", (e) => { if (e.target === ui.el.modal) close(); });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && ui.el.modal.classList.contains("open")) close();
-    });
 
     ui.built = true;
   }
@@ -1679,10 +1680,18 @@
         ? (lookbook ? "AI 룩북이 완성됐어요" : "AI 화보가 완성됐어요") + " · 사진 없는 " + noPhoto + "점은 AI가 묘사했어요."
         : (lookbook ? "AI 룩북이 완성됐어요" : "AI 화보가 완성됐어요") + " · 다시 만들 수 있어요.");
       try { ui.el.body.scrollTop = 0; } catch (e) {}
+      scrollToStage();
     } finally {
       stopBusy();
       paintLimit();
     }
+  }
+
+  /* 생성 결과는 위 미리보기에서 보입니다 — 탭에서는 미리보기로 올려 줍니다. */
+  function scrollToStage() {
+    if (!isVisible() || !ui.el.stage) return;
+    const y = ui.el.stage.getBoundingClientRect().top + window.scrollY - 8;
+    window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
   }
 
   /* ============================================================ 저장 · 공유 */
@@ -1799,8 +1808,9 @@
     }
   }
 
-  /* ================================================================ 열기/닫기 */
-  function open() {
+  /* ================================================================ 탭 열기 */
+  /* 하단 `쇼룸` 탭이 열릴 때마다 호출됩니다 (최초 1회에 탭 안으로 마운트). */
+  function enter() {
     build();
     forgetStaleFailures();
     syncSelection();
@@ -1815,9 +1825,6 @@
     paintLimit();
     applyVipChrome();
 
-    ui.el.modal.classList.add("open");
-    ui.el.modal.setAttribute("aria-hidden", "false");
-    document.body.classList.add("sr-lock");
     ui.el.body.scrollTop = 0;
 
     if (!isAdmin()) {
@@ -1830,12 +1837,11 @@
     renderStage();
   }
 
+  /* 예전 모달 진입점 호환 */
+  const open = enter;
+
+  /* 탭에는 닫기가 없습니다 — 저장 안내 오버레이만 정리합니다. */
   function close() {
-    if (!ui.el.modal) return;
-    if (ui.busy) { toast("화보를 만드는 중이에요 · 잠시만 기다려 주세요."); return; }
-    ui.el.modal.classList.remove("open");
-    ui.el.modal.setAttribute("aria-hidden", "true");
-    document.body.classList.remove("sr-lock");
     closeFallback();
   }
 
@@ -1844,7 +1850,7 @@
   build();
 
   window.WorthiqueShowroom = {
-    open, close, settings, render: renderStage, generate,
+    open, enter, close, settings, render: renderStage, generate,
     get generated() { return ui.generated; },
     get busy() { return ui.busy; },
     get mode() { return settings.mode; },
@@ -1859,9 +1865,4 @@
     },
     remaining, limitText
   };
-
-  document.addEventListener("click", (e) => {
-    const btn = e.target.closest("#btnOpenShowroom");
-    if (btn) open();
-  });
 })();
