@@ -11,7 +11,7 @@ window.WORTHIQUE_BRANDS = [
   { name: "티파니", en: "Tiffany & Co.", home: "https://www.tiffany.kr/", color: "#0ABAB5" },
   { name: "불가리", en: "BVLGARI", home: "https://www.bulgari.com/ko-kr/", color: "#C5A46D" },
   { name: "에르메스", en: "HERMÈS", home: "https://www.hermes.com/kr/ko/", color: "#D96B27" },
-  { name: "다미아니", en: "Damiani", home: "https://www.damiani.com/kr_ko/", color: "#5C5852" },
+  { name: "다미아니", en: "Damiani", home: "https://www.damiani.com/ko_kr/", color: "#5C5852" },
   { name: "쇼메", en: "Chaumet", home: "https://www.chaumet.com/kr_ko/", color: "#1D3557" },
   { name: "부쉐론", en: "Boucheron", home: "https://www.boucheron.com/ko_kr/", color: "#7F5539" },
   { name: "프레드", en: "FRED", home: "https://www.fred.com/kr/ko/", color: "#457B9D" },

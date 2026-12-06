@@ -29,8 +29,8 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="워티크" />
-  <link rel="stylesheet" href="styles.css?v=20261206-18" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261206-18" />
+  <link rel="stylesheet" href="styles.css?v=20261206-19" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261206-19" />
 </head>
 <body>
   <!-- ====================================================================
@@ -304,7 +304,6 @@
               <div class="form-group">
                 <label class="form-label" for="fPurchasePrice">구매가격 (원)</label>
                 <input class="form-input num" id="fPurchasePrice" inputmode="numeric" placeholder="9,800,000" required />
-                <div class="price-krw" id="fPurchasePriceKrw" aria-live="polite"></div>
               </div>
             </div>
 
@@ -326,7 +325,6 @@
               </div>
               <input class="form-input" id="fSourceUrl" placeholder="공식 제품 URL (선택)" style="font-size:12px; padding:8px 10px; margin-bottom:8px;" />
               <input class="form-input num" id="fCurrentPrice" inputmode="numeric" placeholder="현재 공식 판매가격 (원) — 확인 불가 시 직접 입력" />
-              <div class="price-krw" id="fCurrentPriceKrw" aria-live="polite"></div>
               <div class="est-badge" id="priceEstBadge" hidden>검색 추정가 (공식몰 확인 필요)</div>
               <div class="lookup-status" id="lookupStatus">
                 가격을 확인하지 못하면 비워 두세요. 앱은 임의의 가격을 만들지 않습니다.
@@ -542,7 +540,6 @@
           <div class="form-group">
             <label class="form-label" for="pPurchasePrice">구매가격 (원)</label>
             <input class="form-input num" id="pPurchasePrice" inputmode="numeric" placeholder="9,800,000" required />
-            <div class="price-krw" id="pPurchasePriceKrw" aria-live="polite"></div>
           </div>
         </div>
         <div class="form-group">
@@ -687,7 +684,6 @@
           <div class="form-group">
             <label class="form-label" for="caPrice">현재 정가 (원)</label>
             <input class="form-input num" id="caPrice" inputmode="numeric" placeholder="6,490,000" />
-            <div class="price-krw" id="caPriceKrw" aria-live="polite"></div>
           </div>
           <div class="form-group">
             <label class="form-label" for="caDate">확인일</label>
@@ -718,8 +714,8 @@
 
   <script src="vendor/supabase.js"></script>
   <script src="config.js"></script>
-  <script src="brands.js"></script>
-  <script src="catalog.js?v=20261206-18"></script>
-  <script src="app.js?v=20261206-18"></script>
+  <script src="brands.js?v=20261206-19"></script>
+  <script src="catalog.js?v=20261206-19"></script>
+  <script src="app.js?v=20261206-19"></script>
 </body>
 </html>

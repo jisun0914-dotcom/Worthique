@@ -1060,16 +1060,8 @@ html.theme-dark .dp-day.selected:active { background: var(--gold); }
 /* ==========================================================================
    v8 — 정가 설정 개선 (다크 러셔리 보정)
    ========================================================================== */
-html.theme-dark .price-krw { color: var(--gold); }
-html.theme-dark .official-mall-btn {
-  border-color: var(--hairline);
-  background: var(--card-2);
-  color: var(--gold);
-}
-html.theme-dark .official-mall-btn:active { background: rgba(212, 181, 129, 0.14); }
 html.theme-dark .cat-admin-row { border-color: var(--hairline-soft); background: var(--card-2); }
-html.theme-dark .cat-admin-brand,
-html.theme-dark .cat-field .price-krw { color: var(--gold); }
+html.theme-dark .cat-admin-brand { color: var(--gold); }
 html.theme-dark .cat-admin-fields .form-input,
 html.theme-dark .cat-admin-fields .form-select {
   padding: 7px 8px;

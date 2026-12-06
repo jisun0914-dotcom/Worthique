@@ -163,46 +163,6 @@
     });
   }
 
-  /* 금액을 한국어 단위로 — 12,700,000 → "1,270만 원", 105,000,000 → "1억 500만 원" */
-  function koreanAmount(n) {
-    const v = Number(n);
-    if (!v || v <= 0) return "";
-    const eok = Math.floor(v / 100000000);
-    const man = Math.floor((v % 100000000) / 10000);
-    const won = v % 10000;
-    const parts = [];
-    if (eok) parts.push(`${eok.toLocaleString("ko-KR")}억`);
-    if (man) parts.push(`${man.toLocaleString("ko-KR")}만`);
-    if (won) parts.push(`${won.toLocaleString("ko-KR")}원`);
-    if (!parts.length) return "";
-    const text = parts.join(" ");
-    return won ? text : text + " 원";
-  }
-
-  /* 가격 입력칸 바로 아래에 한글 단위를 실시간으로 보여 줍니다. (0 하나 빠뜨리는 실수 방지) */
-  function updateKrwHint(input, hint) {
-    if (!input || !hint) return;
-    const text = koreanAmount(parseNumInput(input.value));
-    hint.textContent = text;
-    hint.classList.toggle("show", !!text);
-  }
-
-  function bindKrwHint(inputId, hintId) {
-    const input = typeof inputId === "string" ? $(inputId) : inputId;
-    const hint = typeof hintId === "string" ? $(hintId) : hintId;
-    if (!input || !hint) return;
-    if (input.dataset.krwBound === "1") { updateKrwHint(input, hint); return; }
-    input.dataset.krwBound = "1";
-    input.addEventListener("input", () => updateKrwHint(input, hint));
-    updateKrwHint(input, hint);
-  }
-
-  /* 값이 코드로 바뀐 경우(input 이벤트가 없을 때) 세 칸의 한글 단위를 다시 맞춥니다. */
-  function refreshKrwHints() {
-    [["fPurchasePrice", "fPurchasePriceKrw"], ["fCurrentPrice", "fCurrentPriceKrw"], ["pPurchasePrice", "pPurchasePriceKrw"]]
-      .forEach(([i, h]) => updateKrwHint($(i), $(h)));
-  }
-
   function openModal(id) { const el = $(id); if (el) el.classList.add("open"); }
   function closeModal(id) { const el = $(id); if (el) el.classList.remove("open"); }
 
@@ -1769,22 +1729,25 @@
         <button class="modal-close" data-close="wishDetailModal" type="button">✕</button>
       </div>
 
-      <div style="display:flex; gap:14px; align-items:center; margin-bottom:14px;">
+      <div style="display:flex; gap:14px; align-items:center; margin-bottom:12px;">
         <div class="item-thumb" style="width:76px; height:76px;">${thumb}</div>
         <div style="font-size:13px; color:var(--text-sub); line-height:1.6; min-width:0;">
           ${w.spec ? `<div>스펙: <strong>${esc(w.spec)}</strong></div>` : ""}
-          <div>현재 정가: <strong class="num">${catPrice ? esc(fmtKRW(catPrice)) : "미확인"}</strong>${catDate ? ` <span class="card-sub">(${esc(formatDate(catDate))} 확인)</span>` : ""}</div>
         </div>
       </div>
 
-      <div id="wishLookupMsg" class="lookup-status" style="margin-bottom:10px;">정가를 다시 검색하면 최신 공식 정가를 찾아 드려요.</div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-        <button class="btn btn-gold btn-sm" id="btnWishLookup" type="button">🔍 정가 다시 검색</button>
-        <button class="btn btn-primary btn-sm" id="btnWishSavePrice" type="button" hidden>이 정가 저장</button>
+      <div class="detail-meta">
+        <div class="detail-meta-line">
+          <span>현재 정가: <strong class="num">${catPrice ? esc(fmtKRW(catPrice)) : "미확인"}</strong>${catDate ? ` <span class="card-sub">(${esc(formatDate(catDate))} 확인)</span>` : ""}</span>
+          <a class="source-link detail-mall-link" href="${esc(officialMallUrl(w))}" target="_blank" rel="noopener">공식몰 확인 ↗</a>
+        </div>
       </div>
-      <a class="official-mall-btn" href="${esc(officialMallUrl(w))}" target="_blank" rel="noopener">
-        <span class="om-text">공식몰에서 확인</span><span class="om-arrow" aria-hidden="true">↗</span>
-      </a>
+
+      <div id="wishLookupMsg" class="lookup-status" style="margin-bottom:10px;">정가를 확인하면 최신 공식 정가를 찾아 드려요.</div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-gold btn-sm" id="btnWishLookup" type="button">정가 확인</button>
+        <button class="btn btn-primary btn-sm" id="btnWishSavePrice" type="button" style="width:auto; white-space:nowrap;" hidden>이 정가 저장</button>
+      </div>
 
       <div style="display:flex; gap:8px; margin-top:14px;">
         <button class="btn btn-gold" style="flex:1;" data-wish-move="${esc(w.id)}" type="button">구매 완료로 옮기기</button>
@@ -1904,27 +1867,25 @@
         ${ret.diff == null ? "정가를 확인하면 상승률이 표시됩니다" : (ret.diff > 0 ? `▲ ${esc(fmtSignedKRW(ret.diff))} (+${ret.pct}%)` : (ret.diff < 0 ? `▼ ${esc(fmtSignedKRW(ret.diff))} (${ret.pct}%)` : "구매가와 동일"))}
       </div>
 
-      <div style="font-size:12px; color:var(--text-sub); margin-bottom:10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; align-items:center;">
-        <span>마지막 확인: <strong>${esc(it.last_checked ? formatDate(it.last_checked) : "없음")}</strong> (${esc(it.price_source || "미확인")})</span>
-        ${isEstimated ? `<span class="est-badge" style="margin:0;">검색 추정가 · 공식몰 확인 필요</span>` : (home ? `<a class="source-link" href="${esc(home)}" target="_blank" rel="noopener">가격 출처 ↗</a>` : "")}
+      <div class="detail-meta">
+        <div class="detail-meta-line">
+          <span>마지막 확인: <strong>${esc(it.last_checked ? formatDate(it.last_checked) : "없음")}</strong> (${esc(it.price_source || "미확인")})</span>
+          ${mallUrl
+            ? `<a class="source-link detail-mall-link" href="${esc(mallUrl)}" target="_blank" rel="noopener">${isEstimated ? "공식몰에서 확인 ↗" : "공식몰 확인 ↗"}</a>`
+            : (home ? `<a class="source-link detail-mall-link" href="${esc(home)}" target="_blank" rel="noopener">공식몰 확인 ↗</a>` : "")}
+        </div>
       </div>
-
-      ${mallUrl ? `<a class="official-mall-btn" href="${esc(mallUrl)}" target="_blank" rel="noopener">
-        <span class="om-text">${isEstimated ? "공식몰에서 실제 정가 확인" : "공식몰에서 확인"}</span>
-        <span class="om-arrow" aria-hidden="true">↗</span>
-      </a>` : ""}
 
       <div class="card" style="box-shadow:none; padding:14px; margin-bottom:14px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
           <span class="card-title">현재 공식 정가</span>
-          <button class="btn btn-gold btn-sm" id="btnDetailLookup" type="button">🔍 정가 다시 검색</button>
+          <button class="btn btn-gold btn-sm" id="btnDetailLookup" type="button">정가 확인</button>
         </div>
         <div id="detailLookupMsg" class="card-sub" style="margin-bottom:8px;"></div>
         <div style="display:flex; gap:8px;">
           <input class="form-input num" id="dNewPrice" inputmode="numeric" value="${it.current_price != null ? esc(Number(it.current_price).toLocaleString("ko-KR")) : ""}" placeholder="현재 정가 입력 (원)" />
-          <button class="btn btn-primary btn-sm" id="btnSavePricePoint" type="button" style="width:auto; white-space:nowrap;">적용하고 저장</button>
+          <button class="btn btn-primary btn-sm" id="btnSavePricePoint" type="button" style="width:auto; white-space:nowrap;">저장</button>
         </div>
-        <div class="price-krw" id="dNewPriceKrw"></div>
       </div>
 
       <div class="card" style="box-shadow:none; padding:14px; margin-bottom:14px;">
@@ -1963,7 +1924,6 @@
     `;
 
     attachCommaFormatter($("dNewPrice"));
-    bindKrwHint("dNewPrice", "dNewPriceKrw");
     bindDetailEvents(it);
     openModal("detailModal");
   }
@@ -2004,7 +1964,6 @@
           const result = await lookupOfficialPrice(it);
           if (result.found) {
             $("dNewPrice").value = Number(result.price).toLocaleString("ko-KR");
-            updateKrwHint($("dNewPrice"), $("dNewPriceKrw"));
             const note = String(result.note || "").trim();
             const placeNote = String(result.placeNote || "").trim().replace(/\s*[·,]\s*옵션별 가격 확인 필요\s*$/, "");
             if (result.catalog) {
@@ -2012,9 +1971,9 @@
             } else if (result.estimated) {
               msg.innerHTML = `<strong class="num">${esc(fmtKRW(result.price))}</strong> · <strong>${esc(note || SEARCH_PRICE_NOTE)}</strong>`
                 + (placeNote ? ` · ${esc(placeNote)}` : "")
-                + " — 마음에 들면 '적용하고 저장'을 누르세요.";
+                + " — 마음에 들면 '저장'을 누르세요.";
             } else {
-              msg.innerHTML = `<strong>확인됨: ${esc(fmtKRW(result.price))}</strong> — '적용하고 저장'을 누르면 기록됩니다.`;
+              msg.innerHTML = `<strong>확인됨: ${esc(fmtKRW(result.price))}</strong> — '저장'을 누르면 기록됩니다.`;
             }
             detailSource = result.source || "공식 홈페이지";
           } else {
@@ -2118,7 +2077,6 @@
     if (hint) hint.textContent = CATALOG_HINT;
     renderQuickChips("fBrand", "quickBrandChips");
     updateFormPhotoPreview();
-    refreshKrwHints();
   }
 
   function updateFormPhotoPreview() {
@@ -2171,7 +2129,6 @@
     state.formEstimatePrice = it.price_source === "검색 추정가" ? Number(it.current_price) || null : null;
     state.formEstimateNote = "";
     showPriceEstimateBadge(state.formEstimatePrice !== null, state.formEstimateNote);
-    refreshKrwHints();
     resetAiPanel();
     const editHint = $("catalogHint");
     if (editHint) editHint.textContent = CATALOG_HINT;
@@ -2381,7 +2338,6 @@
     setDateField("pPurchaseDate", todayStr());
     $("pPurchasePrice").value = "";
     $("pPurchasePlace").value = "";
-    updateKrwHint($("pPurchasePrice"), $("pPurchasePriceKrw"));
     openModal("purchaseModal");
     setTimeout(() => $("pPurchasePrice").focus(), 200);
   }
@@ -2536,7 +2492,7 @@
       } catch (e) { /* 한 건이 실패해도 나머지는 계속 */ }
     }
 
-    // 위시리스트에 저장해 둔 정가('정가 다시 검색 → 이 정가 저장')도 카탈로그를 따라갑니다.
+    // 위시리스트에 저장해 둔 정가('정가 확인 → 이 정가 저장')도 카탈로그를 따라갑니다.
     if (state.wishPriceSupported) {
       for (const w of state.wishlist) {
         if (w.current_price === null || w.current_price === undefined) continue;
@@ -2664,7 +2620,6 @@
           <label class="cat-field cat-field-price">
             <span>현재 정가</span>
             <input class="form-input num" data-cat-price inputmode="numeric" value="${Number(it.current_price).toLocaleString("ko-KR")}" />
-            <span class="price-krw" data-cat-krw></span>
           </label>
           <label class="cat-field">
             <span>확인일</span>
@@ -2683,9 +2638,7 @@
 
     wrap.querySelectorAll("[data-cat-row]").forEach((row) => {
       const price = row.querySelector("[data-cat-price]");
-      const krw = row.querySelector("[data-cat-krw]");
       attachCommaFormatter(price);
-      bindKrwHint(price, krw);
       const btn = row.querySelector("[data-cat-save]");
       if (btn) btn.addEventListener("click", () => saveCatalogRow(row.dataset.catRow, row, btn));
     });
@@ -2772,7 +2725,6 @@
       });
       upsertCatalogRowInMemory(payload);
       ["caBrand", "caName", "caSpec", "caPrice", "caDate", "caSource"].forEach((k) => { if ($(k)) $(k).value = ""; });
-      updateKrwHint($("caPrice"), $("caPriceKrw"));
       $("catAddForm").hidden = true;
       renderCatalogAdminList();
       showToast("새 모델을 카탈로그에 넣었어요.");
@@ -3387,7 +3339,6 @@
     const saveNewBtn = $("btnSaveNewCatalog");
     if (saveNewBtn) saveNewBtn.addEventListener("click", saveNewCatalogItem);
     attachCommaFormatter($("caPrice"));
-    bindKrwHint("caPrice", "caPriceKrw");
 
     // 모달 바깥을 누르면 닫기
     document.querySelectorAll(".modal-backdrop").forEach((bd) => {
@@ -3509,11 +3460,8 @@
     // 정렬
     $("vaultSort").addEventListener("change", (e) => { state.sortBy = e.target.value; renderVault(); });
 
-    // 숫자 콤마 + 입력칸 아래 한글 금액 단위
+    // 숫자 콤마
     ["fPurchasePrice", "fCurrentPrice", "pPurchasePrice"].forEach((id) => attachCommaFormatter($(id)));
-    bindKrwHint("fPurchasePrice", "fPurchasePriceKrw");
-    bindKrwHint("fCurrentPrice", "fCurrentPriceKrw");
-    bindKrwHint("pPurchasePrice", "pPurchasePriceKrw");
 
     // 제품 폼 사진 — 새 사진을 골랐을 때만 AI 자동 인식 (bindPhotoAi)
     $("btnPickPhoto").addEventListener("click", () => $("fPhotoInput").click());
