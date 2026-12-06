@@ -674,9 +674,6 @@
         </section>
 
         <section class="sr-sec sr-sec-pin" id="srSecPin">
-          <div class="sr-sec-head">
-            <span class="sr-sec-title">코디 레퍼런스</span>
-          </div>
           <a class="sr-pin" id="srPin" href="https://www.google.com/search?tbm=isch" target="_blank" rel="noopener noreferrer">
             <span class="sr-pin-ico" aria-hidden="true">🔍</span>
             <span class="sr-pin-text">구글에서 이 코디 찾아보기</span>
