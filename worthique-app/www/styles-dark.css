@@ -1071,3 +1071,31 @@ html.theme-dark .cat-admin-fields .form-select {
   background: #101013;
 }
 html.theme-dark .wish-price-miss { color: var(--gold); }
+
+/* ---------------------------------------------------------------- 쇼룸 (다크) */
+html.theme-dark .showroom-entry {
+  background: linear-gradient(180deg, rgba(212, 181, 129, 0.12), rgba(212, 181, 129, 0.02));
+  border-color: var(--border-strong);
+}
+html.theme-dark .showroom-entry .sr-entry-ico { color: var(--gold); }
+html.theme-dark .sr-stage-inner { background: #0F0F12; border-color: var(--hairline-soft); }
+html.theme-dark #srCanvas { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6); }
+html.theme-dark .sr-badge { color: var(--gold); border-color: var(--hairline); }
+html.theme-dark .sr-tpl,
+html.theme-dark .sr-size,
+html.theme-dark .sr-row { background: var(--card-2); border-color: var(--hairline-soft); }
+html.theme-dark .sr-tpl.active,
+html.theme-dark .sr-size.active { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+html.theme-dark .sr-grip,
+html.theme-dark .sr-del { color: var(--text-muted); }
+html.theme-dark .sr-move button,
+html.theme-dark .sr-del,
+html.theme-dark .sr-add { background: #101013; border-color: var(--hairline); }
+html.theme-dark .sr-add { color: var(--gold); }
+html.theme-dark .sr-row-brand { color: var(--text-muted); }
+html.theme-dark .sr-switch { background: #1B1B1F; border-color: var(--hairline); }
+html.theme-dark .sr-switch::after { background: #E9E2D6; }
+html.theme-dark .sr-toggle { border-bottom-color: rgba(212, 181, 129, 0.10); }
+html.theme-dark .sr-actions { background: var(--card); border-top-color: var(--hairline-soft); }
+html.theme-dark .sr-note,
+html.theme-dark .sr-link { color: var(--gold); }

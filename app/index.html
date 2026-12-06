@@ -29,8 +29,8 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="워티크" />
-  <link rel="stylesheet" href="styles.css?v=20261206-20" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261206-20" />
+  <link rel="stylesheet" href="styles.css?v=20261206-21" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261206-21" />
 <meta name="description" content="사진 찍으면 제품명·스펙·현시세까지 자동완성. 내가 산 가격과 지금 가격을 한눈에 비교하세요." />
 <link rel="canonical" href="https://jisun0914-dotcom.github.io/Worthique/app/" />
 <meta property="og:type" content="website" />
@@ -207,6 +207,17 @@
 
       <!-- 2. 나의 보석함 -->
       <section id="tab-vault" class="tab-pane">
+        <!-- 쇼룸 — 담긴 제품을 한 장의 화보로 (showroom.js) -->
+        <button class="showroom-entry" id="btnOpenShowroom" type="button">
+          <span class="sr-entry-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3.6" y="4.4" width="16.8" height="15.2" rx="1.8" /><path d="M3.8 16.2 8.8 11l3.3 3.1 2.5-2.2 5.6 5" /><circle cx="8.7" cy="8.9" r="1.35" /></svg>
+          </span>
+          <span class="sr-entry-text">
+            <span class="sr-entry-title">쇼룸</span>
+            <span class="sr-entry-sub">My Private Gallery</span>
+          </span>
+          <span class="sr-entry-chev" aria-hidden="true">›</span>
+        </button>
         <div class="chips-scroll" id="brandFilterChips"></div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
           <span class="card-sub num" id="vaultCountText">보유 제품 0점</span>
@@ -731,8 +742,9 @@
 
   <script src="vendor/supabase.js"></script>
   <script src="config.js"></script>
-  <script src="brands.js?v=20261206-20"></script>
-  <script src="catalog.js?v=20261206-20"></script>
-  <script src="app.js?v=20261206-20"></script>
+  <script src="brands.js?v=20261206-21"></script>
+  <script src="catalog.js?v=20261206-21"></script>
+  <script src="app.js?v=20261206-21"></script>
+  <script src="showroom.js?v=20261206-21"></script>
 </body>
 </html>
