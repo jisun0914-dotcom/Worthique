@@ -1,0 +1,453 @@
+/**
+ * Worthique (워티크) — AI 잡지 화보 생성 (쇼룸 · My Private Gallery)
+ * ============================================================================
+ * Edge Function 이름: generate-showroom
+ *
+ * 앱의 [나의 보석함] → `쇼룸` 에서 내 제품 2~5점과 무드·규격을 고르면,
+ * 그 제품들의 실제 사진을 참고 이미지로 넣어 **한 장의 매거진 플랫레이 화보**를 만듭니다.
+ * (생성 이미지에는 글자를 넣지 않습니다. 워드마크·문구는 앱 Canvas 가 위에 얹습니다.)
+ *
+ * 요청 (POST, Authorization: Bearer <사용자 access token>)
+ *   {
+ *     "items":   [{ "brand": "샤넬", "name": "클래식 미디움", "image": "data:image/jpeg;base64,..." }],
+ *     "mood":    "silk" | "marble" | "velvet" | "editorial",
+ *     "ratio":   "feed" | "story",
+ *     "title":   "My Private Gallery",     // 이미지에는 쓰지 않음(앱이 Canvas 로 합성)
+ *     "subtitle":"2026년, 나의 작은 컬렉션"
+ *   }
+ *   · items 는 2~5점. image 는 data URL · 순수 base64 · https URL 모두 받습니다.
+ *
+ * 응답
+ *   { ok: true, image: "data:image/jpeg;base64,...", mimeType: "image/jpeg",
+ *     model: "gemini-3.1-flash-image", ratio: "feed", aspect: "4:5", ms: 8123 }
+ *   실패 — { ok: false, error: "사용자에게 보여 줄 한국어 한 줄", code: "..." } (HTTP 4xx/5xx)
+ *
+ * 모델
+ *   gemini-3.1-flash-image (Nano Banana 2) 를 먼저 쓰고, 없거나 실패하면
+ *   gemini-3-pro-image → gemini-3.1-flash-image-preview → gemini-2.5-flash-image 순서로 시도합니다.
+ *   (2026-12-06 이 키로 확인된 이미지 생성 모델 목록 기준)
+ *
+ * 준비물
+ *   supabase secrets set GEMINI_API_KEY=...      ← identify-item 과 같은 시크릿
+ *   supabase functions deploy generate-showroom  ← JWT 검증은 기본값(true) 그대로
+ *
+ * 비용 보호
+ *   앱이 localStorage 기준 하루 3회(관리자 10회)로 제한하고,
+ *   이 함수도 같은 사용자 기준 시간당 20회를 넘으면 거절합니다. (인스턴스 메모리 기준)
+ * ============================================================================
+ */
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+/* ------------------------------------------------------------------ 상수 */
+
+const MODELS = [
+  "gemini-3.1-flash-image",           // Nano Banana 2 — 가장 빠르고 결과가 좋았던 기본값
+  "gemini-3-pro-image",               // Nano Banana Pro — 디테일 우선
+  "gemini-3.1-flash-image-preview",
+  "gemini-2.5-flash-image",           // Nano Banana — 예비
+];
+
+const MOODS: Record<string, { setting: string; light: string; note: string }> = {
+  silk: {
+    setting:
+      "a bed of softly draped champagne-ivory silk satin with gentle folds, a few soft creases catching the light",
+    light: "warm, diffused studio light with a gentle falloff and delicate highlights on metal and leather",
+    note: "romantic, warm and quietly opulent",
+  },
+  marble: {
+    setting:
+      "a polished white Carrara marble surface with fine grey veining and a clean, calm expanse around the products",
+    light: "bright, soft daylight from the upper left with clean, crisp contact shadows",
+    note: "bright, architectural and museum-calm",
+  },
+  velvet: {
+    setting:
+      "deep black velvet with a soft nap, the fabric falling into quiet shadows around the products",
+    light: "a dramatic single-source warm light from the top, deep shadows and restrained gold reflections",
+    note: "moody, nocturnal and cinematic",
+  },
+  editorial: {
+    setting:
+      "a warm beige seamless studio backdrop with a subtle paper texture, the surface gently lit from above",
+    light: "a large softbox light with soft shadows and a refined warm-neutral colour balance",
+    note: "neutral, sunlit and editorial",
+  },
+};
+
+const RATIOS: Record<string, { aspect: string; label: string }> = {
+  feed: { aspect: "4:5", label: "피드 · 쓰레드 1080×1350" },
+  story: { aspect: "9:16", label: "스토리 1080×1920" },
+};
+
+const MIN_ITEMS = 2;
+const MAX_ITEMS = 5;
+const MAX_IMAGE_BASE64 = 4_000_000;     // 장당 약 3MB
+const MAX_TOTAL_BASE64 = 14_000_000;    // 전체 약 10MB
+const MODEL_TIMEOUT_MS = 55_000;
+const TOTAL_BUDGET_MS = 110_000;
+const URL_FETCH_TIMEOUT_MS = 12_000;
+const RATE_LIMIT_PER_HOUR = 20;
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+/* ------------------------------------------------------------------ 유틸 */
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8" },
+  });
+}
+
+function fail(error: string, code: string, status = 400): Response {
+  return json({ ok: false, error, code }, status);
+}
+
+function clip(value: unknown, max: number): string {
+  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+type Item = { brand: string; name: string; image: string };
+type PreparedImage = { mime: string; data: string; brand: string; name: string };
+
+function dataUrlToImage(raw: string): { mime: string; data: string } | null {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  const m = s.match(/^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i);
+  if (m) {
+    const mime = m[1].toLowerCase().replace("image/jpg", "image/jpeg");
+    const data = m[2].replace(/\s+/g, "");
+    return data.length >= 100 ? { mime, data } : null;
+  }
+  if (/^https?:\/\//i.test(s)) return null; // URL 은 따로 받아옵니다
+  const data = s.replace(/\s+/g, "");
+  return data.length >= 100 ? { mime: "image/jpeg", data } : null;
+}
+
+async function fetchImage(url: string): Promise<{ mime: string; data: string } | null> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(URL_FETCH_TIMEOUT_MS) });
+    if (!res.ok) {
+      console.error("image url fetch failed", res.status);
+      return null;
+    }
+    const type = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (!/^image\//.test(type)) return null;
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (buf.length < 100) return null;
+    let binary = "";
+    const CHUNK = 0x8000;
+    for (let i = 0; i < buf.length; i += CHUNK) {
+      binary += String.fromCharCode(...buf.subarray(i, i + CHUNK));
+    }
+    const data = btoa(binary);
+    if (data.length > MAX_IMAGE_BASE64) return null;
+    return { mime: type.replace("image/jpg", "image/jpeg"), data };
+  } catch (e) {
+    console.error("image url fetch error", e);
+    return null;
+  }
+}
+
+/* ---------------------------------------------------------------- 프롬프트 */
+
+function buildPrompt(images: PreparedImage[], moodKey: string, aspect: string): string {
+  const mood = MOODS[moodKey] || MOODS.silk;
+  const lines = images.map(
+    (it, i) => `${i + 1}. ${it.brand || "제품"} ${it.name || ""} — reference image ${i + 1}`.replace(/\s+/g, " ").trim(),
+  );
+
+  return [
+    "Create ONE photorealistic luxury magazine flat-lay photograph, shot from directly above (top-down), for a private collector's editorial feature.",
+    "",
+    `The ${images.length} reference images show the collector's own luxury products. Each product must be reproduced faithfully — the exact same shape, silhouette, material, colour, hardware colour, stitching and proportions as in its reference photo. Do not redesign, substitute, duplicate or invent any product. Do not add any product that is not shown in the references.`,
+    "",
+    `[The ${images.length} products]`,
+    ...lines,
+    "",
+    "[Setting]",
+    `Place these products together on ${mood.setting}.`,
+    `Lighting: ${mood.light}. The overall mood is ${mood.note}.`,
+    "Arrange them as an elegant magazine still-life: the largest bag or watch as the hero piece, jewellery or smaller pieces arranged artfully beside it, gentle overlap, everything resting naturally on the surface with believable contact shadows. Nothing floats. Keep every product fully inside the frame with a comfortable margin — nothing cut off at the edges. Lay chains, straps and necklaces in loose, elegant curves; never tangled or knotted.",
+    "Leave generous, quiet empty space at the top and at the bottom of the frame — the photograph will be used as a magazine cover with typography added later.",
+    "",
+    "[Style]",
+    "High-end fashion editorial photography, medium-format look, soft diffused lighting, delicate specular highlights on metal and leather, rich but natural colour grading, subtle fine film grain, tack-sharp focus across the products.",
+    `Vertical ${aspect} composition, full-bleed, edge to edge.`,
+    "",
+    "[Strictly avoid]",
+    "Any text, letters, numbers, captions, labels, price tags or typography of any kind. Any watermark, signature, border or frame. Any collage, split screen or multiple panels. Any hands, people, mannequins or packaging boxes. Any extra props (flowers, cosmetics, candles, books, trays) — only the listed products and the background surface. Do not reproduce the plain white studio background of the reference photos.",
+  ].join("\n");
+}
+
+/* ------------------------------------------------------------- 모델 호출 */
+
+type GemResult =
+  | { ok: true; image: { mime: string; data: string }; model: string }
+  | { ok: false; kind: "unavailable" | "busy" | "error"; detail: string; model: string };
+
+function readInlineImage(payload: unknown): { mime: string; data: string } | null {
+  const cand = (payload as { candidates?: Array<{ content?: { parts?: Array<Record<string, unknown>> } }> })
+    ?.candidates?.[0];
+  const parts = cand?.content?.parts || [];
+  for (const p of parts) {
+    const inline = (p as { inlineData?: { mimeType?: string; data?: string } }).inlineData ||
+      (p as { inline_data?: { mime_type?: string; data?: string } }).inline_data;
+    if (!inline) continue;
+    const mime = String((inline as { mimeType?: string }).mimeType || (inline as { mime_type?: string }).mime_type || "image/png");
+    const data = String((inline as { data?: string }).data || "");
+    if (/^image\//.test(mime) && data.length > 200) return { mime, data };
+  }
+  return null;
+}
+
+function readText(payload: unknown): string {
+  const cand = (payload as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> })
+    ?.candidates?.[0];
+  return (cand?.content?.parts || []).map((p) => p?.text || "").join(" ").trim();
+}
+
+async function callModel(
+  apiKey: string,
+  model: string,
+  prompt: string,
+  images: PreparedImage[],
+  aspect: string,
+  deadline: number,
+): Promise<GemResult> {
+  const parts: unknown[] = [{ text: prompt }];
+  images.forEach((it) => {
+    parts.push({ inline_data: { mime_type: it.mime, data: it.data } });
+  });
+
+  const baseBody = {
+    contents: [{ role: "user", parts }],
+  };
+
+  // imageConfig(비율 지정)를 모르는 모델이 있으므로, 400 이면 비율 없이 한 번 더 시도합니다.
+  const variants = [
+    { ...baseBody, generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: aspect } } },
+    { ...baseBody, generationConfig: { responseModalities: ["IMAGE"] } },
+    { ...baseBody, generationConfig: { responseModalities: ["TEXT", "IMAGE"] } },
+  ];
+
+  let lastDetail = "";
+  for (let i = 0; i < variants.length; i++) {
+    const remain = deadline - Date.now();
+    if (remain < 5_000) {
+      return { ok: false, kind: "error", detail: "시간이 오래 걸려 화보를 끝내지 못했어요.", model };
+    }
+
+    let res: Response;
+    try {
+      res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(Math.min(MODEL_TIMEOUT_MS, remain)),
+          body: JSON.stringify(variants[i]),
+        },
+      );
+    } catch (e) {
+      console.error("gemini fetch failed", model, e);
+      return { ok: false, kind: "unavailable", detail: "AI 서버에 연결하지 못했어요.", model };
+    }
+
+    if (res.status === 404) {
+      return { ok: false, kind: "unavailable", detail: "모델을 찾을 수 없습니다.", model };
+    }
+    if (res.status === 429) {
+      return { ok: false, kind: "busy", detail: "요청이 잠시 몰렸어요.", model };
+    }
+
+    const raw = await res.text().catch(() => "");
+    if (!res.ok) {
+      lastDetail = `${res.status} ${raw.slice(0, 300)}`;
+      // 설정(비율·응답 형식) 문제로 거절된 경우에만 다음 변형을 시도합니다.
+      if (i < variants.length - 1 && /(aspect|imageConfig|responseModalities|response_modalities|invalid argument|unknown name)/i.test(lastDetail)) {
+        continue;
+      }
+      console.error("gemini error", model, lastDetail);
+      return { ok: false, kind: "error", detail: "AI가 화보를 그리지 못했어요.", model };
+    }
+
+    let payload: unknown;
+    try {
+      payload = JSON.parse(raw);
+    } catch (_e) {
+      return { ok: false, kind: "error", detail: "AI 응답을 읽지 못했어요.", model };
+    }
+
+    const image = readInlineImage(payload);
+    if (image) return { ok: true, image, model };
+
+    const text = readText(payload);
+    const finish = String(
+      (payload as { candidates?: Array<{ finishReason?: string }> })?.candidates?.[0]?.finishReason || "",
+    );
+    lastDetail = `no image (finish=${finish}) ${text.slice(0, 200)}`;
+    console.error("gemini returned no image", model, lastDetail);
+    if (/SAFETY|BLOCK/i.test(finish)) {
+      return { ok: false, kind: "error", detail: "이 제품 사진으로는 화보를 만들 수 없어요. 다른 사진으로 시도해 주세요.", model };
+    }
+    // 이미지가 없으면 다음 모델로 넘어갑니다.
+    return { ok: false, kind: "unavailable", detail: lastDetail, model };
+  }
+
+  return { ok: false, kind: "error", detail: lastDetail || "AI가 화보를 그리지 못했어요.", model };
+}
+
+/* ------------------------------------------------------------ 사용량 보호 */
+
+const hourly = new Map<string, number[]>();
+
+function tooMany(userId: string): boolean {
+  const now = Date.now();
+  const list = (hourly.get(userId) || []).filter((t) => now - t < 60 * 60 * 1000);
+  if (list.length >= RATE_LIMIT_PER_HOUR) {
+    hourly.set(userId, list);
+    return true;
+  }
+  list.push(now);
+  hourly.set(userId, list);
+  if (hourly.size > 500) hourly.clear();
+  return false;
+}
+
+/* ------------------------------------------------------------- 핸들러 */
+
+Deno.serve(async (req: Request) => {
+  const startedAt = Date.now();
+
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return fail("POST 요청만 받습니다.", "METHOD", 405);
+
+  /* 1) 로그인 확인 — 게이트웨이 JWT 검증 위에 한 번 더 확인합니다. */
+  const authHeader = req.headers.get("Authorization") || "";
+  if (!/^Bearer\s+\S+/i.test(authHeader)) {
+    return fail("로그인이 필요합니다. 앱에서 다시 로그인해 주세요.", "NO_AUTH", 401);
+  }
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+  if (!supabaseUrl || !anonKey) {
+    return fail("Supabase 환경 변수를 읽지 못했습니다.", "ENV", 500);
+  }
+
+  let userId = "";
+  try {
+    const supabase = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authHeader } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data?.user) {
+      return fail("로그인 세션이 유효하지 않습니다. 다시 로그인해 주세요.", "BAD_SESSION", 401);
+    }
+    userId = data.user.id;
+  } catch (_e) {
+    return fail("로그인 확인 중 문제가 생겼습니다.", "AUTH_CHECK", 401);
+  }
+
+  /* 2) 요청 */
+  let body: {
+    items?: Item[];
+    mood?: string;
+    ratio?: string;
+    title?: string;
+    subtitle?: string;
+  };
+  try {
+    body = await req.json();
+  } catch (_e) {
+    return fail("요청 형식이 올바르지 않습니다.", "BAD_JSON", 400);
+  }
+
+  const moodKey = String(body.mood || "silk").toLowerCase();
+  if (!MOODS[moodKey]) return fail("화보 무드를 다시 골라 주세요.", "BAD_MOOD", 400);
+
+  const ratioKey = String(body.ratio || "feed").toLowerCase();
+  if (!RATIOS[ratioKey]) return fail("화보 규격을 다시 골라 주세요.", "BAD_RATIO", 400);
+
+  const rawItems = Array.isArray(body.items) ? body.items : [];
+  if (rawItems.length < MIN_ITEMS) return fail("화보에는 제품을 2점 이상 담아 주세요.", "TOO_FEW", 400);
+  if (rawItems.length > MAX_ITEMS) return fail("화보에는 제품을 5점까지 담을 수 있어요.", "TOO_MANY", 400);
+
+  /* 3) 사진 준비 */
+  const images: PreparedImage[] = [];
+  let total = 0;
+  for (let i = 0; i < rawItems.length; i++) {
+    const it = rawItems[i] || ({} as Item);
+    const brand = clip(it.brand, 40);
+    const name = clip(it.name, 80);
+    const raw = String(it.image || "").trim();
+
+    let got: { mime: string; data: string } | null = null;
+    if (/^https?:\/\//i.test(raw)) got = await fetchImage(raw);
+    else got = dataUrlToImage(raw);
+
+    if (!got) {
+      return fail(`${i + 1}번째 제품의 사진을 읽지 못했어요. 보석함에서 사진을 다시 확인해 주세요.`, "BAD_IMAGE", 400);
+    }
+    if (got.data.length > MAX_IMAGE_BASE64) {
+      return fail(`${i + 1}번째 제품의 사진이 너무 큽니다. 다시 시도해 주세요.`, "IMAGE_TOO_BIG", 413);
+    }
+    total += got.data.length;
+    if (total > MAX_TOTAL_BASE64) return fail("사진 용량이 너무 큽니다. 제품 수를 줄여 주세요.", "IMAGES_TOO_BIG", 413);
+
+    images.push({ mime: got.mime, data: got.data, brand, name });
+  }
+
+  /* 4) 비용 보호 — 같은 사용자가 짧은 시간에 반복하지 않도록 */
+  if (tooMany(userId)) {
+    return fail("화보를 너무 자주 만들고 있어요. 잠시 뒤 다시 시도해 주세요.", "RATE_LIMIT", 429);
+  }
+
+  /* 5) Gemini 키 */
+  const apiKey = Deno.env.get("GEMINI_API_KEY");
+  if (!apiKey) {
+    console.error("GEMINI_API_KEY is not set");
+    return fail("AI 화보 서버 설정이 아직 완료되지 않았습니다.", "NO_KEY", 500);
+  }
+
+  /* 6) 생성 */
+  const ratio = RATIOS[ratioKey];
+  const prompt = buildPrompt(images, moodKey, ratio.aspect);
+  const deadline = startedAt + TOTAL_BUDGET_MS;
+
+  let lastError = "";
+  let busy = false;
+  for (const model of MODELS) {
+    if (Date.now() > deadline - 8_000) break;
+    const result = await callModel(apiKey, model, prompt, images, ratio.aspect, deadline);
+    if (result.ok) {
+      console.log("showroom generated", { model: result.model, mood: moodKey, ratio: ratioKey, items: images.length, ms: Date.now() - startedAt });
+      return json({
+        ok: true,
+        image: `data:${result.image.mime};base64,${result.image.data}`,
+        mimeType: result.image.mime,
+        model: result.model,
+        ratio: ratioKey,
+        aspect: ratio.aspect,
+        label: ratio.label,
+        ms: Date.now() - startedAt,
+      });
+    }
+    lastError = result.detail;
+    if (result.kind === "busy") busy = true;
+    console.error("model failed", model, result.kind, result.detail.slice(0, 160));
+    if (result.kind === "error" && /안전|만들 수 없어요/.test(result.detail)) break;
+  }
+
+  if (busy) {
+    return fail("지금 화보 요청이 많아요. 1분 뒤 다시 시도해 주세요.", "BUSY", 429);
+  }
+  console.error("showroom failed", lastError.slice(0, 300));
+  return fail("화보를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.", "GEN_FAILED", 502);
+});
