@@ -360,7 +360,7 @@
     toast._timer = setTimeout(() => t.classList.remove("show"), 2800);
   }
 
-  /* 쇼룸 탭이 화면에 떠 있는지 */
+  /* 룩북 탭이 화면에 떠 있는지 */
   function isVisible() {
     const pane = document.getElementById("tab-showroom");
     return !!(pane && pane.classList.contains("active"));
@@ -494,7 +494,7 @@
     if (h >= 15 && h < 48) return l < 0.42 ? "brown" : "beige";
     if (h >= 48 && h < 78) return "beige";
     if (h < 15 || h >= 340) return "red";
-    if (h >= 180 && h < 265) return l < 0.4 ? "navy" : "navy";
+    if (h >= 180 && h < 265) return "navy";
     if (h >= 78 && h < 180) return "green";
     if (h >= 265 && h < 340) return "pink";
     return "";
