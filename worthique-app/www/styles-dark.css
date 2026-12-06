@@ -1111,8 +1111,7 @@ html.theme-dark .sr-free-item { background: var(--card-2); box-shadow: 0 0 0 1px
 html.theme-dark .sr-pin {
   background: var(--gold-tint);
   border-color: var(--hairline);
-  color: var(--text);
+  color: var(--gold);
 }
 html.theme-dark .sr-pin:hover { border-color: var(--gold); }
 html.theme-dark .sr-pin-ext { color: var(--gold); }
-html.theme-dark .sr-pin-ico { color: var(--gold); }

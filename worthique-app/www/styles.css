@@ -1824,7 +1824,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   border: 1px solid var(--border-strong);
   border-radius: 12px;
   background: var(--gold-tint);
-  color: var(--text);
+  color: var(--gold-dark);
   font-family: var(--font-sans);
   font-size: 12.5px;
   font-weight: 600;
@@ -1836,7 +1836,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .sr-pin:hover { border-color: var(--gold); }
 .sr-pin:active { transform: scale(0.985); }
 .sr-pin:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.sr-pin-ico { flex: 0 0 auto; display: inline-flex; align-items: center; color: var(--gold-dark); }
+.sr-pin-ico { flex: 0 0 auto; display: inline-flex; align-items: center; }
 .sr-pin-text { flex: 1 1 auto; }
 .sr-pin-ext { flex: 0 0 auto; font-size: 12px; color: var(--gold-dark); }
 
