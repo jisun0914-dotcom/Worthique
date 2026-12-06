@@ -161,17 +161,17 @@
     { id: "navy", name: "네이비", chip: "#2E3A52", ring: "#44506B" }
   ];
 
-  /* ---- 상황(Occasion) — 9종 -------------------------------------------- */
+  /* ---- 상황(Occasion) — 9종 (180px 칩 안에 들어가게 짧은 이름) ---------- */
   const OCCASIONS = [
     { id: "office", name: "출근룩", en: "Office" },
     { id: "date", name: "데이트", en: "Date" },
     { id: "guest", name: "하객룩", en: "Guest" },
-    { id: "dinner", name: "모임·디너", en: "Dinner" },
-    { id: "weekend", name: "주말 캐주얼", en: "Weekend" },
-    { id: "airport", name: "여행·공항", en: "Travel" },
-    { id: "brunch", name: "브런치·카페", en: "Brunch" },
-    { id: "gallery", name: "전시·갤러리", en: "Gallery" },
-    { id: "party", name: "파티·연말", en: "Party" }
+    { id: "dinner", name: "모임", en: "Dinner" },
+    { id: "weekend", name: "주말룩", en: "Weekend" },
+    { id: "airport", name: "여행", en: "Travel" },
+    { id: "brunch", name: "브런치", en: "Brunch" },
+    { id: "gallery", name: "전시", en: "Gallery" },
+    { id: "party", name: "파티", en: "Party" }
   ];
 
   /* ---- 구글 이미지 검색용 영문 키워드 ---------------------------------- */
@@ -733,7 +733,6 @@
     ui.el.occasions.innerHTML = OCCASIONS.map((o) => `
       <button type="button" class="sr-chip sr-chip-occ" data-occasion="${o.id}" aria-pressed="false">
         <span class="sr-chip-text">${escHtml(o.name)}</span>
-        <span class="sr-chip-en">${escHtml(o.en)}</span>
       </button>`).join("");
 
     ui.el.topTones.addEventListener("click", (e) => {

@@ -1634,26 +1634,24 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .sr-chip-tone.active .sr-chip-text { color: var(--gold-dark); }
 
 .sr-occ-row {
-  display: flex;
-  flex-wrap: wrap;
+  /* 영문 라벨을 뺘 3×3 — 어떤 폰 폭에서도 3줄에 꼭 맞춥니다. */
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 .sr-chip-occ {
   display: flex;
-  align-items: baseline;
-  gap: 5px;
-  padding: 7px 11px 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 6px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--card);
 }
-.sr-chip-occ .sr-chip-text { font-size: 11px; }
-.sr-chip-en {
-  font-family: var(--font-serif);
-  font-size: 9px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+.sr-chip-occ .sr-chip-text {
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
 }
 .sr-chip-occ.active .sr-chip-text { color: var(--gold-dark); }
 
