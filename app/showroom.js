@@ -194,7 +194,8 @@
     bottomTone: "denim",    // 코디 룩북 — 하의 색감 (예시 룩북과 같은 톤)
     occasion: "weekend",    // 코디 룩북 — 상황
     ratio: "feed",
-    order: null            // 담은 제품 id (null = 아직 고르지 않음 → 앞의 3점)
+    order: null,           // 제품 화보에 담은 제품 id (null = 아직 고르지 않음 → 앞의 3점)
+    lookOrder: []          // 코디 룩북에 담은 제품 id (선택 · 0~2점)
   };
 
   const ui = {
@@ -223,6 +224,7 @@
       if (OCCASIONS.some((t) => t.id === o.occasion)) settings.occasion = o.occasion;
       if (SIZES[o.ratio]) settings.ratio = o.ratio;
       if (Array.isArray(o.order)) settings.order = o.order.filter((x) => typeof x === "string");
+      if (Array.isArray(o.lookOrder)) settings.lookOrder = o.lookOrder.filter((x) => typeof x === "string");
     } catch (e) { /* 깨진 값이면 기본값으로 */ }
   }
 
@@ -230,7 +232,8 @@
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
         title: settings.title, subtitle: settings.subtitle,
-        mode: settings.mode, mood: settings.mood, ratio: settings.ratio, order: settings.order,
+        mode: settings.mode, mood: settings.mood, ratio: settings.ratio,
+        order: settings.order, lookOrder: settings.lookOrder,
         topTone: settings.topTone, bottomTone: settings.bottomTone, occasion: settings.occasion
       }));
     } catch (e) { /* 저장이 막혀도 화면은 동작 */ }
@@ -1096,24 +1099,31 @@
   }
 
   /* ============================================================ 선택 계산 */
+  /* 담은 제품 목록 — 제품 화보(order)와 코디 룩북(lookOrder)은 따로 기억합니다. */
+  function activeOrder() {
+    const key = isLookbook() ? "lookOrder" : "order";
+    if (!Array.isArray(settings[key])) settings[key] = [];
+    return settings[key];
+  }
+
   function selectedItems() {
-    if (!Array.isArray(settings.order)) return [];
-    return settings.order.map(findItem).filter(Boolean).slice(0, itemRange().max);
+    return activeOrder().map(findItem).filter(Boolean).slice(0, itemRange().max);
   }
 
   function syncSelection() {
     const all = vaultItems();
-    if (!Array.isArray(settings.order)) {
-      if (!all.length) return false;
-      settings.order = isLookbook() ? [] : all.slice(0, 3).map((it) => it.id);
+    const key = isLookbook() ? "lookOrder" : "order";
+    if (!Array.isArray(settings[key])) {
+      if (!all.length) { settings[key] = []; return false; }
+      settings[key] = isLookbook() ? [] : all.slice(0, 3).map((it) => it.id);
       saveSettings();
       return true;
     }
     const known = new Set(all.map((it) => it.id));
-    const before = settings.order.length;
-    settings.order = settings.order.filter((id) => known.has(id));
-    if (settings.order.length > itemRange().max) settings.order = settings.order.slice(0, itemRange().max);
-    return settings.order.length !== before;
+    const before = settings[key].length;
+    settings[key] = settings[key].filter((id) => known.has(id));
+    if (settings[key].length > itemRange().max) settings[key] = settings[key].slice(0, itemRange().max);
+    return settings[key].length !== before;
   }
 
   /* =============================================================== UI 구축 */
@@ -1471,16 +1481,16 @@
       const btn = e.target.closest("[data-id]");
       if (!btn) return;
       const id = btn.dataset.id;
-      if (!Array.isArray(settings.order)) settings.order = [];
-      const idx = settings.order.indexOf(id);
+      const list = activeOrder();
+      const idx = list.indexOf(id);
       if (idx >= 0) {
-        settings.order.splice(idx, 1);
+        list.splice(idx, 1);
       } else {
-        if (settings.order.length >= itemRange().max) {
-          toast((isLookbook() ? "룩북에는 " : "화보에는 ") + itemRange().max + "점까지 담을 수 있어요.");
+        if (list.length >= itemRange().max) {
+          toast((isLookbook() ? "코디에는 " : "화보에는 ") + itemRange().max + "점까지 담을 수 있어요.");
           return;
         }
-        settings.order.push(id);
+        list.push(id);
       }
       saveSettings();
       renderItemList();
@@ -1653,9 +1663,11 @@
     if (!ui.el.items) return;
     const all = vaultItems();
     const maxItems = itemRange().max;
-    if (!Array.isArray(settings.order)) settings.order = isLookbook() ? [] : all.slice(0, 3).map((it) => it.id);
-    const chosen = settings.order.filter((id) => all.some((it) => it.id === id)).slice(0, maxItems);
-    settings.order = chosen;
+    if (!Array.isArray(activeOrder())) activeOrder();
+    const list = activeOrder();
+    const chosen = list.filter((id) => all.some((it) => it.id === id)).slice(0, maxItems);
+    list.length = 0;
+    chosen.forEach((id) => list.push(id));
 
     ui.el.count.textContent = chosen.length + " / " + maxItems;
 
