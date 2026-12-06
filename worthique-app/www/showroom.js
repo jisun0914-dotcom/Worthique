@@ -8,7 +8,8 @@
  *  · 진입   : 보석함 상단 `쇼룸` 버튼 (index.html)
  *  · 무드   : 샴페인 실크 / 화이트 대리석 / 블랙 벨벳 / 웜 스튜디오
  *  · 규격   : 피드·쓰레드 1080×1350 / 스토리 1080×1920
- *  · 표시   : Worthique · 명품을 넘어, 자산으로 (+ 선택한 컬렉션 제목)
+ *  · 표시   : 위쪽에는 문구 없이 사진만. 아래쪽 두 줄(기본값 — 큰 필기체 `Worthique`,
+ *             작은 이탤릭 세리프 `Beyond Luxury, Into Assets.`)을 사용자가 고쳐 쓸 수 있습니다.
  *             가격은 화보에 넣지 않습니다(기본 비공개).
  *  · 비용   : 이 기기 기준 하루 3회(관리자 10회) 생성. 남은 횟수를 화면에 표시.
  *  · VIP    : 일반 사용자에게는 무드별 **예시 화보**(samples/)만 보여 주고,
@@ -69,6 +70,17 @@
     story: { w: 1080, h: 1920, label: "스토리", spec: "1080 × 1920", aspect: "9:16" }
   };
 
+  /* 화보 하단 슬로건 — 브랜드 슬로건을 고급 이탤릭 세리프로, 자간 넉넉히. */
+  const SLOGAN = "Beyond Luxury, Into Assets.";
+  const SLOGAN_SIZE = 21;    // 1080px 기준 글자 크기
+  const SLOGAN_TRACK = 2.8;  // 자간(px)
+
+  /* 화보 아래 두 줄의 기본값 — 사용자가 UI에서 자유롭게 고칠 수 있습니다. */
+  const LINE1_DEFAULT = "Worthique";
+  const LINE2_DEFAULT = SLOGAN;
+  const LINE1_LEGACY = "My Private Gallery";        // 옛 기본값(자동 이전)
+  const LINE2_LEGACY = "2026년, 나의 작은 컬렉션";
+
   const MOODS = [
     {
       id: "silk", name: "샴페인 실크", en: "Champagne Silk",
@@ -94,8 +106,8 @@
 
   /* ================================================================ 상태 */
   const settings = {
-    title: "",
-    subtitle: "",
+    title: LINE1_DEFAULT,
+    subtitle: LINE2_DEFAULT,
     mood: "silk",
     ratio: "feed",
     order: null            // 담은 제품 id (null = 아직 고르지 않음 → 앞의 3점)
@@ -117,6 +129,9 @@
       if (!o || typeof o !== "object") return;
       if (typeof o.title === "string") settings.title = fixBrandSpelling(o.title.slice(0, 30));
       if (typeof o.subtitle === "string") settings.subtitle = o.subtitle.slice(0, 60);
+      /* 이 기기에 남아 있는 옛 기본값은 새 기본 문구로 자연스럽게 옮깁니다. */
+      if (settings.title.trim() === LINE1_LEGACY) settings.title = LINE1_DEFAULT;
+      if (settings.subtitle.trim() === LINE2_LEGACY) settings.subtitle = LINE2_DEFAULT;
       if (MOODS.some((m) => m.id === o.mood)) settings.mood = o.mood;
       if (SIZES[o.ratio]) settings.ratio = o.ratio;
       if (Array.isArray(o.order)) settings.order = o.order.filter((x) => typeof x === "string");
@@ -282,9 +297,10 @@
       if (document.fonts && document.fonts.load) {
         jobs.push(document.fonts.load('500 64px "Cormorant Garamond"'));
         jobs.push(document.fonts.load('600 40px "Cormorant Garamond"'));
-        jobs.push(document.fonts.load('italic 500 48px "Cormorant Garamond"'));
+        jobs.push(document.fonts.load('italic 500 48px "Cormorant Garamond"', SLOGAN));
+        jobs.push(document.fonts.load('italic 500 24px "Cormorant Garamond"', SLOGAN));
         jobs.push(document.fonts.load('400 64px "Great Vibes"', "Worthique"));
-        jobs.push(document.fonts.load('300 20px "Worthique Serif KR"', "명품을 넘어, 자산으로"));
+        jobs.push(document.fonts.load('300 20px "Worthique Serif KR"', "나의 보석함"));
       }
       if (document.fonts && document.fonts.ready) jobs.push(document.fonts.ready);
     } catch (e) { /* 폰트 실패는 치명적이지 않음 */ }
@@ -465,49 +481,11 @@
     return total;
   }
 
-  function trackFor(text, base) {
-    return /[가-힣]/.test(String(text || "")) ? base * 0.45 : base;
-  }
-
   function clampText(ctx, text, maxW) {
     let str = String(text || "");
     if (!str || ctx.measureText(str).width <= maxW) return str;
     while (str.length > 1 && ctx.measureText(str + "…").width > maxW) str = str.slice(0, -1);
     return str.replace(/\s+$/, "") + "…";
-  }
-
-  function wrapText(ctx, text, maxW, maxLines) {
-    const words = String(text || "").split(/\s+/).filter(Boolean);
-    const lines = [];
-    let cur = "";
-    words.forEach((w) => {
-      const trial = cur ? cur + " " + w : w;
-      if (ctx.measureText(trial).width <= maxW) { cur = trial; return; }
-      if (cur) { lines.push(cur); cur = ""; }
-      if (ctx.measureText(w).width <= maxW) { cur = w; return; }
-      Array.from(w).forEach((ch) => {
-        const t2 = cur + ch;
-        if (ctx.measureText(t2).width > maxW && cur) { lines.push(cur); cur = ch; }
-        else cur = t2;
-      });
-    });
-    if (cur) lines.push(cur);
-    if (lines.length > maxLines) {
-      const kept = lines.slice(0, maxLines);
-      kept[maxLines - 1] = clampText(ctx, kept[maxLines - 1], maxW);
-      return kept;
-    }
-    return lines;
-  }
-
-  function fitFontSize(ctx, text, maxW, start, min, weight, family, style) {
-    let size = start;
-    setFont(ctx, weight, size, family, style);
-    while (size > min && ctx.measureText(String(text)).width > maxW) {
-      size -= 2;
-      setFont(ctx, weight, size, family, style);
-    }
-    return size;
   }
 
   /* ============================================================ 캔버스 */
@@ -643,12 +621,48 @@
   const WHITE_INK = "#F7F3EA";
   const DARK_INK = "#1A1611";
 
+  /* 화보 위쪽에는 문구를 두지 않습니다. 사진이 위를 그대로 채우고,
+     아래쪽 두 줄(큰 필기체 · 작은 이탤릭 세리프)만 사용자가 고칠 수 있습니다. */
+  function drawBottomLine1(ctx, text, W, centerY, isStory, color) {
+    if (hasHangul(text)) {
+      drawTracked(ctx, clampText(ctx, text, W - 200), W / 2, centerY + (isStory ? 16 : 14), {
+        size: isStory ? 46 : 42, weight: 300, family: KR_SERIF, spacing: 3.4,
+        color, align: "center", maxW: W - 200
+      });
+      return;
+    }
+    let s = isStory ? 92 : 80;
+    setFont(ctx, 400, s, SCRIPT);
+    while (s > 30 && ctx.measureText(text).width > W - 220) {
+      s -= 2;
+      setFont(ctx, 400, s, SCRIPT);
+    }
+    const str = clampText(ctx, text, W - 220);
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    const m = ctx.measureText(str);
+    const asc = m.actualBoundingBoxAscent || s * 0.72;
+    const desc = m.actualBoundingBoxDescent || s * 0.3;
+    ctx.fillText(str, W / 2, centerY + (asc - desc) / 2);
+    ctx.textAlign = "left";
+  }
+
+  function drawBottomLine2(ctx, text, W, y, isStory, color) {
+    const kr = hasHangul(text);
+    drawTracked(ctx, clampText(ctx, text, W - 200), W / 2, y, {
+      size: isStory ? SLOGAN_SIZE + 1 : SLOGAN_SIZE, weight: kr ? 300 : 500,
+      family: kr ? KR_SERIF : SERIF, style: kr ? "" : "italic",
+      spacing: kr ? 3.2 : SLOGAN_TRACK, color, align: "center", maxW: W - 200
+    });
+  }
+
   function drawOverlayText(ctx, W, H, size) {
     const isStory = H > 1500;
-    const title = fixBrandSpelling(String(settings.title || "").trim());
-    const sub = String(settings.subtitle || "").trim();
+    const line1 = fixBrandSpelling(String(settings.title || "").trim());
+    const line2 = String(settings.subtitle || "").trim();
+    if (!line1 && !line2) return size;
 
-    /* ---- 아래쪽: 워드마크 + 슬로건 ---- */
+    /* ---- 아래쪽: 두 줄 문구 ---- */
     const bottomH = Math.round(H * 0.16);
     const lumBottom = regionLuminance(ctx, W * 0.08, H - bottomH, W * 0.84, bottomH * 0.92);
     const light = lumBottom < 0.46;
@@ -668,80 +682,16 @@
     }
 
     const ink = light ? WHITE_INK : DARK_INK;
+    const soft = light ? "rgba(247,243,234,0.86)" : "rgba(26,22,17,0.72)";
     const ruleY = H - (isStory ? 312 : 264);
-    const wordCenterY = H - (isStory ? 226 : 184);
-    const sloganY = H - (isStory ? 138 : 106);
+    const line1Y = H - (isStory ? 226 : 184);
+    const line2Y = H - (isStory ? 138 : 106);
 
     ctx.fillStyle = light ? "rgba(227,199,149,0.72)" : "rgba(150,118,63,0.62)";
     ctx.fillRect(W / 2 - (isStory ? 40 : 34), ruleY, isStory ? 80 : 68, 1.4);
 
-    /* 시그니처 — 필기체(Great Vibes). 글자의 실제 높이를 재어 가운데에 놓습니다. */
-    const scriptSize = isStory ? 92 : 80;
-    setFont(ctx, 400, scriptSize, SCRIPT);
-    ctx.fillStyle = ink;
-    ctx.textAlign = "center";
-    const wm = ctx.measureText("Worthique");
-    const asc = wm.actualBoundingBoxAscent || scriptSize * 0.72;
-    const desc = wm.actualBoundingBoxDescent || scriptSize * 0.3;
-    ctx.fillText("Worthique", W / 2, wordCenterY + (asc - desc) / 2);
-    ctx.textAlign = "left";
-
-    /* 슬로건 — 얇은 한글 세리프 */
-    drawTracked(ctx, "명품을 넘어, 자산으로", W / 2, sloganY, {
-      size: isStory ? 20 : 19, weight: 300, family: KR_SERIF, spacing: 6,
-      color: light ? "rgba(247,243,234,0.86)" : "rgba(26,22,17,0.72)", align: "center", maxW: W - 240
-    });
-
-    /* ---- 위쪽: 컬렉션 제목(선택) ---- */
-    const topH = Math.round(H * 0.14);
-    const lumTop = regionLuminance(ctx, W * 0.08, H * 0.02, W * 0.84, topH);
-    const topLight = lumTop < 0.46;
-    if (title || sub) {
-      if (topLight && lumTop > 0.30) {
-        const scrim = ctx.createLinearGradient(0, 0, 0, topH * 1.6);
-        scrim.addColorStop(0, "rgba(0,0,0,0.32)");
-        scrim.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = scrim;
-        ctx.fillRect(0, 0, W, topH * 1.6);
-      }
-      const tInk = topLight ? WHITE_INK : DARK_INK;
-      const tGold = topLight ? "#E3C795" : "#96763F";
-      let ty = isStory ? 128 : 96;
-
-      drawTracked(ctx, "PRIVATE COLLECTION", W / 2, ty, {
-        size: isStory ? 13.5 : 12.5, weight: 600, spacing: 6.4, color: tGold, align: "center", maxW: W - 260
-      });
-      ty += isStory ? 52 : 44;
-
-      if (title) {
-        /* 영문은 이탤릭 세리프, 한글은 얇은 한글 세리프 */
-        const kr = hasHangul(title);
-        const fam = kr ? KR_SERIF : SERIF;
-        const style = kr ? "" : "italic";
-        const weight = kr ? 300 : 500;
-        const ts = fitFontSize(ctx, title, W - 200, isStory ? 60 : 52, 28, weight, fam, style);
-        setFont(ctx, weight, ts, fam, style);
-        ctx.fillStyle = tInk;
-        ctx.textAlign = "center";
-        const lines = wrapText(ctx, title, W - 200, 2);
-        const lh = Math.round(ts * (kr ? 1.24 : 1.12));
-        lines.forEach((ln, i) => {
-          ctx.fillText(ln, W / 2, ty + i * lh);
-        });
-        ctx.textAlign = "left";
-        ty += (lines.length - 1) * lh + (isStory ? 42 : 36);
-      }
-      if (sub) {
-        const sKr = hasHangul(sub);
-        drawTracked(ctx, clampText(ctx, sub, W - 260), W / 2, ty, {
-          size: isStory ? 17.5 : 16, weight: sKr ? 300 : 500,
-          family: sKr ? KR_SERIF : SERIF, style: sKr ? "" : "italic",
-          spacing: trackFor(sub, sKr ? 2.6 : 1.4),
-          color: topLight ? "rgba(247,243,234,0.82)" : "rgba(26,22,17,0.70)",
-          align: "center", maxW: W - 240
-        });
-      }
-    }
+    if (line1) drawBottomLine1(ctx, line1, W, line1Y, isStory, ink);
+    if (line2) drawBottomLine2(ctx, line2, W, line1 ? line2Y : line1Y + (isStory ? 34 : 28), isStory, soft);
     return size;
   }
 
@@ -762,27 +712,8 @@
     ctx.lineWidth = 1.4;
     ctx.strokeRect(isStory ? 38 : 40, isStory ? 38 : 40, W - (isStory ? 76 : 80), H - (isStory ? 76 : 80));
 
-    drawTracked(ctx, "PRIVATE COLLECTION", W / 2, isStory ? 128 : 108, {
-      size: isStory ? 13.5 : 12.5, weight: 600, spacing: 6.4, color: pal.gold, align: "center", maxW: W - 260
-    });
-
     const title = fixBrandSpelling(String(settings.title || "").trim());
-    let ty = isStory ? 250 : 220;
-    if (title) {
-      const kr = hasHangul(title);
-      const fam = kr ? KR_SERIF : SERIF;
-      const style = kr ? "" : "italic";
-      const weight = kr ? 300 : 500;
-      const tSize = fitFontSize(ctx, title, W - 210, isStory ? 58 : 50, 28, weight, fam, style);
-      setFont(ctx, weight, tSize, fam, style);
-      ctx.fillStyle = pal.ink;
-      ctx.textAlign = "center";
-      const lines = wrapText(ctx, title, W - 210, 2);
-      const lh = Math.round(tSize * (kr ? 1.26 : 1.14));
-      lines.forEach((ln, i) => ctx.fillText(ln, W / 2, ty + i * lh));
-      ctx.textAlign = "left";
-      ty += (lines.length - 1) * lh + (isStory ? 54 : 46);
-    }
+    const sub = String(settings.subtitle || "").trim();
 
     /* 가운데 — 아직 화보가 없다는 조용한 안내 */
     const midY = H * (isStory ? 0.47 : 0.46);
@@ -805,24 +736,16 @@
       size: isStory ? 18 : 17, weight: 400, family: KR_SERIF, spacing: 3.2, color: pal.gold, align: "center", maxW: W - 240
     });
 
-    /* 아래 — 실제 화보와 같은 자리의 워드마크 */
+    /* 아래 — 실제 화보와 같은 자리의 두 줄 문구 */
     const ruleY = H - (isStory ? 312 : 264);
-    const wordCenterY = H - (isStory ? 226 : 184);
-    const sloganY = H - (isStory ? 138 : 106);
-    ctx.fillStyle = pal.line;
-    ctx.fillRect(W / 2 - (isStory ? 40 : 34), ruleY, isStory ? 80 : 68, 1.4);
-    const scriptSize = isStory ? 92 : 80;
-    setFont(ctx, 400, scriptSize, SCRIPT);
-    ctx.fillStyle = pal.ink;
-    ctx.textAlign = "center";
-    const wm = ctx.measureText("Worthique");
-    const asc = wm.actualBoundingBoxAscent || scriptSize * 0.72;
-    const desc = wm.actualBoundingBoxDescent || scriptSize * 0.3;
-    ctx.fillText("Worthique", W / 2, wordCenterY + (asc - desc) / 2);
-    ctx.textAlign = "left";
-    drawTracked(ctx, "명품을 넘어, 자산으로", W / 2, sloganY, {
-      size: isStory ? 20 : 19, weight: 300, family: KR_SERIF, spacing: 6, color: pal.sub, align: "center", maxW: W - 240
-    });
+    const line1Y = H - (isStory ? 226 : 184);
+    const line2Y = H - (isStory ? 138 : 106);
+    if (title || sub) {
+      ctx.fillStyle = pal.line;
+      ctx.fillRect(W / 2 - (isStory ? 40 : 34), ruleY, isStory ? 80 : 68, 1.4);
+      if (title) drawBottomLine1(ctx, title, W, line1Y, isStory, pal.ink);
+      if (sub) drawBottomLine2(ctx, sub, W, title ? line2Y : line1Y + (isStory ? 34 : 28), isStory, pal.sub);
+    }
   }
 
   /* 예시 화보(samples/)를 불러오지 못했을 때 — 무드 색으로 단순한 안내 화면. */
@@ -988,11 +911,11 @@
 
         <section class="sr-sec" id="srSecText">
           <div class="sr-sec-head">
-            <span class="sr-sec-title">컬렉션 제목 <em>선택</em></span>
-            <span class="sr-sec-sub">화보 위에 얹힙니다</span>
+            <span class="sr-sec-title">하단 문구</span>
+            <span class="sr-sec-sub">화보 아래에 얹힙니다 · 비우면 빠져요</span>
           </div>
-          <input class="form-input sr-input" id="srTitle" maxlength="30" placeholder="예: My Private Gallery" autocomplete="off" />
-          <input class="form-input sr-input sr-input-2" id="srSubtitle" maxlength="60" placeholder="한 줄 소개 (선택) — 예: 2026년, 나의 작은 컬렉션" autocomplete="off" />
+          <input class="form-input sr-input" id="srTitle" maxlength="30" placeholder="Worthique" autocomplete="off" />
+          <input class="form-input sr-input sr-input-2" id="srSubtitle" maxlength="60" placeholder="Beyond Luxury, Into Assets." autocomplete="off" />
           <div class="sr-counter" id="srSubCount">0 / 60</div>
         </section>
 
@@ -1525,7 +1448,7 @@
           await navigator.share({
             files: [file],
             title: "Worthique — AI 잡지 화보",
-            text: "명품을 넘어, 자산으로."
+            text: "Beyond Luxury, Into Assets."
           });
           return;
         } catch (e) {
