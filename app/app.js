@@ -38,7 +38,8 @@
     tab: "vault",
     brandFilter: "전체",
     sortBy: "return",
-    vaultView: "box",      // 'box' = 벨벳 보석함 트레이(기본), 'list' = 기존 리스트
+    vaultView: "box",      // 'box' = 실크 화보 보석함(기본), 'list' = 기존 리스트
+    vaultFiltered: [],     // 화보에 지금 놓인 제품 (누끼 비율이 도착하면 자리를 다시 잡기 위해)
     formPhotoFile: null,
     formPhotoPath: "",     // 수정 모드에서 기존 경로
     formPhotoPreviewUrl: "",
@@ -1512,12 +1513,16 @@
     }).join("");
   }
 
-  /* ---------------------------------------------------- 실사 보석함 화보
-     사진이 있는 제품은 벨벳 트레이 위에 사진만 얹고, 사진이 없는 제품은
-     벨벳이 은은히 비치는 스웨이드 각인 칸으로 채웁니다. 칸에는 글자·가격이 없습니다. */
-  const BOX_COLUMNS = 4;
-  const BOX_PAD = 5;
-  const BOX_GAP = 3;
+  /* ---------------------------------------------------- 실크 보석함 화보
+     승인 시안(downloads/silk-cutout-mockup.png) 그대로 — 샴페인 실크 위에
+     내 보석이 놓인 한 장의 화보입니다. 사진이 있는 제품은 브라우저에서
+     누끼를 따서(모서리의 밝은 단색 배경을 투명하게) 자연스러운 그림자와 함께
+     얹고, 사진이 없는 제품은 얇은 샴페인 골드 메달리온으로 조화롭게 놓습니다.
+     칸막이는 없고, 제품을 누르면 기존 상세 모달(openItemDetail)이 열립니다. */
+
+  const CUT_MAX = 520;                  /* 누끼를 딸 사진의 최대 변(px) */
+  const cutCache = new Map();           /* 사진 주소 → { src, ratio } | null */
+  const cutJobs = new Map();
 
   function seededRandom(seed) {
     let a = seed >>> 0;
@@ -1530,34 +1535,465 @@
     };
   }
 
-  function buildTrayCell(it, idx) {
+  function hashSeed(str) {
+    let h = 2166136261;
+    const s = String(str || "");
+    for (let i = 0; i < s.length; i += 1) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function loadPhoto(url) {
+    return new Promise((resolve, reject) => {
+      const start = (cors) => {
+        const im = new Image();
+        if (cors) im.crossOrigin = "anonymous";
+        im.decoding = "async";
+        im.onload = () => resolve(im);
+        im.onerror = () => (cors ? start(false) : reject(new Error("photo load failed")));
+        im.src = url;
+      };
+      start(true);
+    });
+  }
+
+  /* 사진 한 장에서 '이어진 단색 배경'만 투명하게 지웁니다.
+     모서리 네 곳의 색이 비슷할 때만 배경으로 인정하고(복잡한 배경은 손대지 않음),
+     테두리에서 플러드필로 이어진 영역만 지워 제품 안쪽의 흰 부분은 남깁니다.
+     경계는 부드럽게 페더링하고, 흰 배경이 섞인 테두리는 역으로 풀어 냅니다
+     (un-premultiply) — 실크 위에 얹었을 때 흰 테두리가 남지 않도록. */
+  function cutPhoto(img) {
+    const natW = img.naturalWidth || img.width;
+    const natH = img.naturalHeight || img.height;
+    if (!natW || !natH) return null;
+    const scale = Math.min(1, CUT_MAX / Math.max(natW, natH));
+    const w = Math.max(2, Math.round(natW * scale));
+    const h = Math.max(2, Math.round(natH * scale));
+    const cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, w, h);
+
+    let frame;
+    try { frame = ctx.getImageData(0, 0, w, h); } catch (err) { return null; } /* 다른 출처 사진 — 캔버스를 읽을 수 없음 */
+    const d = frame.data;
+    const total = w * h;
+
+    /* 배경색은 테두리에서 찾습니다. 모서리가 흰색이어도 안쪽이 검은 배경인
+       사진(둥근 모서리만 흰 제품컷)이 있어, 테두리 전체를 16단계로 나눠
+       가장 많은 색 하나(또는 확실히 다른 두 색)를 배경으로 봅니다. */
+    const ring = Math.max(2, Math.round(Math.min(w, h) * 0.012));
+    const bins = new Map();
+    let borderN = 0;
+    const addPx = (x, y) => {
+      const i = (y * w + x) * 4;
+      const key = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+      let b = bins.get(key);
+      if (!b) { b = { n: 0, r: 0, g: 0, b: 0 }; bins.set(key, b); }
+      b.n += 1; b.r += d[i]; b.g += d[i + 1]; b.b += d[i + 2];
+      borderN += 1;
+    };
+    for (let x = 0; x < w; x += 1) {
+      for (let k = 0; k < ring; k += 1) { addPx(x, k); addPx(x, h - 1 - k); }
+    }
+    for (let y = 0; y < h; y += 1) {
+      for (let k = 0; k < ring; k += 1) { addPx(k, y); addPx(w - 1 - k, y); }
+    }
+    const palette = [...bins.values()]
+      .map((b) => ({ n: b.n, c: [b.r / b.n, b.g / b.n, b.b / b.n] }))
+      .sort((a, b) => b.n - a.n);
+    if (!palette.length || palette[0].n < borderN * 0.3) return null;
+    const bgColors = [palette[0].c];
+    const second = palette[1];
+    if (second && second.n >= borderN * 0.12) {
+      const gap = Math.hypot(second.c[0] - bgColors[0][0], second.c[1] - bgColors[0][1], second.c[2] - bgColors[0][2]);
+      if (gap > 60) bgColors.push(second.c);
+    }
+
+    const dist = new Float32Array(total);
+    const bgOf = new Uint8Array(total);
+    for (let p = 0, i = 0; p < total; p += 1, i += 4) {
+      let best = Infinity;
+      let bi = 0;
+      for (let k = 0; k < bgColors.length; k += 1) {
+        const dr = d[i] - bgColors[k][0], dg = d[i + 1] - bgColors[k][1], db = d[i + 2] - bgColors[k][2];
+        const dd = dr * dr + dg * dg + db * db;
+        if (dd < best) { best = dd; bi = k; }
+      }
+      dist[p] = Math.sqrt(best);
+      bgOf[p] = bi;
+    }
+
+    const tol = 24;            /* 이 거리까지는 배경 */
+    const soft = 13;           /* 그 너머 이 폭만큼 부드럽게 */
+    const lim = tol + soft;
+    const mask = new Uint8Array(total);
+    const stack = new Int32Array(total);
+    let sp = 0;
+    const seed = (p) => {
+      if (!mask[p] && dist[p] < lim) { mask[p] = 1; stack[sp++] = p; }
+    };
+    for (let x = 0; x < w; x += 1) { seed(x); seed((h - 1) * w + x); }
+    for (let y = 0; y < h; y += 1) { seed(y * w); seed(y * w + w - 1); }
+    while (sp > 0) {
+      const p = stack[--sp];
+      const x = p % w;
+      const y = (p - x) / w;
+      if (x > 0) seed(p - 1);
+      if (x < w - 1) seed(p + 1);
+      if (y > 0) seed(p - w);
+      if (y < h - 1) seed(p + w);
+    }
+
+    let cleared = 0;
+    for (let p = 0; p < total; p += 1) if (mask[p]) cleared += 1;
+    /* 아무것도 지워지지 않았거나(배경이 제품과 붙어 있음) 지워진 곳이 3% 미만이면 실패로 봅니다. */
+    if (cleared < total * 0.03 || cleared > total * 0.97) return null;
+
+    /* 반지처럼 안쪽에 갇힌 순백 배경도 투명하게 — 아주 순수한 흰색일 때만.
+       (마더오브펄처럼 은은한 제품색은 건드리지 않습니다.) */
+    const seen = new Uint8Array(total);
+    for (let p = 0; p < total; p += 1) if (mask[p]) seen[p] = 1;
+    const stack2 = new Int32Array(total);
+    const members = new Int32Array(total);
+    for (let p0 = 0; p0 < total; p0 += 1) {
+      if (seen[p0] || dist[p0] >= tol) continue;
+      let sp2 = 0;
+      let mc = 0;
+      stack2[sp2++] = p0;
+      seen[p0] = 1;
+      let sum = 0;
+      let solid = 0;
+      while (sp2 > 0) {
+        const q = stack2[--sp2];
+        members[mc++] = q;
+        sum += dist[q];
+        if (dist[q] < 8) solid += 1;
+        const qx = q % w;
+        const qy = (q - qx) / w;
+        const push = (qq) => {
+          if (!seen[qq] && dist[qq] < tol) { seen[qq] = 1; stack2[sp2++] = qq; }
+        };
+        if (qx > 0) push(q - 1);
+        if (qx < w - 1) push(q + 1);
+        if (qy > 0) push(q - w);
+        if (qy < h - 1) push(q + w);
+      }
+      if (mc >= total * 0.004 && solid >= mc * 0.82 && sum / mc < 7) {
+        for (let k = 0; k < mc; k += 1) mask[members[k]] = 1;
+      }
+    }
+
+    const alpha = new Float32Array(total);
+    for (let p = 0; p < total; p += 1) {
+      if (!mask[p]) { alpha[p] = 1; continue; }
+      alpha[p] = Math.min(1, Math.max(0, (dist[p] - (tol - soft)) / (2 * soft)));
+    }
+    /* 한 번 부드럽게 — 계단 없이 사라지도록 */
+    const blur = new Float32Array(total);
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const p = y * w + x;
+        let sum = alpha[p] * 4;
+        let wsum = 4;
+        for (let dy = -1; dy <= 1; dy += 1) {
+          const yy = y + dy;
+          if (yy < 0 || yy >= h) continue;
+          for (let dx = -1; dx <= 1; dx += 1) {
+            if (!dx && !dy) continue;
+            const xx = x + dx;
+            if (xx < 0 || xx >= w) continue;
+            sum += alpha[yy * w + xx];
+            wsum += 1;
+          }
+        }
+        blur[p] = sum / wsum;
+      }
+    }
+
+    /* 잘라낼 상자 — 줄/칸마다 '제대로 된' 픽셀이 있는 곳만 인정해
+       먼지처럼 남은 점 하나가 화보를 길게 늘어뜨리지 않게 합니다. */
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    const rowMin = Math.max(2, Math.round(w * 0.006));
+    const colMin = Math.max(2, Math.round(h * 0.006));
+    const rowHits = new Int32Array(h);
+    const colHits = new Int32Array(w);
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        if (blur[y * w + x] > 0.5) { rowHits[y] += 1; colHits[x] += 1; }
+      }
+    }
+    for (let y = 0; y < h; y += 1) {
+      if (rowHits[y] >= rowMin) { if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    for (let x = 0; x < w; x += 1) {
+      if (colHits[x] >= colMin) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
+    }
+    if (x1 < 0 || y1 < 0) {
+      /* 아주 얇은 사슬처럼 줄 기준으로는 잡히지 않는 제품 — 전체 픽셀로 되돌아갑니다. */
+      for (let y = 0; y < h; y += 1) {
+        for (let x = 0; x < w; x += 1) {
+          if (blur[y * w + x] > 0.04) {
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+          }
+        }
+      }
+    }
+    if (x1 < 0) return null;
+    x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2);
+    x1 = Math.min(w - 1, x1 + 2); y1 = Math.min(h - 1, y1 + 2);
+    const bw = x1 - x0 + 1;
+    const bh = y1 - y0 + 1;
+
+    const out = document.createElement("canvas");
+    out.width = bw; out.height = bh;
+    const octx = out.getContext("2d");
+    if (!octx) return null;
+    const outFrame = octx.createImageData(bw, bh);
+    const od = outFrame.data;
+    for (let y = 0; y < bh; y += 1) {
+      for (let x = 0; x < bw; x += 1) {
+        const p = (y + y0) * w + (x + x0);
+        const i = p * 4;
+        const o = (y * bw + x) * 4;
+        /* 테두리를 반 픽셀 안쪽으로 — 흰 배경과 섞인 가장자리 색이 남지 않게. */
+        const a = Math.min(1, Math.max(0, (blur[p] - 0.6) / 0.4));
+        if (a <= 0.012) { od[o] = 255; od[o + 1] = 255; od[o + 2] = 255; od[o + 3] = 0; continue; }
+        const k = Math.max(a, 0.12);
+        const bc = bgColors[bgOf[p]];
+        od[o] = Math.max(0, Math.min(255, (d[i] - (1 - a) * bc[0]) / k));
+        od[o + 1] = Math.max(0, Math.min(255, (d[i + 1] - (1 - a) * bc[1]) / k));
+        od[o + 2] = Math.max(0, Math.min(255, (d[i + 2] - (1 - a) * bc[2]) / k));
+        od[o + 3] = Math.round(Math.min(1, a) * 255);
+      }
+    }
+    octx.putImageData(outFrame, 0, 0);
+    try {
+      return { src: out.toDataURL("image/png"), ratio: bh / bw };
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function cutPhotoFor(url) {
+    if (cutCache.has(url)) return Promise.resolve(cutCache.get(url));
+    if (cutJobs.has(url)) return cutJobs.get(url);
+    const job = loadPhoto(url)
+      .then((img) => cutPhoto(img))
+      .catch(() => null)
+      .then((res) => {
+        cutCache.set(url, res || null);
+        cutJobs.delete(url);
+        return res || null;
+      });
+    cutJobs.set(url, job);
+    return job;
+  }
+
+  /* 사진이 준비되는 대로 화보 위의 제품을 누끼로 바꿔 끼웁니다(캐시되어 재렌더는 즉시).
+     누끼는 한 장씩, 조금씩 쉬어 가며 — 여는 모션이 끊기지 않도록. */
+  let cutChain = Promise.resolve();
+  function queueCutouts(list) {
+    list.forEach((it, idx) => {
+      const url = photoUrl(it.photo_path);
+      if (!url || cutCache.has(url)) return;
+      cutChain = cutChain
+        .then(() => new Promise((res) => setTimeout(res, idx === 0 ? 40 : 70)))
+        .then(() => cutPhotoFor(url))
+        .then((res) => {
+          const piece = document.querySelector(`.jb-piece[data-open-item="${it.id}"]`);
+          if (!piece) return;
+          const img = piece.querySelector("img");
+          if (!img) return;
+          if (res) {
+            img.src = res.src;
+            piece.classList.add("is-cut");
+            /* 비율이 달라졌으니 제품 자리를 다시 잡습니다. */
+            relayoutScene();
+          } else {
+            piece.classList.add("is-tile");
+          }
+        });
+    });
+  }
+
+  /* 화보 위 배치 — 사진은 두 칸, 메달은 한 칸. 줄은 화보 높이 안에 고르게
+     나누고, 사진은 자기 비율(세로로 긴 목걸이·가로로 긴 팔찌)에 맞춰 크기를
+     정합니다. 큰 제품은 뒤로, 작은 메달은 앞으로 — 사진을 늘어놓은 깊이. */
+  function sceneLayout(list) {
+    const cells = list.map((it) => {
+      const url = photoUrl(it.photo_path);
+      const cut = url ? cutCache.get(url) : null;
+      return { it, photo: !!url, ratio: cut && cut.ratio ? cut.ratio : 0.8 };
+    });
+    const n = cells.length;
+    const cols = n <= 2 ? 2 : n <= 6 ? 3 : 4;
+    const usable = 94;
+    const left = (100 - usable) / 2;
+    const u = usable / cols;
+    const padTop = 4;
+    const padBottom = 26;                 /* 필기체 워터마크 자리 */
+
+    const photos = cells.filter((c) => c.photo);
+    const medals = cells.filter((c) => !c.photo);
+    photos.forEach((c) => { c.span = Math.min(2, cols); });
+    medals.forEach((c) => { c.span = 1; });
+
+    /* 사진 한 장이 줄마다 하나씩, 좌우를 번갈아 — 큰 제품이 화보 전체에
+       고르게 놓이고, 그 사이를 메달이 채웁니다. */
+    const rows = [];
+    let pi = 0;
+    let mi = 0;
+    let guard = 0;
+    while ((pi < photos.length || mi < medals.length) && guard < 200) {
+      guard += 1;
+      const row = { cells: [], used: 0 };
+      const rightSide = rows.length % 2 === 1;
+      if (rightSide && pi < photos.length && cols >= 3) {
+        while (row.used < cols - 2 && mi < medals.length) { row.cells.push(medals[mi]); mi += 1; row.used += 1; }
+      }
+      if (pi < photos.length) { row.cells.push(photos[pi]); pi += 1; row.used += 2; }
+      while (row.used < cols && mi < medals.length) { row.cells.push(medals[mi]); mi += 1; row.used += 1; }
+      rows.push(row);
+    }
+
+    const R = rows.length;
+    const height = Math.max(96, padTop + padBottom + R * 24);      /* 카드 높이(% of 폭) */
+    const rowH = (height - padTop - padBottom) / R;
+    const maxW = n <= 2 ? 58 : n <= 6 ? 55 : 47;
+
+    const pieces = [];
+    rows.forEach((row, r) => {
+      const phase = [0, 5, -4, 3, -2.5][r % 5];
+      row.cells.forEach((c, i) => {
+        const rnd = seededRandom(hashSeed(c.it.id));
+        const before = row.cells.slice(0, i).reduce((s, x) => s + x.span, 0);
+        const centre = left + (before + c.span / 2) * u;
+        if (c.photo) {
+          /* 세로로 긴 제품은 폭이 줄고 높이는 화보 두 줄까지 — 목걸이가 흘러내리듯. */
+          c.w = Math.min(maxW, c.span * u * 0.99, (rowH * 2.25) / Math.max(0.14, c.ratio));
+          c.h = c.w * c.ratio;
+        } else {
+          c.w = Math.min(u * (0.46 + rnd() * 0.16) * (n <= 3 ? 1.45 : 1), rowH * 0.96);
+          c.h = c.w;
+        }
+        let x = centre + phase * (c.photo ? 0.4 : 1.15) + (rnd() - 0.5) * (c.photo ? 3 : 8);
+        /* 카드 밖으로는 1~2 만큼만 — 제품이 잘리지 않게. */
+        const edge = c.photo ? 0.2 : 2.6;   /* 메달은 화보 밖으로 잘리지 않게 조금 더 안쪽으로 */
+        x = Math.max(c.w / 2 + edge, Math.min(100 - c.w / 2 - edge, x));
+        let yu = padTop + rowH * (r + 0.5) + (rnd() - 0.5) * rowH * (c.photo ? 0.16 : 0.44);
+        /* 카드 밖으로 잘리지 않게 — 큰 제품도 위아래로 조금만 넘칩니다. */
+        yu = Math.max(c.h / 2 + 0.4, Math.min(height - c.h / 2 - 0.4, yu));
+        const rot = c.photo ? (rnd() - 0.5) * 8 : (rnd() - 0.5) * 22;
+        pieces.push({
+          it: c.it,
+          photo: c.photo,
+          x,
+          yu,
+          w: c.w,
+          h: c.h,
+          rot,
+          /* 실물이 위, 메달은 그 아래로 — 보석 밑에 태그가 깔린 것처럼. */
+          z: (c.photo ? 62 : 30) + Math.round(Math.min(28, c.h)),
+          delay: 0.3 + r * 0.075 + i * 0.04,
+        });
+      });
+    });
+
+    /* 메달이 사진 위에 얹혀 동전처럼 붙지 않도록, 사진을 피해 조금씩 밀어 둡니다. */
+    const overlap = (a, b) => {
+      const ox = Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2);
+      const oy = Math.min(a.yu + a.h / 2, b.yu + b.h / 2) - Math.max(a.yu - a.h / 2, b.yu - b.h / 2);
+      return ox > 0 && oy > 0 ? ox * oy : 0;
+    };
+    const photos_ = pieces.filter((p) => p.photo);
+    pieces.forEach((p) => {
+      if (p.photo) return;
+      const area = p.w * p.h || 1;
+      const cost = (x, yu) => {
+        const probe = { x, yu, w: p.w, h: p.h };
+        let sum = 0;
+        photos_.forEach((ph) => { sum += overlap(probe, ph) * 3; });
+        pieces.forEach((q) => { if (q !== p && !q.photo) sum += overlap(probe, q) * 0.6; });
+        return sum / area;
+      };
+      let best = { x: p.x, yu: p.yu, c: cost(p.x, p.yu) };
+      if (best.c > 0.05) {
+        const cands = [[0.6, 0], [-0.6, 0], [0, 0.55], [0, -0.55], [0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]];
+        cands.forEach(([dx, dy]) => {
+          const nx = Math.max(p.w / 2 + 2.6, Math.min(100 - p.w / 2 - 2.6, p.x + dx * u));
+          const ny = Math.max(p.h / 2 + 0.4, Math.min(height - p.h / 2 - 0.4, p.yu + dy * rowH));
+          const c = cost(nx, ny) + Math.hypot(dx, dy) * 0.02;
+          if (c < best.c) best = { x: nx, yu: ny, c };
+        });
+      }
+      p.x = best.x;
+      p.yu = best.yu;
+    });
+
+    pieces.forEach((p) => {
+      /* CSS 의 top:% 는 카드 '높이' 기준 — 폭 기준으로 잡은 자리를 높이 기준으로. */
+      p.y = (p.yu / height) * 100;
+      delete p.yu;
+    });
+
+    return { pieces, height };
+  }
+
+  function buildScenePiece(p) {
+    const it = p.it;
     const url = photoUrl(it.photo_path);
     const label = `${it.brand || ""} ${it.name || ""}`.trim() || "제품";
-    const grid = `--i:${idx}; --r:${Math.floor(idx / BOX_COLUMNS)}; --c:${idx % BOX_COLUMNS}`;
-    const common = `type="button" class="jb-cell${url ? " is-photo" : " is-void"}" data-open-item="${esc(it.id)}" style="${grid}" aria-label="${esc(label)} 상세 보기"`;
+    const style = `--x:${p.x.toFixed(2)}%; --y:${p.y.toFixed(2)}%; --w:${p.w.toFixed(2)}%; --rot:${p.rot.toFixed(2)}deg; --z:${p.z}; --delay:${p.delay.toFixed(2)}s;`;
     if (url) {
-      return `<button ${common}><img src="${esc(url)}" alt="" loading="lazy" decoding="async" /></button>`;
+      const cut = cutCache.get(url);
+      return `<button type="button" class="jb-piece is-photo${cut ? " is-cut" : ""}" data-open-item="${esc(it.id)}" style="${style}" aria-label="${esc(label)} 상세 보기"><img src="${esc(cut ? cut.src : url)}" alt="" loading="lazy" decoding="async" /></button>`;
     }
     const info = getBrandInfo(it.brand);
     const mono = String(info.en || it.brand || "W").replace(/\s+/g, "").slice(0, 2).toUpperCase();
-    return `<button ${common}><span class="jb-initial" aria-hidden="true">${esc(mono)}</span></button>`;
+    return `<button type="button" class="jb-piece is-medal" data-open-item="${esc(it.id)}" style="${style}" aria-label="${esc(label)} 상세 보기"><span class="jb-medal" aria-hidden="true"><span class="jb-medal-mono">${esc(mono)}</span></span></button>`;
   }
 
-  function buildTrayHtml(list) {
-    /* 사진이 있는 제품을 먼저 — 보석함 첫인상은 실물이 맡습니다. */
-    const arranged = [...list].sort((a, b) => (photoUrl(b.photo_path) ? 1 : 0) - (photoUrl(a.photo_path) ? 1 : 0));
-    const cells = arranged.map(buildTrayCell);
-    /* 칸은 언제나 한 줄을 꽉 채우고, 트레이는 최소 두 줄 — 브랜드 하나만 골라도
-       보석함 모양이 유지됩니다. */
-    const minCells = BOX_COLUMNS * 2;
-    const rest = cells.length % BOX_COLUMNS;
-    let pad = rest ? BOX_COLUMNS - rest : 0;
-    while (cells.length + pad < minCells) pad += BOX_COLUMNS;
-    for (let i = 0; i < pad; i += 1) {
-      const idx = cells.length;
-      cells.push(`<span class="jb-cell is-blank" aria-hidden="true" style="--i:${idx}; --r:${Math.floor(idx / BOX_COLUMNS)}; --c:${idx % BOX_COLUMNS}"></span>`);
-    }
-    return { html: cells.join(""), rows: Math.max(1, Math.ceil(cells.length / BOX_COLUMNS)) };
+  function paintScene(list) {
+    const scene = $("jewelBoxScene");
+    const kase = $("jewelCase");
+    if (!scene || !kase) return;
+    if (!list.length) { scene.innerHTML = ""; return; }
+    const built = sceneLayout(list);
+    scene.innerHTML = built.pieces.map(buildScenePiece).join("");
+    kase.style.setProperty("--ar", (built.height / 100).toFixed(4));
+  }
+
+  /* 누끼 비율이 도착하면 제품 자리를 다시 잡습니다(애니메이션은 그대로). */
+  let relayoutRaf = 0;
+  function relayoutScene() {
+    if (relayoutRaf) return;
+    relayoutRaf = requestAnimationFrame(() => {
+      relayoutRaf = 0;
+      if (state.vaultView === "list") return;
+      const list = state.vaultFiltered || state.items;
+      const scene = $("jewelBoxScene");
+      const kase = $("jewelCase");
+      if (!scene || !kase || !list.length) return;
+      const built = sceneLayout(list);
+      kase.style.setProperty("--ar", (built.height / 100).toFixed(4));
+      const map = new Map([...scene.querySelectorAll(".jb-piece")].map((el) => [el.dataset.openItem, el]));
+      built.pieces.forEach((p) => {
+        const el = map.get(String(p.it.id));
+        if (!el) return;
+        el.style.setProperty("--x", `${p.x.toFixed(2)}%`);
+        el.style.setProperty("--y", `${p.y.toFixed(2)}%`);
+        el.style.setProperty("--w", `${p.w.toFixed(2)}%`);
+        el.style.setProperty("--rot", `${p.rot.toFixed(2)}deg`);
+        el.style.setProperty("--z", String(p.z));
+      });
+    });
   }
 
   /* 중앙의 황금빛 W 빛구슬이 응축했다가 지니처럼 펑 터지도록,
@@ -1582,29 +2018,12 @@
     genie.insertAdjacentHTML("beforeend", frag.join(""));
   }
 
-  /* 트레이 인서트의 칸 크기 — 벨벳 트레이 상자에 꼭 맞는 정사각형으로 재어 둡니다. */
-  function sizeTrayCells() {
-    const tray = $("jewelBoxTray");
-    if (!tray) return;
-    const wrap = tray.closest(".jb-tray-wrap");
-    if (!wrap) return;
-    const w = wrap.clientWidth;
-    const h = wrap.clientHeight;
-    if (!w || !h) return;
-    const cols = BOX_COLUMNS;
-    const rows = Math.max(1, Number(tray.style.getPropertyValue("--rows")) || 1);
-    const byWidth = (w - 2 * BOX_PAD - (cols - 1) * BOX_GAP) / cols;
-    const byHeight = (h - 2 * BOX_PAD - (rows - 1) * BOX_GAP) / rows;
-    tray.style.setProperty("--cell", `${Math.max(10, Math.floor(Math.min(byWidth, byHeight)))}px`);
-  }
-
   function playBoxReveal() {
     const box = $("jewelBox");
     const kase = $("jewelCase");
     const genie = $("jewelBoxGenie");
     if (!box || box.hidden || state.vaultView === "list") return;
     seedSparks();
-    sizeTrayCells();
     /* 빛이 카드 밖으로 새지 않게, 화보 폭에 맞춰 퍼지는 거리를 잡습니다. */
     if (kase && genie) genie.style.setProperty("--spread", `${Math.round(kase.clientWidth * 0.4)}px`);
     box.classList.remove("is-revealed");
@@ -1634,8 +2053,9 @@
     $("vaultCountText").textContent = `보유 제품 ${filtered.length}점`;
     const wrap = $("vaultList");
     const box = $("jewelBox");
-    const tray = $("jewelBoxTray");
+    const scene = $("jewelBoxScene");
     const isBox = state.vaultView !== "list";
+    state.vaultFiltered = filtered;
 
     document.querySelectorAll("#vaultViewToggle .vt-btn").forEach((b) => {
       const on = b.dataset.vaultView === (isBox ? "box" : "list");
@@ -1645,7 +2065,8 @@
 
     if (!filtered.length) {
       if (box) box.hidden = true;
-      if (tray) tray.innerHTML = "";
+      if (scene) scene.innerHTML = "";
+      state.vaultFiltered = [];
       wrap.innerHTML = `
         <div class="card empty-state" style="grid-column:1/-1;">
           <div class="empty-icon" aria-hidden="true">
@@ -1660,17 +2081,12 @@
 
     if (isBox) {
       if (box) box.hidden = false;
-      const built = buildTrayHtml(filtered);
-      if (tray) {
-        tray.innerHTML = built.html;
-        tray.style.setProperty("--rows", String(built.rows));
-        sizeTrayCells();
-      }
+      paintScene(filtered);
+      queueCutouts(filtered);
       wrap.innerHTML = "";
       playBoxReveal();
     } else {
       if (box) box.hidden = true;
-      if (tray) tray.innerHTML = "";
       wrap.innerHTML = filtered.map(buildItemCardHtml).join("");
     }
   }
@@ -3480,15 +3896,6 @@
     });
 
     // 정렬
-    /* 화면 폭이 바뀌면 트레이 칸 크기를 다시 잽니다. */
-    const trayWrap = document.querySelector("#jewelBox .jb-tray-wrap");
-    if (trayWrap && window.ResizeObserver) {
-      let sizeRaf = 0;
-      new ResizeObserver(() => {
-        if (sizeRaf) return;
-        sizeRaf = requestAnimationFrame(() => { sizeRaf = 0; sizeTrayCells(); });
-      }).observe(trayWrap);
-    }
 
     /* 스파클 다시 보기 */
     const boxReopen = $("jewelBoxReopen");

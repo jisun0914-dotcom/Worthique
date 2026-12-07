@@ -29,8 +29,8 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="워티크" />
-  <link rel="stylesheet" href="styles.css?v=20261207-07" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261207-07" />
+  <link rel="stylesheet" href="styles.css?v=20261207-08" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261207-08" />
 <meta name="description" content="사진 찍으면 제품명·스펙·현시세까지 자동완성. 내가 산 가격과 지금 가격을 한눈에 비교하세요." />
 <link rel="canonical" href="https://jisun0914-dotcom.github.io/Worthique/app/" />
 <meta property="og:type" content="website" />
@@ -153,15 +153,18 @@
       <section id="tab-vault" class="tab-pane active">
         <div class="chips-scroll" id="brandFilterChips"></div>
 
-        <!-- 실사 보석함 화보 — 사진 자체가 럭셔리 프레임입니다.
-             벨벳 트레이 위에 내 보석이 얇은 샴페인 골드 헤어라인으로 얹히고,
+        <!-- 실크 보석함 화보 — 샴페인 실크 위에 내 보석이 놓인 한 장의 화보.
+             사진 속 제품만 오려내어(누끼) 자연스러운 그림자와 함께 얹고,
              열릴 때는 황금빛 스파클이 지니처럼 펑 터지며 피어오릅니다.
-             칸을 누르면 기존 상세 모달이 열립니다. -->
+             제품을 누르면 기존 상세 모달이 열립니다. -->
         <div class="jewel-box" id="jewelBox" role="group" aria-label="나의 보석함">
           <div class="jb-stage" id="jewelBoxStage">
-            <div class="jb-case" id="jewelCase" role="img" aria-label="열린 럭셔리 보석함">
-              <div class="jb-tray-wrap">
-                <div class="jb-tray" id="jewelBoxTray"></div>
+            <div class="jb-case" id="jewelCase">
+              <div class="jb-silk" aria-hidden="true"></div>
+              <div class="jb-scene" id="jewelBoxScene" role="group" aria-label="실크 위에 놓인 나의 보석"></div>
+              <div class="jb-mark" aria-hidden="true">
+                <span class="jb-mark-script">Worthique</span>
+                <span class="jb-mark-sub">Beyond Luxury, Into Assets.</span>
               </div>
               <span class="jb-wash" aria-hidden="true"></span>
               <div class="jb-genie" id="jewelBoxGenie" aria-hidden="true">
@@ -266,6 +269,11 @@
                     <span>AI 자동 인식 촬영</span>
                   </button>
                 </div>
+
+                <p class="jb-photo-hint">
+                  <span aria-hidden="true">💡</span>
+                  흰색·단색 배경에서 찍거나 공식 제품 사진을 올리면 보석함 실크 위에 화보처럼 들어가요
+                </p>
 
                 <!-- 사진이 붙으면 아래에 미리보기와 안내 문구만 조용히 나타난다 -->
                 <div class="photo-ai-attached" id="photoAiAttached" hidden>
@@ -742,7 +750,7 @@
   <script src="config.js"></script>
   <script src="brands.js?v=20261207-06"></script>
   <script src="catalog.js?v=20261207-06"></script>
-  <script src="app.js?v=20261207-07"></script>
+  <script src="app.js?v=20261207-08"></script>
   <script src="showroom.js?v=20261207-06"></script>
 </body>
 </html>
