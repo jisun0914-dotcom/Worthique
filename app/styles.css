@@ -2717,9 +2717,10 @@ body.sr-lb-open { overflow: hidden; }
 }
 
 @keyframes jb-piece-in {
-  0%   { opacity: 0; transform: translate(-50%, calc(-50% + 2.2cqw)) rotate(calc(var(--rot, 0deg) * 2.1)) scale(0.93); }
+  0%   { opacity: 0; transform: translate(-50%, calc(-50% + 2.2cqw)) rotate(calc(var(--rot, 0deg) * 2.1)) scale(calc(var(--s, 1) * 0.93)); }
   55%  { opacity: 1; }
-  100% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(1); }
+  /* both 로 채워진 마지막 프레임이 저장된 배율(--s)을 덮어쓰지 않게 — scale(1) 대신 var(--s) */
+  100% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(var(--s, 1)); }
 }
 
 @keyframes jb-orb-pop {
@@ -2778,7 +2779,7 @@ body.sr-lb-open { overflow: hidden; }
   .jewel-box .jb-piece {
     animation: none !important;
     opacity: 1 !important;
-    transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) !important;
+    transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(var(--s, 1)) !important;
     filter: none !important;
   }
   .jewel-box .jb-case {

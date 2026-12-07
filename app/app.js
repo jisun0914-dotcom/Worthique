@@ -2668,6 +2668,8 @@
     const tools = $("jewelBoxTools");
     const scene = $("jewelBoxScene");
     if (!btn || !tools || !scene) return;
+    /* 두 손가락(touch) 핀치가 잡혀 있는 동안 — 포인터 드래그가 절대 끼어들지 않게 */
+    let jbTouch = null;
 
     btn.addEventListener("click", (e) => {
       e.preventDefault();
@@ -2699,6 +2701,8 @@
 
     scene.addEventListener("pointerdown", (e) => {
       if (!jbEditing) return;
+      /* 두 손가락 핀치가 이미 잡혔으면 포인터 경로는 손을 뗍니다. */
+      if (jbTouch) return;
       const el = e.target.closest(".jb-piece");
       if (!el) return;
       /* 두 번째 손가락 — 선택을 바꾸지 않고 아래 두 손가락(touch) 경로가 맡습니다. */
@@ -2742,6 +2746,7 @@
     });
 
     scene.addEventListener("pointermove", (e) => {
+      if (jbTouch) return;
       if (!jbGesture) return;
       if (jbPointers.has(e.pointerId)) jbPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const g = jbGesture;
@@ -2808,7 +2813,6 @@
        선택돼 있으면 무대(.jb-stage) 전체에서 두 손가락을 받습니다.
        touchmove 를 passive:false 로 직접 막아 브라우저 확대(핀치 줌)도 함께 막습니다.
        배율 0.5~2.2배, 각도는 두 손가락이 회전한 만큼 — 처음 잡은 크기·각도 기준. */
-    let jbTouch = null;
     const stage = $("jewelBoxStage");
     const pairGap = (a, b) => Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY) || 1;
     const pairAngle = (a, b) => Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX) * 180 / Math.PI;
