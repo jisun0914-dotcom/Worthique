@@ -2498,8 +2498,11 @@ body.sr-lb-open { overflow: hidden; }
 }
 .jb-tools[hidden] { display: none; }
 
-/* 다섯 칸 — 모두 같은 폭(flex:1)으로 균등 배치 */
+/* 다섯 칸 — 모두 같은 폭(flex:1)으로 균등 배치.
+   아이콘은 다섯 칸이 함께 쓰는 같은 높이의 슬롯(--jb-ico) 안에 넣어,
+   위 아이콘 줄과 아래 라벨 줄이 어느 칸에서도 어긋나지 않습니다. */
 .jb-tool {
+  --jb-ico: 22px;
   flex: 1 1 0;
   min-width: 0;
   display: flex;
@@ -2522,10 +2525,19 @@ body.sr-lb-open { overflow: hidden; }
   -webkit-tap-highlight-color: transparent;
   transition: background 0.16s ease, opacity 0.16s ease;
 }
-.jb-tool span { display: block; }
+/* 아이콘 슬롯 — 높이가 같아서 라벨이 다섯 칸 모두 같은 줄에 놓입니다 */
+.jb-tool-ico {
+  height: var(--jb-ico);
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.jb-label { display: block; }
 .jb-tool svg {
   width: 19px;
   height: 19px;
+  display: block;
   flex: 0 0 auto;
   fill: none;
   stroke: currentColor;
@@ -2547,44 +2559,44 @@ body.sr-lb-open { overflow: hidden; }
 .jb-tool:not(:disabled):active { background: rgba(176, 141, 84, 0.13); }
 .jb-tool:focus-visible { outline: 2px solid var(--gold-dark); outline-offset: -2px; }
 
-/* 완료 — 샴페인 골드로 채운 동그란 버튼 하나
-   (다른 칸과 같은 여백을 그대로 써서 다섯 칸 폭이 정확히 같아집니다) */
+/* 완료 — 다른 칸과 같은 아이콘 슬롯 안의 작은 샴페인 골드 원.
+   체크는 원의 상하좌우 정중앙(flex 중앙 + viewBox 중심 경로)에 놓입니다. */
 .jb-done-circle {
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
+  width: var(--jb-ico);
+  height: var(--jb-ico);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 50%;
-  /* 시안처럼 밝은 샴페인 골드 원 + 짙은 체크 (아이보리·다크 모두 같은 결) */
+  /* 아이보리·다크 모두 같은 결의 샴페인 골드 원 + 짙은 체크 */
   background: var(--gold);
   color: #33281A;
-  box-shadow: 0 4px 12px -8px rgba(92, 64, 26, 0.9);
+  box-shadow: 0 3px 9px -6px rgba(92, 64, 26, 0.9);
   transition: transform 0.16s ease, background 0.16s ease;
 }
 .jb-done-circle svg {
-  width: 16px;
-  height: 16px;
-  stroke-width: 2.1;
+  width: 13px;
+  height: 13px;
+  display: block;
+  stroke-width: 2.7;
 }
 .jb-tool-done:active .jb-done-circle { transform: scale(0.94); background: #B4904F; }
 
 /* 좁은 화면(375px 이하) — 간격·글자·원을 한 단계씩 줄여 다섯 칸을 지킵니다. */
 @media (max-width: 379px) {
   .jb-tools { left: 8px; right: 8px; padding: 6px 3px; }
-  .jb-tool { font-size: 9.5px; letter-spacing: -0.035em; }
+  .jb-tool { --jb-ico: 20px; font-size: 9.5px; letter-spacing: -0.035em; }
   .jb-tool svg { width: 18px; height: 18px; }
-  .jb-done-circle { width: 34px; height: 34px; }
-  .jb-done-circle svg { width: 15px; height: 15px; }
+  .jb-done-circle svg { width: 12px; height: 12px; }
   .jb-tools-sep { height: 26px; margin: 0 1px; }
 }
 
 /* 아주 좁은 화면(320px) — 라벨은 모두 남기고 폭만 더 조입니다. */
 @media (max-width: 344px) {
   .jb-tools { left: 6px; right: 6px; bottom: 8px; padding: 5px 2px; }
-  .jb-tool { font-size: 9px; gap: 2px; padding: 2px 0; }
+  .jb-tool { --jb-ico: 18px; font-size: 9px; gap: 2px; padding: 2px 0; }
   .jb-tool svg { width: 17px; height: 17px; }
-  .jb-done-circle { width: 32px; height: 32px; }
-  .jb-done-circle svg { width: 14px; height: 14px; }
+  .jb-done-circle svg { width: 11px; height: 11px; }
   .jb-tools-sep { height: 24px; margin: 0; }
 }
 
