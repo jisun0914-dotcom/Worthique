@@ -21,6 +21,9 @@
 <meta name="twitter:description" content="실물 사진 한 장으로 내 명품을 실크 보석함에 담고, 공식 정가와 상승률을 한눈에." />
 <meta name="twitter:image" content="https://jisun0914-dotcom.github.io/Worthique/og-image.png" />
 <meta name="description" content="워티크(Worthique)는 내가 가진 명품의 가치를 공식 정가로 기록하는 앱입니다. AI가 오린 실물을 실크 보석함에 담고, 구매가 대비 현재 정가와 상승률을 한눈에 확인하세요.">
+<!-- 링크 미리보기(OG)는 위 태그로만 쓰고, 사람이 누르면 바로 웹앱으로 보냅니다. -->
+<script>window.location.replace('./app/' + window.location.search + window.location.hash);</script>
+<noscript><meta http-equiv="refresh" content="0;url=./app/"></noscript>
 <link rel="icon" href="logo.png" type="image/png">
 <link rel="apple-touch-icon" href="logo.png">
 <style>
@@ -48,6 +51,13 @@
     padding: 0 22px;
   }
   .page { width: 100%; max-width: 620px; padding: 8vh 0 40px; text-align: center; }
+
+  .app-jump {
+    align-self: stretch; margin: 0 -22px; padding: 10px 22px; box-sizing: border-box;
+    background: #171512; color: #F7F1E7; text-align: center;
+    font-size: 13px; font-weight: 600; letter-spacing: .01em;
+  }
+  .app-jump a { color: var(--gold); text-decoration: underline; text-underline-offset: 2px; margin-left: 4px; }
 
   .mark { width: 92px; height: 92px; border-radius: 23px; display: block; margin: 0 auto 24px;
           box-shadow: 0 10px 30px rgba(20,20,20,.14), 0 0 0 1px var(--line); }
@@ -136,6 +146,7 @@
 </style>
 </head>
 <body>
+  <div class="app-jump" role="status"><span>앱으로 이동 중…</span> <a href="./app/">여기서 열기</a></div>
   <div class="page">
     <img class="mark" src="logo.png" alt="Worthique W logo" width="92" height="92">
     <p class="word">WORTHIQUE</p>
