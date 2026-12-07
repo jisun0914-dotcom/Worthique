@@ -134,6 +134,15 @@
     return BRANDS.find((b) => b.name === name) || { name: name, en: name || "W", home: "", color: "#C5A46D" };
   }
 
+  /* 사진이 없을 때 쓰는 얼굴 — 보석함 실크 메달과 같은 브랜드 영문 2글자 이니셜.
+     한글 브랜드는 등록된 영문명(BVLGARI → BV)을, 알 수 없는 브랜드는 W를 씁니다. */
+  function brandMonogram(name) {
+    const info = getBrandInfo(name);
+    const src = String(info.en || name || "W").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const latin = src.replace(/[^A-Za-z]/g, "");
+    return latin.slice(0, 2).toUpperCase() || "W";
+  }
+
   // AI가 'PRADA'처럼 영문으로 읽은 브랜드를 앱의 한국어 표기('프라다')로 맞춥니다.
   function normalizeBrandName(raw) {
     const v = String(raw || "").trim();
@@ -1463,8 +1472,7 @@
   function itemThumbHtml(it) {
     const url = photoUrl(it.photo_path);
     if (url) return `<img src="${esc(url)}" alt="${esc(it.name)}"/>`;
-    const info = getBrandInfo(it.brand);
-    return `<span>${esc(String(info.en || it.brand || "W").slice(0, 2))}</span>`;
+    return `<span>${esc(brandMonogram(it.brand))}</span>`;
   }
 
   function buildItemCardHtml(it) {
@@ -2389,7 +2397,7 @@
       return `<button type="button" class="jb-piece is-photo${cut ? " is-cut" : ""}${pending}" data-open-item="${esc(it.id)}" style="${style}" aria-label="${esc(label)} 상세 보기"><img src="${esc(cut ? cut.src : url)}" alt="" loading="lazy" decoding="async" /></button>`;
     }
     const info = getBrandInfo(it.brand);
-    const mono = String(info.en || it.brand || "W").replace(/\s+/g, "").slice(0, 2).toUpperCase();
+    const mono = brandMonogram(it.brand);
     return `<button type="button" class="jb-piece is-medal" data-open-item="${esc(it.id)}" style="${style}" aria-label="${esc(label)} 상세 보기"><span class="jb-medal" aria-hidden="true"><span class="jb-medal-mono">${esc(mono)}</span></span></button>`;
   }
 
@@ -2558,7 +2566,7 @@
       const url = photoUrl(w.photo_path);
       const thumb = url
         ? `<img src="${esc(url)}" alt="${esc(w.name)}"/>`
-        : `<span>${esc(String(getBrandInfo(w.brand).en || w.brand || "W").slice(0, 2))}</span>`;
+        : `<span>${esc(brandMonogram(w.brand))}</span>`;
       const hit = findCatalogMatch(w.brand, w.name, w.spec);
       const knownPrice = w.current_price != null ? Number(w.current_price) : (hit ? Number(hit.current_price) : null);
       const knownDate = w.last_checked || (hit ? hit.checked_at : "");
@@ -2595,7 +2603,7 @@
     const bodyEl = $("wishDetailBody");
     if (!bodyEl) return;
     const url = photoUrl(w.photo_path);
-    const thumb = url ? `<img src="${esc(url)}" alt="${esc(w.name)}"/>` : `<span>${esc(String(getBrandInfo(w.brand).en || w.brand || "W").slice(0, 2))}</span>`;
+    const thumb = url ? `<img src="${esc(url)}" alt="${esc(w.name)}"/>` : `<span>${esc(brandMonogram(w.brand))}</span>`;
     const hit = findCatalogMatch(w.brand, w.name, w.spec);
     const catPrice = w.current_price != null ? Number(w.current_price) : (hit ? Number(hit.current_price) : null);
     const catDate = w.last_checked || (hit ? hit.checked_at : "");

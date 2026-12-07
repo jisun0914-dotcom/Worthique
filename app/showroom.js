@@ -9,7 +9,7 @@
  *    2. 하의 색상   (11가지) — 같은 방식
  *    3. 상의·하의 종류 — 한 줄에 나란히 놓인 두 개의 셀렉트 박스
  *    4. 코디에 담을 제품 (0~2점) — 보석함 제품, 한 줄
- *    5. 추천 스트릿 룩북 (3) — 3열 한 줄, 탭하면 크게 보기
+ *    5. 추천 스트릿 룩북 (1~3) — 3열 한 줄, 고른 색에 정말 맞는 사진만. 탭하면 크게 보기
  *    6. 🔍 구글에서 이 코디 찾아보기 — 새 탭
  *
  *  색상표 순서 — 상의 색상과 하의 색상은 같은 순서입니다(공통 색은 같은 자리).
@@ -41,7 +41,7 @@
   })();
 
   const LOOK_DIR = "samples/lookbooks/";
-  const SLOTS = 3;          // 3열 한 줄로 보여 줄 장수
+  const SLOTS = 3;          // 한 줄에 보여 줄 최대 장수 (조건에 맞는 사진이 1~2장이면 그만큼만)
   const MAX_ITEMS = 2;      // 코디에 담을 수 있는 제품 수
 
   /* ---- 무료 스트릿 룩북 100장 -------------------------------------------
@@ -1125,6 +1125,31 @@
     }).sort((a, b) => b.score - a.score || a.tie - b.tie).map((x) => x.lk);
   }
 
+  /* ------------------------------------------------------------ 보여 줄 장수
+     억지로 3장을 채우지 않습니다. 고른 상의·하의 색이 정말 맞는 사진만 1~3장.
+       · 색 둘 다 정확                 → 보여 줌
+       · 한쪽 정확 + 다른 쪽 근접 계열  → 보여 줌
+       · 둘 다 근접 계열 + 옷 종류 일치 → 보여 줌
+     하나도 없을 때만 가장 가까운 한 장을 대표로. */
+  function fitsCondition(lk, m) {
+    const topExact = lk.top.indexOf(settings.topTone) >= 0;
+    const bottomExact = lk.bottom.indexOf(settings.bottomTone) >= 0;
+    const topNear = lk.top.some((t) => nearFamily(TOP_FAMILY[t], TOP_FAMILY[settings.topTone]));
+    const bottomNear = lk.bottom.some((b) => nearFamily(BOTTOM_FAMILY[b], BOTTOM_FAMILY[settings.bottomTone]));
+    if (topExact && bottomExact) return true;
+    if (topExact && bottomNear) return true;
+    if (bottomExact && topNear) return true;
+    if (topNear && bottomNear && (m.hits.topType || m.hits.bottomType)) return true;
+    return false;
+  }
+
+  function shownLookbooks() {
+    const ranked = rankedLookbooks();
+    const fitted = ranked.filter((lk) => fitsCondition(lk, matchOf(lk)));
+    if (fitted.length) return fitted.slice(0, SLOTS);
+    return ranked.slice(0, 1);
+  }
+
   /* ==================================================== 구글 코디 검색 */
   /* 담은 제품의 구체적인 모델명(영문) + 고른 옷의 색·종류로 찾습니다. */
   function googleKeywords() {
@@ -1427,10 +1452,18 @@
     });
   }
 
-  /* 사진이 없는 제품 — 깨진 사진 대신 브랜드 첫 글자를 세리프로 올린 카드 */
+  /* 사진이 없는 제품 — 보석함 실크 메달과 같은 브랜드 영문 2글자 이니셜 */
+  function brandMonogram(it) {
+    const name = String((it && it.brand) || "").trim();
+    const brands = window.WORTHIQUE_BRANDS || [];
+    const hit = brands.find((b) => b.name === name || (b.en && b.en === name));
+    const src = String((hit && hit.en) || name || (it && it.name) || "W").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const latin = src.replace(/[^A-Za-z]/g, "");
+    return latin.slice(0, 2).toUpperCase() || "W";
+  }
+
   function noPhotoHtml(it) {
-    const ch = String(it.brand || it.name || "W").trim().charAt(0) || "W";
-    return `<span class="sr-item-mono" aria-hidden="true">${escHtml(ch.toUpperCase())}</span>`;
+    return `<span class="sr-item-mono" aria-hidden="true">${escHtml(brandMonogram(it))}</span>`;
   }
 
   function paintItems() {
@@ -1461,7 +1494,7 @@
 
   function renderGrid() {
     if (!ui.el.freeGrid) return;
-    const ranked = rankedLookbooks().slice(0, SLOTS);
+    const ranked = shownLookbooks();
     if (ui.el.freeCount) ui.el.freeCount.textContent = "(" + ranked.length + ")";
 
     if (ui.el.freeTags) {
@@ -1552,6 +1585,7 @@
         return { id: it.id, brand: it.brand, name: it.name, type: t.type, color: t.color, ko: t.ko };
       }),
       ranked: () => rankedLookbooks().map((lk) => lk.id),
+      shown: () => shownLookbooks().map((lk) => lk.id),
       matches: () => rankedLookbooks().slice(0, SLOTS).map((lk) => {
         const m = matchOf(lk);
         return { id: lk.id, score: m.score, top: m.hits.top, topType: m.hits.topType, bottom: m.hits.bottom, bottomType: m.hits.bottomType };

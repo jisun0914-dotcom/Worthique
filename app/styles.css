@@ -4,9 +4,9 @@
   --card: #FFFFFF;
   --border: #E8DFCF;
   --border-strong: #D6C7AE;
-  --text: #141414;
-  --text-sub: #5E584F;
-  --text-muted: #938B7E;
+  --text: #0F0E0C;
+  --text-sub: #4A453E;
+  --text-muted: #5C564E;
   --gold: #C5A46D;
   --gold-dark: #9E7E47;
   --gold-tint: #F6EFE2;
@@ -547,9 +547,13 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-sans);
-  font-size: 18px;
-  font-weight: 300;
+  /* 사진이 없을 때는 보석함 메달과 같은 브랜드 영문 이니셜(세리프)로 */
+  font-family: "Cormorant Garamond", "Noto Serif KR", Georgia, serif;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-indent: 0.08em;
+  text-transform: uppercase;
   color: var(--gold-dark);
   overflow: hidden;
 }
@@ -670,6 +674,8 @@ html, body {
 .form-input:focus, .form-select:focus, .form-textarea:focus {
   border-color: var(--gold-dark);
 }
+/* 입력 힌트도 보조 글씨와 같은 웜 다크 그레이로 — 흐릿하게 보이지 않게 */
+.form-input::placeholder, .form-textarea::placeholder { color: var(--text-muted); }
 
 .form-row-2 {
   display: grid;
@@ -1305,7 +1311,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 300;
-  color: #6B6255;
+  color: #514B43;
 }
 .dp-hero-hint {
   margin-top: 4px;
@@ -1965,13 +1971,27 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .sr-item.active .sr-item-photo {
   box-shadow: inset 0 0 0 1.5px var(--gold), 0 0 0 3px var(--gold-tint);
 }
-/* 사진이 없는 제품 — 깨진 사진 대신 브랜드 머리글자를 세리프로 */
+/* 사진이 없는 제품 — 보석함 실크 메달과 같은 브랜드 영문 2글자 이니셜 */
 .sr-item-mono {
-  font-family: var(--font-serif);
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--gold-dark);
-  opacity: 0.85;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    radial-gradient(62% 62% at 36% 26%, rgba(255, 252, 244, 0.62), rgba(250, 238, 214, 0.2) 58%, rgba(226, 204, 168, 0.1) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(158, 121, 66, 0.5),
+    inset 0 1px 1px rgba(255, 252, 244, 0.6);
+  font-family: "Cormorant Garamond", "Noto Serif KR", Georgia, serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-indent: 0.12em;
+  text-transform: uppercase;
+  color: #8C6B37;
+  text-shadow: 0 1px 0 rgba(255, 250, 240, 0.6);
 }
 .sr-item-no {
   position: absolute;
@@ -2386,7 +2406,7 @@ body.sr-lb-open { overflow: hidden; }
   letter-spacing: 0.28em;
   text-indent: 0.28em;
   text-transform: uppercase;
-  color: rgba(74, 60, 44, 0.56);
+  color: rgba(74, 60, 44, 0.66);
 }
 
 /* ↻ 다시 열기 */
@@ -2974,7 +2994,7 @@ body.sr-lb-open { overflow: hidden; }
   font-weight: 400;
   line-height: 1.8;
   letter-spacing: -0.01em;
-  color: rgba(62, 48, 31, 0.82);
+  color: rgba(62, 48, 31, 0.9);
   text-shadow: 0 1px 0 rgba(255, 250, 238, 0.3);
 }
 .jb-empty-btn {
