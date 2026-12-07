@@ -74,6 +74,14 @@
     return Number(n).toLocaleString("ko-KR") + "원";
   }
 
+  /* 숫자 뒤 단위(원·점·개·장)만 작고 가는 Pretendard 300 — esc()를 거친 HTML에 붙입니다.
+     예) "12,400,000원" → 12,400,000<span class="unit">원</span>
+     (% 는 상승률 숫자에 붙는 기호라 숫자와 같은 서체로 그대로 둡니다) */
+  function withUnits(html) {
+    return String(html).replace(/(\d[\d,.]*)(\s*)(원|점|개|장)(?![가-힣])/g,
+      (m, num, sp, u) => `${num}<span class="unit">${u}</span>`);
+  }
+
   function fmtSignedKRW(n) {
     if (n > 0) return "+" + n.toLocaleString("ko-KR") + "원";
     if (n < 0) return n.toLocaleString("ko-KR") + "원";
@@ -1447,11 +1455,11 @@
       const sign = diff > 0 ? "+" : "−";
       heroDiff.className = "ap-diff num";
       heroDiff.innerHTML = `<span class="ap-diff-label">취득 대비</span>` +
-        `<span class="ap-diff-value">${sign}${esc(Math.abs(diff).toLocaleString("ko-KR"))}원 · ${sign}${String(pct).replace("-", "")}%</span>`;
+        `<span class="ap-diff-value">${withUnits(`${sign}${esc(Math.abs(diff).toLocaleString("ko-KR"))}원 · ${sign}${String(pct).replace("-", "")}%`)}</span>`;
     }
 
-    $("metricPurchase").textContent = fmtKRW(totalPurchase);
-    $("metricCount").textContent = `${items.length}점`;
+    $("metricPurchase").innerHTML = withUnits(esc(fmtKRW(totalPurchase)));
+    $("metricCount").innerHTML = withUnits(`${esc(String(items.length))}점`);
 
     renderOverviewHighlights();
   }
@@ -1466,7 +1474,7 @@
     let cls = "flat";
     if (diff > 0) { cls = "up"; html = `<span class="up num">+${pct}% (${esc(fmtSignedKRW(diff))})</span>`; }
     else if (diff < 0) { cls = "down"; html = `<span class="down num">${pct}% (${esc(fmtSignedKRW(diff))})</span>`; }
-    return { diff, pct, cls, html };
+    return { diff, pct, cls, html: withUnits(html) };
   }
 
   function itemThumbHtml(it) {
@@ -1490,9 +1498,9 @@
           </div>
         </div>
         <div class="item-bottom-row">
-          <div class="item-purchase-fixed num">구매 <strong>${esc(fmtKRW(it.purchase_price))}</strong></div>
+          <div class="item-purchase-fixed num">구매 <strong>${withUnits(esc(fmtKRW(it.purchase_price)))}</strong></div>
           <div class="item-right">
-            <span class="item-price num">${esc(fmtKRW(it.current_price != null ? it.current_price : it.purchase_price))}</span>
+            <span class="item-price num">${withUnits(esc(fmtKRW(it.current_price != null ? it.current_price : it.purchase_price)))}</span>
             <span class="item-return">${ret.html}</span>
           </div>
         </div>
@@ -1548,10 +1556,10 @@
         <div class="switch-row" style="cursor:pointer;" data-filter-brand="${esc(row.brand)}" role="button" tabindex="0">
           <div>
             <strong>${esc(row.brand)}</strong>
-            <span class="card-sub" style="margin-left:6px;">${row.count}점</span>
+            <span class="card-sub" style="margin-left:6px;">${withUnits(`${row.count}점`)}</span>
           </div>
           <div style="text-align:right;">
-            <div class="num" style="font-size:14px; font-weight:300;">${esc(fmtKRW(row.current))}</div>
+            <div class="num" style="font-size:14px;">${withUnits(esc(fmtKRW(row.current)))}</div>
             <div style="font-size:12px; font-weight:300;">${pctHtml}</div>
           </div>
         </div>
@@ -2955,7 +2963,7 @@
     }
 
     const countEl = $("vaultCountText");
-    if (countEl) countEl.textContent = `보유 제품 ${filtered.length}점`;
+    if (countEl) countEl.innerHTML = withUnits(`보유 제품 ${esc(String(filtered.length))}점`);
     const wrap = $("vaultList");
     const box = $("jewelBox");
     const scene = $("jewelBoxScene");
@@ -3023,7 +3031,7 @@
       const knownPrice = w.current_price != null ? Number(w.current_price) : (hit ? Number(hit.current_price) : null);
       const knownDate = w.last_checked || (hit ? hit.checked_at : "");
       const priceLine = knownPrice
-        ? `<div class="wish-price num">현재 정가 ${esc(fmtKRW(knownPrice))}${knownDate ? ` <span class="card-sub">· ${esc(formatDate(knownDate))} 확인</span>` : ""}</div>`
+        ? `<div class="wish-price num">현재 정가 ${withUnits(esc(fmtKRW(knownPrice)))}${knownDate ? ` <span class="card-sub">· ${esc(formatDate(knownDate))} 확인</span>` : ""}</div>`
         : `<button class="wish-price wish-price-miss" type="button" data-open-wish="${esc(w.id)}">정가 확인하기 ›</button>`;
       return `
         <div class="card wish-card" data-open-wish="${esc(w.id)}">
@@ -3078,7 +3086,7 @@
 
       <div class="detail-meta">
         <div class="detail-meta-line">
-          <span>현재 정가: <strong class="num">${catPrice ? esc(fmtKRW(catPrice)) : "미확인"}</strong>${catDate ? ` <span class="card-sub">(${esc(formatDate(catDate))} 확인)</span>` : ""}</span>
+          <span>현재 정가: <strong class="num">${catPrice ? withUnits(esc(fmtKRW(catPrice))) : "미확인"}</strong>${catDate ? ` <span class="card-sub">(${esc(formatDate(catDate))} 확인)</span>` : ""}</span>
           <a class="source-link detail-mall-link" href="${esc(officialMallUrl(w))}" target="_blank" rel="noopener">공식몰 확인 ↗</a>
         </div>
       </div>
@@ -3197,14 +3205,14 @@
           ${it.spec ? `<div>스펙: <strong>${esc(it.spec)}</strong></div>` : ""}
           <div>구매일: <strong class="num">${esc(formatDate(it.purchase_date))}</strong></div>
           ${it.purchase_place ? `<div>구매처: <strong>${esc(it.purchase_place)}</strong></div>` : ""}
-          <div>구매가격: <strong class="num">${esc(fmtKRW(it.purchase_price))}</strong></div>
-          <div>현재 정가: <strong class="num">${it.current_price != null ? esc(fmtKRW(it.current_price)) : "미확인"}</strong></div>
+          <div>구매가격: <strong class="num">${withUnits(esc(fmtKRW(it.purchase_price)))}</strong></div>
+          <div>현재 정가: <strong class="num">${it.current_price != null ? withUnits(esc(fmtKRW(it.current_price))) : "미확인"}</strong></div>
           ${it.memo ? `<div>메모: <strong>${esc(String(it.memo).replace(/#/g, "").trim())}</strong></div>` : ""}
         </div>
       </div>
 
       <div class="hero-diff ${ret.cls}-pill num" style="margin-bottom:14px;">
-        ${ret.diff == null ? "정가를 확인하면 상승률이 표시됩니다" : (ret.diff > 0 ? `▲ ${esc(fmtSignedKRW(ret.diff))} (+${ret.pct}%)` : (ret.diff < 0 ? `▼ ${esc(fmtSignedKRW(ret.diff))} (${ret.pct}%)` : "구매가와 동일"))}
+        ${ret.diff == null ? "정가를 확인하면 상승률이 표시됩니다" : withUnits(ret.diff > 0 ? `▲ ${esc(fmtSignedKRW(ret.diff))} (+${ret.pct}%)` : (ret.diff < 0 ? `▼ ${esc(fmtSignedKRW(ret.diff))} (${ret.pct}%)` : "구매가와 동일"))}
       </div>
 
       <div class="detail-meta">
@@ -4195,7 +4203,7 @@
           <span class="psi-name">${esc(it.name)}</span>
           <span class="psi-spec">${esc(it.brand)} · ${esc(it.spec)}</span>
         </span>
-        <span class="psi-price num">${Number(it.current_price).toLocaleString("ko-KR")}원</span>
+        <span class="psi-price num">${withUnits(`${Number(it.current_price).toLocaleString("ko-KR")}원`)}</span>
       </div>
     `).join("");
     listEl.classList.add("open");

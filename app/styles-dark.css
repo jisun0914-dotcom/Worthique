@@ -173,7 +173,7 @@ html.theme-dark .hero-value {
 html.theme-dark .hero-value .hero-won {
   font-family: var(--font-sans);
   font-size: 0.66em;
-  font-weight: 400;
+  font-weight: 300;
   font-variant-numeric: normal;
   letter-spacing: -0.01em;
   margin-left: 0.28em;
@@ -1285,8 +1285,12 @@ html.theme-dark .ap-divider {
 html.theme-dark .ap-metrics .metric-label { color: var(--text-muted); }
 html.theme-dark .ap-metrics .metric-val { color: var(--text); }
 
-/* 한글은 얇은 고딕 300~400 — 다크 테마에서도 같은 규칙 */
-html.theme-dark .item-name,
+/* 한글은 얇은 고딕 300~400 — 다크 테마에서도 같은 규칙 (제품명은 300) */
+html.theme-dark .item-name {
+  font-family: var(--font-sans);
+  font-weight: 300;
+  color: var(--text);
+}
 html.theme-dark .sr-sec-title,
 html.theme-dark .photo-ai-title,
 html.theme-dark .theme-name {
@@ -1328,21 +1332,30 @@ html.theme-dark .jb-empty-btn {
 }
 
 /* ============================================================================
-   럭셔리 패션 하우스 에디토리얼 타이포그래피 — 다크도 같은 체계
-   (아이보리와 같은 Bodoni Moda 금액 · Cormorant 숫자 · Pretendard 한글 400)
+   숫자 서체 통일 — 다크도 같은 체계 (2026-12-07)
+   (아이보리와 같은 Cormorant Garamond Medium 숫자 · 단위 Pretendard 300 · 한글 제품명 300)
    ========================================================================== */
 html.theme-dark .num,
 html.theme-dark .hero-diff,
+html.theme-dark .hero-amount,
+html.theme-dark .hero-total,
+html.theme-dark .hero-value,
+html.theme-dark .ap-value,
 html.theme-dark .ap-diff,
 html.theme-dark .ap-diff-value,
 html.theme-dark .ap-metrics .metric-val,
 html.theme-dark .metric-val,
 html.theme-dark .item-price,
 html.theme-dark .item-return,
+html.theme-dark .item-return .up,
+html.theme-dark .item-return .down,
+html.theme-dark .item-return .flat,
+html.theme-dark .item-purchase-fixed strong,
 html.theme-dark .wish-price,
 html.theme-dark .sr-item-no,
 html.theme-dark #srCount,
 html.theme-dark #srFreeCount,
+html.theme-dark #footerPriceSum,
 html.theme-dark .dp-hero-date,
 html.theme-dark .dp-day,
 html.theme-dark .dp-year,
@@ -1359,18 +1372,36 @@ html.theme-dark .ap-value.num,
 html.theme-dark .ap-value,
 html.theme-dark .hero-value.num,
 html.theme-dark .hero-value {
-  font-family: var(--font-display);
+  font-family: var(--font-num);
   font-weight: 500;
   font-variant-numeric: lining-nums;
   letter-spacing: 0;
   font-feature-settings: "lnum" 1;
+}
+
+html.theme-dark .unit,
+html.theme-dark .hero-won {
+  font-family: var(--font-sans);
+  font-size: 0.66em;
+  font-weight: 300;
+  font-variant-numeric: normal;
+  font-feature-settings: normal;
+  letter-spacing: -0.01em;
+}
+
+html.theme-dark .item-name,
+html.theme-dark .sr-item-name,
+html.theme-dark .psi-name {
+  font-weight: 300;
+  color: var(--text);
 }
 html.theme-dark .ap-value .hero-won,
 html.theme-dark .ap-value.num .hero-won,
 html.theme-dark .hero-value .hero-won,
 html.theme-dark .hero-value.num .hero-won {
   font-family: var(--font-sans);
-  font-weight: 400;
+  font-size: 0.66em;
+  font-weight: 300;
   font-variant-numeric: normal;
   font-feature-settings: normal;
   letter-spacing: -0.01em;

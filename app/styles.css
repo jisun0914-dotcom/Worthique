@@ -22,8 +22,8 @@
   --font-serif: "Cormorant Garamond", "Noto Serif KR", "Noto Serif CJK KR", "Hahmlet", Georgia, serif;
   /* 숫자용 — Cormorant Garamond Medium, 한글은 Pretendard로 자연스럽게 */
   --font-num: "Cormorant Garamond", "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
-  /* 메인 자산 금액용 — Bodoni Moda Medium */
-  --font-display: "Bodoni Moda", "Cormorant Garamond", "Noto Serif KR", Georgia, serif;
+  /* 메인 자산 금액도 같은 숫자 서체 — 중요도는 크기로만 */
+  --font-display: var(--font-num);
   --nav-h: 66px;
 }
 
@@ -69,14 +69,7 @@
   font-style: normal;
   font-display: swap;
 }
-/* 메인 자산 금액 — Bodoni Moda Medium (에디토리얼 패션 하우스 숫자) */
-@font-face {
-  font-family: "Bodoni Moda";
-  src: url("fonts/BodoniModa-500.woff2") format("woff2");
-  font-weight: 400 600;
-  font-style: normal;
-  font-display: swap;
-}
+/* (Bodoni Moda 는 더 이상 쓰지 않습니다 — 모든 숫자는 Cormorant Garamond Medium 하나로) */
 
 * {
   box-sizing: border-box;
@@ -384,12 +377,13 @@ html, body {
   letter-spacing: -0.02em;
 }
 
-/* 화폐 단위는 한 단계 작게 — 숫자는 골격하게, '원'은 잔잔하게 (두 테마 공통) */
+/* 화폐 단위는 한 단계 작게·가늘게 — 숫자는 골격하게, '원'은 잔잔하게 (두 테마 공통) */
 .hero-won {
   font-family: var(--font-sans);
   font-size: 0.66em;
-  font-weight: 400;
+  font-weight: 300;
   font-variant-numeric: normal;
+  font-feature-settings: normal;
   letter-spacing: -0.01em;
   margin-left: 0.28em;
   vertical-align: 0.06em;
@@ -2926,9 +2920,11 @@ body.sr-lb-open { overflow: hidden; }
   color: var(--text);
 }
 .ap-value .hero-won {
-  font-family: inherit;
-  font-size: 0.44em;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: 0.66em;
+  font-weight: 300;
+  font-variant-numeric: normal;
+  font-feature-settings: normal;
   letter-spacing: -0.01em;
   margin-left: 0.2em;
   vertical-align: 0.22em;
@@ -3170,23 +3166,31 @@ body.sr-lb-open { overflow: hidden; }
 .jb-empty-btn:active { transform: scale(0.97); }
 
 /* ============================================================================
-   럭셔리 패션 하우스 에디토리얼 타이포그래피 (지선님 지시, 2026-12-07)
-   · 한글 전체 — Pretendard Regular(400), 자간 -0.01em (얇은 300·넓은 자간 대신 또렷하게)
-   · 메인 자산 금액 — Bodoni Moda Medium(500), `원` 단위는 Pretendard Regular(400)
-   · 그 밖의 숫자 — Cormorant Garamond Medium(500) + lining numerals로 높이 가지런히
-   · 영문 타이틀 — Cormorant Garamond 세리프 그대로
+   숫자 서체 통일 (지선님 지시, 2026-12-07)
+   · 모든 숫자 — Cormorant Garamond Medium(500) + lining numerals 한 가지로
+     (메인 자산 금액·총 구매금액·현재가·상승률·보유 수량·리스트 가격 …)
+   · 중요도는 오직 크기로만 구분 — 별도 디스플레이 서체(Bodoni Moda)는 쓰지 않음
+   · `원`·`점`·`%` 단위 — 숫자보다 작고 가늘게 Pretendard Light(300)
+   · 한글 제품명 — 한 단계 가볍게(300) 다만 글자색은 --text 그대로 두어 또렷하게
    ========================================================================== */
 
-/* 2) 그 밖의 숫자 — Cormorant Garamond Medium */
+/* 1) 모든 숫자 — Cormorant Garamond Medium 하나 */
 .num,
 .hero-diff,
 .hero-amount,
+.hero-total,
+.hero-value,
+.ap-value,
 .ap-diff,
 .ap-diff-value,
 .ap-metrics .metric-val,
 .metric-val,
 .item-price,
 .item-return,
+.item-return .up,
+.item-return .down,
+.item-return .flat,
+.item-purchase-fixed strong,
 .wish-price,
 .sr-item-no,
 #srCount,
@@ -3204,24 +3208,45 @@ body.sr-lb-open { overflow: hidden; }
   letter-spacing: 0;
 }
 
-/* 1) 메인 자산 금액 — Bodoni Moda Medium (`num` 클래스가 붙어 있어도 Bodoni가 이깁니다) */
+/* 메인 자산 금액 — 같은 서체, 크기로만 가장 크게 */
 .ap-value.num,
 .ap-value,
 .hero-value.num,
 .hero-value {
-  font-family: var(--font-display);
+  font-family: var(--font-num);
   font-weight: 500;
   font-variant-numeric: lining-nums;
-  letter-spacing: 0;
   font-feature-settings: "lnum" 1;
+  letter-spacing: 0;
 }
+
+/* 2) 단위 — 원·점·%·개·장은 숫자보다 작고 가는 Pretendard 300 */
+.unit,
+.hero-won,
 .ap-value .hero-won,
 .ap-value.num .hero-won,
 .hero-value .hero-won,
 .hero-value.num .hero-won {
   font-family: var(--font-sans);
-  font-weight: 400;
+  font-size: 0.66em;
+  font-weight: 300;
   font-variant-numeric: normal;
   font-feature-settings: normal;
   letter-spacing: -0.01em;
+}
+.ap-value .hero-won,
+.ap-value.num .hero-won,
+.hero-value .hero-won,
+.hero-value.num .hero-won {
+  margin-left: 0.2em;
+  vertical-align: 0.22em;
+  color: var(--gold-dark);
+}
+
+/* 3) 한글 제품명 — 400 → 300, 대신 글자색은 본문(--text)을 그대로 */
+.item-name,
+.sr-item-name,
+.psi-name {
+  font-weight: 300;
+  color: var(--text);
 }
