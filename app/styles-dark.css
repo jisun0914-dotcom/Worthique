@@ -1113,30 +1113,44 @@ html.theme-dark .sr-pin:hover { border-color: var(--gold); }
 html.theme-dark .sr-pin-ext { color: var(--gold); }
 
 /* ============================================================================
-   럭셔리 벨벳 보석함 트레이 — 다크 럭셔리 (2026-12-07)
+   럭셔리 벨벳 보석함 — 다크 럭셔리 (2026-12-07 · 뚜껑 오픈)
    ========================================================================== */
 html.theme-dark .jb-case {
   background:
-    radial-gradient(130% 100% at 18% -10%, rgba(212, 181, 129, 0.10) 0%, rgba(212, 181, 129, 0) 55%),
-    linear-gradient(165deg, #1D1A1D 0%, #131114 55%, #09090B 100%);
-  border-color: rgba(212, 181, 129, 0.28);
+    radial-gradient(130% 100% at 18% -10%, rgba(212, 181, 129, 0.1) 0%, rgba(212, 181, 129, 0) 55%),
+    linear-gradient(165deg, #201C20 0%, #141216 55%, #0A090C 100%);
+  border-color: rgba(212, 181, 129, 0.26);
   box-shadow:
-    0 24px 42px -26px #000,
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.6);
+    0 26px 44px -26px #000,
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.65);
 }
 html.theme-dark .jb-case::before { border-color: rgba(212, 181, 129, 0.2); }
-html.theme-dark .jb-crest-mark { color: var(--gold); opacity: 0.8; }
-html.theme-dark .jb-crest-orn {
-  background: linear-gradient(90deg, rgba(212, 181, 129, 0), rgba(212, 181, 129, 0.45));
+
+html.theme-dark .jb-hinge-line {
+  background: linear-gradient(90deg, rgba(212, 181, 129, 0), rgba(212, 181, 129, 0.4));
+}
+html.theme-dark .jb-hinge-bar {
+  background: linear-gradient(180deg, #F0DCAE 0%, #B08F55 40%, #6E5630 66%, #DCC695 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 240, 210, 0.4),
+    0 1px 3px #000;
 }
 
 html.theme-dark .jb-well {
-  background: radial-gradient(120% 80% at 30% 0%, #211D1A 0%, #151317 58%, #0B0A0D 100%);
+  background: radial-gradient(120% 80% at 30% 0%, #221E1B 0%, #151317 58%, #0A090C 100%);
   box-shadow:
-    inset 0 3px 10px rgba(0, 0, 0, 0.72),
+    inset 0 6px 14px rgba(0, 0, 0, 0.8),
+    inset 0 -3px 9px rgba(0, 0, 0, 0.5),
     inset 0 -1px 0 rgba(212, 181, 129, 0.08),
     0 1px 0 rgba(255, 255, 255, 0.04);
+}
+html.theme-dark .jb-velvet {
+  background:
+    radial-gradient(100% 58% at 50% 0%, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0) 66%),
+    radial-gradient(130% 80% at 50% 118%, rgba(212, 181, 129, 0.1), rgba(212, 181, 129, 0) 62%);
+  box-shadow: inset 0 0 0 1px rgba(212, 181, 129, 0.16);
 }
 
 html.theme-dark .jb-tray {
@@ -1145,25 +1159,35 @@ html.theme-dark .jb-tray {
 }
 
 html.theme-dark .jb-cell {
-  background: radial-gradient(120% 100% at 50% 0%, #1E1A1D 0%, #141216 58%, #0E0D10 100%);
+  background:
+    radial-gradient(120% 100% at 50% -10%, rgba(212, 181, 129, 0.1), rgba(212, 181, 129, 0) 52%),
+    radial-gradient(140% 110% at 50% 120%, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0) 58%),
+    linear-gradient(180deg, #201C20 0%, #141216 58%, #0E0D10 100%);
   box-shadow:
-    inset 0 2px 6px rgba(0, 0, 0, 0.66),
-    inset 0 -1px 0 rgba(212, 181, 129, 0.08);
+    inset 0 6px 12px -6px rgba(0, 0, 0, 0.8),
+    inset 0 -6px 10px -7px rgba(212, 181, 129, 0.14),
+    inset 0 0 0 1px rgba(212, 181, 129, 0.1);
 }
 html.theme-dark .jb-cell.is-photo { background: #121114; }
 html.theme-dark .jb-cell.is-photo::before {
-  background: linear-gradient(160deg, rgba(255, 238, 208, 0.06) 0%, rgba(0, 0, 0, 0.3) 100%);
+  background:
+    linear-gradient(160deg, rgba(255, 238, 208, 0.06) 0%, rgba(0, 0, 0, 0.3) 100%),
+    radial-gradient(90% 60% at 50% -8%, rgba(255, 235, 200, 0.1), rgba(255, 235, 200, 0) 62%);
 }
 html.theme-dark .jb-cell.is-photo::after {
   box-shadow:
-    inset 0 0 0 1px rgba(212, 181, 129, 0.35),
+    inset 0 0 0 1px rgba(212, 181, 129, 0.32),
     inset 0 -22px 26px -18px rgba(0, 0, 0, 0.6);
 }
 
 html.theme-dark .jb-cell.is-void {
   background:
-    radial-gradient(90% 70% at 50% 16%, rgba(212, 181, 129, 0.10), rgba(212, 181, 129, 0) 62%),
-    linear-gradient(160deg, #1B1719 0%, #121116 55%, #0D0C0F 100%);
+    radial-gradient(90% 70% at 50% 16%, rgba(212, 181, 129, 0.12), rgba(212, 181, 129, 0) 62%),
+    linear-gradient(160deg, #1C181B 0%, #121116 55%, #0C0B0E 100%);
+  box-shadow:
+    inset 0 7px 14px -6px rgba(0, 0, 0, 0.8),
+    inset 0 -6px 10px -7px rgba(212, 181, 129, 0.1),
+    inset 0 0 0 1px rgba(212, 181, 129, 0.08);
 }
 html.theme-dark .jb-gem { color: var(--gold); opacity: 0.34; }
 html.theme-dark .jb-initial {
@@ -1172,24 +1196,84 @@ html.theme-dark .jb-initial {
 }
 
 html.theme-dark .jb-cell.is-blank {
-  background: linear-gradient(160deg, #1A171A 0%, #100F12 100%);
-  box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.6);
+  background: linear-gradient(160deg, #1B171A 0%, #100F12 100%);
+  box-shadow:
+    inset 0 5px 10px -6px rgba(0, 0, 0, 0.7),
+    inset 0 0 0 1px rgba(212, 181, 129, 0.06);
 }
 
 html.theme-dark .jb-grain { opacity: 0.22; mix-blend-mode: overlay; }
 
-html.theme-dark .jb-cover {
-  background: radial-gradient(120% 90% at 50% -20%, #2A241C 0%, #19151B 58%, #0C0B0E 100%);
+/* 뚜껑 — 겉면(검정 래커) 과 안감(벨벳) */
+html.theme-dark .jb-lid-face--out {
+  background: radial-gradient(120% 90% at 26% -10%, #2C2429 0%, #17141A 58%, #0A090C 100%);
   box-shadow:
-    inset 0 0 0 1px rgba(212, 181, 129, 0.3),
-    inset 0 -1px 0 rgba(212, 181, 129, 0.3);
+    inset 0 0 0 1px rgba(212, 181, 129, 0.34),
+    inset 0 -14px 22px -18px #000;
 }
-html.theme-dark .jb-cover::after { border-color: rgba(212, 181, 129, 0.2); }
-html.theme-dark .jb-cover-mark { color: rgba(212, 181, 129, 0.6); }
-html.theme-dark .jb-plate-text { color: rgba(212, 181, 129, 0.58); }
-html.theme-dark .jb-plate-line {
-  background: linear-gradient(90deg, rgba(212, 181, 129, 0), rgba(212, 181, 129, 0.4));
+html.theme-dark .jb-out-frame {
+  border-color: rgba(212, 181, 129, 0.42);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5);
 }
+html.theme-dark .jb-out-mono {
+  color: rgba(212, 181, 129, 0.55);
+  text-shadow: 0 1px 2px #000;
+}
+html.theme-dark .jb-clasp {
+  background: linear-gradient(180deg, #F0DCAE 0%, #B08F55 34%, #6E5630 64%, #E0C994 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 210, 0.5),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.4),
+    0 2px 5px #000;
+}
+html.theme-dark .jb-clasp-w { color: rgba(20, 16, 12, 0.7); text-shadow: 0 1px 0 rgba(255, 235, 205, 0.25); }
+
+html.theme-dark .jb-lid-face--in {
+  background: linear-gradient(180deg, #241E22 0%, #17141A 55%, #0B0A0D 100%);
+  box-shadow: inset 0 0 0 1px rgba(212, 181, 129, 0.3);
+}
+html.theme-dark .jb-in-velvet {
+  background:
+    radial-gradient(90% 60% at 50% 108%, rgba(212, 181, 129, 0.1), rgba(212, 181, 129, 0) 62%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='0.35'/></svg>");
+  background-size: auto, 140px 140px;
+  opacity: 0.5;
+  mix-blend-mode: overlay;
+}
+html.theme-dark .jb-in-frame { border-color: rgba(212, 181, 129, 0.3); }
+html.theme-dark .jb-in-crest { color: rgba(212, 181, 129, 0.8); text-shadow: 0 1px 2px #000; }
+html.theme-dark .jb-in-sub { color: rgba(212, 181, 129, 0.46); }
+html.theme-dark .jb-in-shade {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0) 46%);
+}
+
+/* 앞벽 · 잠금쇠 */
+html.theme-dark .jb-front {
+  background: linear-gradient(180deg, #221E22 0%, #121014 60%, #09080B 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(212, 181, 129, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.7);
+}
+html.theme-dark .jb-front-line {
+  background: linear-gradient(90deg, rgba(212, 181, 129, 0), rgba(212, 181, 129, 0.3), rgba(212, 181, 129, 0));
+}
+html.theme-dark .jb-lock {
+  background: linear-gradient(180deg, #F0DCAE 0%, #B08F55 42%, #6E5630 68%, #E0C994 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 210, 0.45),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.45),
+    0 1px 3px #000;
+}
+html.theme-dark .jb-lock::after { background: rgba(10, 8, 6, 0.6); }
+
+html.theme-dark .jb-reopen {
+  color: rgba(226, 201, 158, 0.9);
+  background: rgba(30, 26, 30, 0.7);
+  box-shadow:
+    inset 0 0 0 1px rgba(212, 181, 129, 0.28),
+    0 1px 3px #000;
+}
+html.theme-dark .jb-reopen:active { background: rgba(52, 45, 40, 0.9); }
 
 html.theme-dark .view-toggle {
   background: #141417;

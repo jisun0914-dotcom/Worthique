@@ -1877,85 +1877,115 @@ body.sr-lb-open { overflow: hidden; }
 #tab-showroom { padding-bottom: 12px; }
 
 /* ============================================================================
-   럭셔리 벨벳 보석함 트레이 — 2026-12-07
-   첫 화면의 주인공. 칸에는 사진만 담고, 사진이 없는 제품은 벨벳에 브랜드
-   모노그램과 보석을 각인한 칸으로 채웁니다. (아이보리 기본값)
+   럭셔리 벨벳 보석함 — 2026-12-07 (진짜 뚜껑 오픈 · 3D)
+   뒤쪽 금장 힌지를 축으로 뚜껑이 젖혀 열립니다. 닫힘 rotateX(180deg),
+   열림 rotateX(72deg) — 90°에서 겉가죽과 안감이 바뀌므로 이음새가 없습니다.
    ========================================================================== */
 .jewel-box {
   margin: 2px 0 12px;
-  perspective: 900px;
+  --jb-open-angle: 102deg;
 }
 
+.jb-stage { position: relative; }
+
+/* 상자 몸체 — 두툼한 가죽 프레임 + 앞벽 두께 */
 .jb-case {
   position: relative;
-  padding: 10px 12px 11px;
-  border-radius: 18px;
+  margin-top: var(--jb-open-h, 92px);
+  padding: 13px 12px 0;
+  border-radius: 20px;
+  perspective: 5200px;
+  perspective-origin: 50% 0%;
   background:
     radial-gradient(130% 100% at 18% -10%, #FFFCF6 0%, rgba(255, 252, 246, 0) 55%),
-    linear-gradient(165deg, #FCF7EE 0%, #F5ECDE 46%, #EDE1CD 100%);
-  border: 1px solid rgba(158, 126, 71, 0.36);
+    linear-gradient(165deg, #FCF7EE 0%, #F5ECDE 46%, #EADCC6 100%);
+  border: 1px solid rgba(158, 126, 71, 0.38);
   box-shadow:
-    0 20px 34px -24px rgba(120, 88, 38, 0.55),
+    0 24px 38px -26px rgba(120, 88, 38, 0.6),
     inset 0 2px 0 rgba(255, 255, 255, 0.55),
-    inset 0 -1px 0 rgba(158, 126, 71, 0.18);
+    inset 0 -1px 0 rgba(158, 126, 71, 0.16);
 }
 
 /* 안쪽 금장 라인 */
 .jb-case::before {
   content: "";
   position: absolute;
-  inset: 4px;
-  border-radius: 14px;
-  border: 1px solid rgba(197, 164, 109, 0.4);
+  inset: 5px;
+  border-radius: 16px;
+  border: 1px solid rgba(197, 164, 109, 0.42);
   pointer-events: none;
+  z-index: 1;
 }
 
-.jb-crest {
+/* 뒤쪽 힌지 — 금장 배럴 두 개와 가는 선 */
+.jb-hinge {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  padding: 1px 0 8px;
+  gap: 8px;
+  height: 12px;
+  margin: 0 10px 7px;
 }
 
-.jb-crest-mark {
-  font-family: var(--font-serif);
-  font-size: 15px;
-  letter-spacing: 0.05em;
-  color: var(--gold-dark);
-  opacity: 0.85;
-}
-
-.jb-crest-orn {
-  width: 24px;
+.jb-hinge-line {
+  flex: 1;
   height: 1px;
   background: linear-gradient(90deg, rgba(158, 126, 71, 0), rgba(158, 126, 71, 0.5));
 }
-.jb-crest-orn:last-child { transform: scaleX(-1); }
+.jb-hinge-line:last-child { transform: scaleX(-1); }
 
-/* 벨벳이 깔린 트레이 */
+.jb-hinge-bar {
+  width: 26px;
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #F5E5C2 0%, #CBA76C 38%, #9E7E47 64%, #E9D5AA 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(120, 88, 38, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 1px 2px rgba(94, 66, 28, 0.3);
+}
+
+/* 안쪽 벨벳 턱 */
 .jb-well {
   position: relative;
   padding: 6px;
-  border-radius: 10px;
-  perspective: 700px;
-  background: radial-gradient(120% 80% at 30% 0%, #F7F0E4 0%, #EFE4D2 55%, #E7D9C4 100%);
+  border-radius: 11px 11px 7px 7px;
+  background: radial-gradient(120% 80% at 30% 0%, #F8F1E5 0%, #EFE3D0 55%, #E6D7C0 100%);
   box-shadow:
-    inset 0 3px 9px rgba(94, 66, 28, 0.18),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 6px 13px rgba(94, 66, 28, 0.22),
+    inset 0 -3px 8px rgba(94, 66, 28, 0.1),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.45),
     0 1px 0 rgba(255, 255, 255, 0.6);
   overflow: hidden;
 }
 
+.jb-velvet {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    radial-gradient(100% 58% at 50% 0%, rgba(90, 62, 26, 0.2), rgba(90, 62, 26, 0) 66%),
+    radial-gradient(130% 80% at 50% 118%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 62%);
+  box-shadow: inset 0 0 0 1px rgba(158, 126, 71, 0.2);
+}
+
+/* 벨벳 칸 — 푹신한 쿠션 홈 + 얇은 샴페인 골드 칸막이 */
 .jb-tray {
   position: relative;
+  z-index: 0;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 2px;
-  padding: 2px;
-  border-radius: 7px;
-  background: linear-gradient(135deg, #DCC49B 0%, #F5EBD6 28%, #D2B98E 62%, #F0E4CA 100%);
-  box-shadow: 0 0 0 1px rgba(120, 88, 38, 0.18);
+  gap: 3px;
+  padding: 3px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #D8BE92 0%, #F7EEDA 26%, #C9AE80 60%, #F0E4CA 100%);
+  box-shadow:
+    0 0 0 1px rgba(120, 88, 38, 0.22),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
 
 .jb-cell {
@@ -1970,15 +2000,19 @@ body.sr-lb-open { overflow: hidden; }
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 6px;
   overflow: hidden;
   font: inherit;
   color: inherit;
   cursor: pointer;
-  background: linear-gradient(180deg, #F5EDDF 0%, #EEE3D1 100%);
+  background:
+    radial-gradient(120% 86% at 50% -14%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 54%),
+    radial-gradient(140% 110% at 50% 120%, rgba(120, 88, 38, 0.16), rgba(120, 88, 38, 0) 58%),
+    linear-gradient(180deg, #F7F0E4 0%, #EBDFCB 100%);
   box-shadow:
-    inset 0 3px 8px rgba(94, 66, 28, 0.2),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.5);
+    inset 0 6px 12px -6px rgba(94, 66, 28, 0.32),
+    inset 0 -7px 11px -7px rgba(255, 255, 255, 0.75),
+    inset 0 0 0 1px rgba(197, 164, 109, 0.2);
   opacity: 0;
 }
 
@@ -1999,7 +2033,9 @@ body.sr-lb-open { overflow: hidden; }
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(160deg, rgba(250, 243, 228, 0.14) 0%, rgba(70, 50, 22, 0.1) 100%);
+  background:
+    linear-gradient(160deg, rgba(250, 243, 228, 0.16) 0%, rgba(70, 50, 22, 0.08) 100%),
+    radial-gradient(90% 60% at 50% -8%, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0) 62%);
 }
 
 .jb-cell.is-photo::after {
@@ -2008,17 +2044,21 @@ body.sr-lb-open { overflow: hidden; }
   inset: 0;
   pointer-events: none;
   box-shadow:
-    inset 0 0 0 1px rgba(197, 164, 109, 0.4),
+    inset 0 0 0 1px rgba(197, 164, 109, 0.42),
     inset 0 -22px 26px -18px rgba(60, 40, 15, 0.35);
 }
 
 .jb-cell.is-photo:active img { transform: scale(1.05); }
 
 .jb-cell.is-void {
-  background: linear-gradient(180deg, #F0E7D7 0%, #E8DBC7 100%);
+  background:
+    radial-gradient(120% 86% at 50% -14%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 52%),
+    radial-gradient(140% 110% at 50% 120%, rgba(120, 88, 38, 0.2), rgba(120, 88, 38, 0) 58%),
+    linear-gradient(180deg, #F2E9DA 0%, #E7DAC5 100%);
   box-shadow:
-    inset 0 4px 11px rgba(94, 66, 28, 0.26),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.32);
+    inset 0 7px 14px -6px rgba(94, 66, 28, 0.38),
+    inset 0 -7px 11px -7px rgba(255, 255, 255, 0.6),
+    inset 0 0 0 1px rgba(197, 164, 109, 0.16);
 }
 
 .jb-mark {
@@ -2055,14 +2095,19 @@ body.sr-lb-open { overflow: hidden; }
   line-height: 1;
   letter-spacing: 0.06em;
   text-indent: 0.06em;
-  color: rgba(110, 82, 42, 0.4);
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+  color: rgba(110, 82, 42, 0.42);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 .jb-cell.is-blank {
   cursor: default;
-  background: linear-gradient(180deg, #F2EADC 0%, #EADECD 100%);
-  box-shadow: inset 0 3px 7px rgba(94, 66, 28, 0.14);
+  background:
+    radial-gradient(120% 86% at 50% -14%, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0) 52%),
+    linear-gradient(180deg, #F4ECDE 0%, #E9DDC9 100%);
+  box-shadow:
+    inset 0 6px 12px -7px rgba(94, 66, 28, 0.3),
+    inset 0 -7px 11px -7px rgba(255, 255, 255, 0.6),
+    inset 0 0 0 1px rgba(197, 164, 109, 0.14);
 }
 
 .jb-cell:focus-visible {
@@ -2074,117 +2119,349 @@ body.sr-lb-open { overflow: hidden; }
 .jb-grain {
   position: absolute;
   inset: 0;
+  z-index: 2;
   pointer-events: none;
+  border-radius: inherit;
   opacity: 0.2;
   mix-blend-mode: soft-light;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='0.55'/></svg>");
   background-size: 140px 140px;
 }
 
-/* 뚜껑이 열리며 지나가는 샴페인 골드 쉬머 */
+/* 뚜껑이 열리며 상자 안을 가로지르는 샴페인 골드 스포트라이트 */
+.jb-spot {
+  position: absolute;
+  inset: -12% -8%;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(50% 62% at 50% -8%, rgba(255, 246, 222, 0.8), rgba(255, 246, 222, 0) 68%),
+    radial-gradient(22% 54% at 50% -2%, rgba(255, 250, 236, 0.55), rgba(255, 250, 236, 0) 72%);
+}
+
+/* 지나가는 샴페인 골드 쉬머 */
 .jb-sheen {
   position: absolute;
   inset: -45% -12%;
+  z-index: 3;
   pointer-events: none;
   opacity: 0;
   mix-blend-mode: screen;
   background: linear-gradient(
     105deg,
     rgba(255, 248, 230, 0) 38%,
-    rgba(255, 250, 236, 0.75) 50%,
+    rgba(255, 250, 236, 0.72) 50%,
     rgba(255, 248, 230, 0) 62%
   );
 }
 
-/* 덮개 — 살짝 열리듯 위로 젖혀집니다 */
-.jb-cover {
+/* ---------------------------------------------------------------- 뚜껑 */
+.jb-lid {
+  position: absolute;
+  left: var(--jb-lid-x, 13px);
+  top: 0;
+  width: var(--jb-lid-w, 320px);
+  height: var(--jb-lid-h, 360px);
+  z-index: 4;
+  transform-origin: 50% 0%;
+  transform-style: preserve-3d;
+  transform: rotateX(0deg);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.jb-lid-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.jb-lid-face--in { transform: rotateX(180deg); }
+
+/* 겉면 — 닫혀 있을 때 보이는 벨벳 뚜껑 */
+.jb-lid-face--out {
+  background: radial-gradient(120% 90% at 26% -10%, #FDF9F0 0%, #F3E9D6 58%, #E2D0B3 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(158, 126, 71, 0.5),
+    inset 0 -18px 26px -20px rgba(94, 66, 28, 0.55),
+    inset 0 2px 0 rgba(255, 255, 255, 0.6);
+}
+
+.jb-out-leather {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  opacity: 0.45;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='120' height='120' filter='url(%23n)' opacity='0.5'/></svg>");
+  background-size: 120px 120px;
+}
+
+.jb-out-frame {
+  position: absolute;
+  inset: 9px;
+  border-radius: 4px;
+  border: 1px solid rgba(197, 164, 109, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+
+.jb-out-mono {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
-  pointer-events: none;
-  opacity: 0;
-  transform-origin: top center;
-  background:
-    radial-gradient(120% 90% at 50% -20%, #FDF8EE 0%, #F3E8D4 58%, #E8D8BE 100%);
-  box-shadow:
-    inset 0 0 0 1px rgba(197, 164, 109, 0.4),
-    inset 0 -1px 0 rgba(158, 126, 71, 0.35);
-}
-.jb-cover::after {
-  content: "";
-  position: absolute;
-  inset: 7px;
-  border-radius: 6px;
-  border: 1px solid rgba(197, 164, 109, 0.34);
-}
-.jb-cover-mark {
-  position: relative;
-  z-index: 1;
   font-family: var(--font-serif);
-  font-size: 26px;
+  font-size: 46px;
   line-height: 1;
-  color: rgba(158, 126, 71, 0.55);
+  color: rgba(158, 126, 71, 0.5);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
 }
 
-.jewel-box.is-revealed .jb-cell {
-  animation: jb-cell-in 0.52s cubic-bezier(0.22, 0.7, 0.24, 1) both;
-  animation-delay: calc(130ms + var(--i, 0) * 24ms);
-}
-.jewel-box.is-revealed .jb-cover {
-  animation: jb-cover-lift 0.5s cubic-bezier(0.4, 0.02, 0.2, 1) both;
-}
-.jewel-box.is-revealed .jb-sheen {
-  animation: jb-sheen-pass 1.15s cubic-bezier(0.3, 0.1, 0.2, 1) 0.18s 1 both;
-}
-
-@keyframes jb-cell-in {
-  0% { opacity: 0; transform: translateY(7px) scale(0.965); }
-  70% { opacity: 1; }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
-}
-@keyframes jb-cover-lift {
-  0% { opacity: 1; transform: translateY(0) rotateX(0deg); }
-  45% { opacity: 0.45; transform: translateY(-8px) rotateX(-10deg); }
-  100% { opacity: 0; transform: translateY(-26px) rotateX(-20deg); }
-}
-@keyframes jb-sheen-pass {
-  0% { opacity: 0; transform: translateX(-52%) rotate(2deg); }
-  24% { opacity: 0.85; }
-  100% { opacity: 0; transform: translateX(52%) rotate(2deg); }
-}
-
-/* 트레이 아래 각인 명판 */
-.jb-plate {
+/* 앞쪽 샴페인 골드 잠금 버클 — W 각인 */
+.jb-clasp {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 38px;
+  height: 25px;
+  margin-left: -19px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 9px 2px 1px;
+  border-radius: 5px 5px 10px 10px;
+  background: linear-gradient(180deg, #F7E8C8 0%, #D5B177 34%, #A9874E 64%, #EBD6AB 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    inset 0 0 0 1px rgba(120, 88, 38, 0.32),
+    0 2px 4px rgba(94, 66, 28, 0.32);
 }
-.jb-plate-text {
-  font-size: 8.5px;
+.jb-clasp-w {
+  font-family: var(--font-serif);
+  font-size: 13px;
+  line-height: 1;
+  color: rgba(94, 66, 28, 0.72);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+/* 안감 — 열린 뒤 보이는 벨벳 안쪽 */
+.jb-lid-face--in {
+  background: linear-gradient(180deg, #E8D8BB 0%, #DFCCAB 44%, #CBB18B 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(158, 126, 71, 0.55),
+    inset 0 3px 0 rgba(255, 250, 238, 0.55);
+}
+
+.jb-in-velvet {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background:
+    radial-gradient(90% 60% at 50% 108%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 62%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='0.35'/></svg>");
+  background-size: auto, 140px 140px;
+  opacity: 0.85;
+}
+
+.jb-in-frame {
+  position: absolute;
+  inset: 9px;
+  border-radius: 4px;
+  border: 1px solid rgba(197, 164, 109, 0.5);
+  box-shadow: inset 0 0 0 3px rgba(255, 252, 244, 0.35), inset 0 0 0 4px rgba(197, 164, 109, 0.22);
+}
+
+.jb-in-crest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 32%;
+  text-align: center;
+  font-family: var(--font-serif);
+  font-size: 21px;
+  letter-spacing: 0.04em;
+  color: rgba(138, 108, 60, 0.9);
+  text-shadow: 0 1px 0 rgba(255, 250, 238, 0.7);
+}
+
+.jb-in-sub {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  text-align: center;
+  font-size: 7px;
   font-weight: 700;
-  letter-spacing: 0.34em;
-  color: rgba(158, 126, 71, 0.72);
+  letter-spacing: 0.36em;
+  text-indent: 0.36em;
+  color: rgba(138, 108, 60, 0.62);
 }
-.jb-plate-line {
-  width: 22px;
+
+/* 힌지 쪽으로 드리우는 그늘 */
+.jb-in-shade {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  background:
+    linear-gradient(180deg, rgba(74, 50, 20, 0.42) 0%, rgba(74, 50, 20, 0.12) 16%, rgba(74, 50, 20, 0) 46%),
+    radial-gradient(120% 70% at 50% 106%, rgba(255, 252, 242, 0.5), rgba(255, 252, 242, 0) 58%);
+}
+
+/* 뚜껑 앞쪽 모서리의 금장 마감선 (열렸을 때 위쪽으로 보입니다) */
+.jb-in-rim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  background: linear-gradient(180deg, rgba(247, 232, 200, 0.95), rgba(169, 135, 78, 0.85) 45%, rgba(214, 184, 134, 0.3));
+  box-shadow: 0 1px 3px rgba(74, 50, 20, 0.35);
+}
+
+/* ------------------------------------------------------------ 앞벽 · 잠금쇠 */
+.jb-front {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 27px;
+  border-radius: 0 0 19px 19px;
+  background: linear-gradient(180deg, #F3E8D6 0%, #E8D7BE 55%, #DCC7A6 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -1px 0 rgba(158, 126, 71, 0.32);
+}
+
+.jb-front-line {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 4px;
   height: 1px;
-  background: linear-gradient(90deg, rgba(158, 126, 71, 0), rgba(158, 126, 71, 0.5));
+  background: linear-gradient(90deg, rgba(158, 126, 71, 0), rgba(158, 126, 71, 0.34), rgba(158, 126, 71, 0));
 }
-.jb-plate-line:last-child { transform: scaleX(-1); }
+
+/* 뚜껑 잠금쇠를 받아 주는 금장 판 */
+.jb-lock {
+  position: relative;
+  width: 44px;
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #F7E8C8 0%, #CBA76C 42%, #A9874E 68%, #E9D5AA 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    inset 0 0 0 1px rgba(120, 88, 38, 0.28),
+    0 1px 2px rgba(94, 66, 28, 0.28);
+}
+.jb-lock::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 2px;
+  margin: -1px 0 0 -6px;
+  border-radius: 1px;
+  background: rgba(94, 66, 28, 0.45);
+}
+
+/* ↻ 다시 열기 */
+.jb-reopen {
+  position: absolute;
+  right: 10px;
+  bottom: 4px;
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(158, 126, 71, 0.92);
+  background: rgba(255, 252, 245, 0.62);
+  box-shadow:
+    inset 0 0 0 1px rgba(158, 126, 71, 0.34),
+    0 1px 2px rgba(94, 66, 28, 0.14);
+  cursor: pointer;
+  -webkit-appearance: none;
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+.jb-reopen svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.jb-reopen:active { transform: scale(0.9); background: rgba(255, 255, 255, 0.9); }
+.jb-reopen:focus-visible { outline: 2px solid var(--gold-dark); outline-offset: 2px; }
+
+/* -------------------------------------------------------------- 애니메이션 */
+.jewel-box.is-revealed .jb-lid {
+  animation: jb-lid-open 0.68s cubic-bezier(0.22, 0.68, 0.16, 1) both;
+}
+/* 열린 자리를 재는 동안 (화면에 그리기 전에 한 프레임) */
+.jb-lid.is-measuring {
+  animation: none !important;
+  transition: none !important;
+  transform: rotateX(var(--jb-open-angle));
+}
+
+.jewel-box.is-revealed .jb-cell {
+  animation: jb-cell-in 0.46s cubic-bezier(0.22, 0.7, 0.24, 1) both;
+  animation-delay: calc(150ms + var(--r, 0) * 30ms + var(--c, 0) * 10ms);
+}
+
+.jewel-box.is-revealed .jb-spot {
+  animation: jb-spot-in 0.95s cubic-bezier(0.3, 0.1, 0.2, 1) 0.14s both;
+}
+
+.jewel-box.is-revealed .jb-sheen {
+  animation: jb-sheen-pass 1.05s cubic-bezier(0.3, 0.1, 0.2, 1) 0.2s 1 both;
+}
+
+@keyframes jb-lid-open {
+  0%   { transform: rotateX(0deg); }
+  9%   { transform: rotateX(3deg); }     /* 잠금이 풀리는 한 번의 들썩임 */
+  17%  { transform: rotateX(13deg); }
+  100% { transform: rotateX(var(--jb-open-angle)); }
+}
+
+@keyframes jb-cell-in {
+  0%   { opacity: 0; transform: translateY(6px) scale(0.9); filter: brightness(1.26) saturate(0.95); }
+  55%  { opacity: 1; filter: brightness(1.07) saturate(1); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: brightness(1); }
+}
+
+@keyframes jb-spot-in {
+  0%   { opacity: 0; transform: translateY(-8%) scaleY(0.86); }
+  22%  { opacity: 0.72; }
+  100% { opacity: 0; transform: translateY(2%) scaleY(1.04); }
+}
+
+@keyframes jb-sheen-pass {
+  0%   { opacity: 0; transform: translateX(-52%) rotate(2deg); }
+  24%  { opacity: 0.6; }
+  100% { opacity: 0; transform: translateX(52%) rotate(2deg); }
+}
 
 @media (min-width: 640px) {
   .jewel-box { max-width: 520px; margin-left: auto; margin-right: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .jewel-box .jb-cell { opacity: 1; animation: none; transform: none; }
-  .jewel-box .jb-sheen,
-  .jewel-box .jb-cover { display: none; }
+  .jewel-box .jb-lid { transform: rotateX(var(--jb-open-angle)); animation: none !important; }
+  .jewel-box .jb-cell { opacity: 1; animation: none !important; transform: none; }
+  .jewel-box .jb-spot,
+  .jewel-box .jb-sheen { display: none; }
 }
 
 /* ---------------------------------------------- 보석함 ↔ 리스트 전환 */

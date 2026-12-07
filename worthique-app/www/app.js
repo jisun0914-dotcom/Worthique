@@ -1520,7 +1520,8 @@
   function buildTrayCell(it, idx) {
     const url = photoUrl(it.photo_path);
     const label = `${it.brand || ""} ${it.name || ""}`.trim() || "제품";
-    const common = `type="button" class="jb-cell${url ? " is-photo" : " is-void"}" data-open-item="${esc(it.id)}" style="--i:${idx}" aria-label="${esc(label)} 상세 보기"`;
+    const grid = `--i:${idx}; --r:${Math.floor(idx / BOX_COLUMNS)}; --c:${idx % BOX_COLUMNS}`;
+    const common = `type="button" class="jb-cell${url ? " is-photo" : " is-void"}" data-open-item="${esc(it.id)}" style="${grid}" aria-label="${esc(label)} 상세 보기"`;
     if (url) {
       return `<button ${common}><img src="${esc(url)}" alt="" loading="lazy" decoding="async" /></button>`;
     }
@@ -1543,13 +1544,43 @@
     const rest = cells.length % BOX_COLUMNS;
     let pad = rest ? BOX_COLUMNS - rest : 0;
     while (cells.length + pad < minCells) pad += BOX_COLUMNS;
-    for (let i = 0; i < pad; i += 1) cells.push(`<span class="jb-cell is-blank" aria-hidden="true"></span>`);
+    for (let i = 0; i < pad; i += 1) {
+      const idx = cells.length;
+      cells.push(`<span class="jb-cell is-blank" aria-hidden="true" style="--i:${idx}; --r:${Math.floor(idx / BOX_COLUMNS)}; --c:${idx % BOX_COLUMNS}"></span>`);
+    }
     return cells.join("");
+  }
+
+  /* 뚜껑이 열린 자리를 미리 재어 상자 위쪽에 그만큼 자리를 비워 둡니다.
+     투영 기준(perspective-origin)이 상자 위쪽 모서리라, 무대 높이가 바뀌어도
+     재는 값은 흔들리지 않습니다. */
+  function syncBoxGeometry() {
+    const box = $("jewelBox");
+    const lid = $("jewelBoxLid");
+    const tray = $("jewelBoxTray");
+    const kase = box ? box.querySelector(".jb-case") : null;
+    const well = box ? box.querySelector(".jb-well") : null;
+    if (!box || !lid || !tray || !kase || !well) return false;
+    const cr = kase.getBoundingClientRect();
+    const wr = well.getBoundingClientRect();
+    if (!cr.height || !wr.height) return false;
+    /* 절대 위치 기준점은 상자의 padding box — 테두리 두께만큼 보정합니다. */
+    box.style.setProperty("--jb-lid-x", `${Math.round(wr.left - cr.left - kase.clientLeft)}px`);
+    box.style.setProperty("--jb-lid-w", `${Math.round(wr.width)}px`);
+    /* 뚜껑은 상자 뒤쪽 모서리에서 벨벳 턱 아래까지 덮습니다. */
+    box.style.setProperty("--jb-lid-h", `${Math.round(wr.bottom - cr.top - kase.clientTop)}px`);
+    lid.classList.add("is-measuring");
+    const lr = lid.getBoundingClientRect();
+    const need = Math.max(0, Math.ceil(cr.top - lr.top) + 6);
+    lid.classList.remove("is-measuring");
+    box.style.setProperty("--jb-open-h", `${need}px`);
+    return true;
   }
 
   function playBoxReveal() {
     const box = $("jewelBox");
     if (!box) return;
+    if (!syncBoxGeometry()) return;
     box.classList.remove("is-revealed");
     void box.offsetWidth; /* 애니메이션을 다시 처음부터 */
     box.classList.add("is-revealed");
@@ -3418,6 +3449,28 @@
     });
 
     // 정렬
+    /* 뚜껑을 다시 열어 보기 */
+    const boxReopen = $("jewelBoxReopen");
+    if (boxReopen) {
+      boxReopen.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        playBoxReveal();
+      });
+    }
+
+    /* 화면 폭이 바뀌면 뚜껑 자리를 다시 잽니다. */
+    let boxResizeRaf = 0;
+    window.addEventListener("resize", () => {
+      if (boxResizeRaf) return;
+      boxResizeRaf = requestAnimationFrame(() => {
+        boxResizeRaf = 0;
+        const box = $("jewelBox");
+        if (!box || box.hidden || state.vaultView === "list") return;
+        syncBoxGeometry();
+      });
+    });
+
     $("vaultSort").addEventListener("change", (e) => { state.sortBy = e.target.value; renderVault(); });
     $("vaultViewToggle").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-vault-view]");
