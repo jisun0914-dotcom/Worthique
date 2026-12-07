@@ -1604,6 +1604,79 @@
      테두리에서 플러드필로 이어진 영역만 지워 제품 안쪽의 흰 부분은 남깁니다.
      경계는 부드럽게 페더링하고, 흰 배경이 섞인 테두리는 역으로 풀어 냅니다
      (un-premultiply) — 실크 위에 얹었을 때 흰 테두리가 남지 않도록. */
+  /* 이미 투명한 누끼의 흰 테두리(헤일로) 다듬기.
+     다크 실크 위에서 체인·손잡이 주변에 1px 흰 선이 남지 않도록,
+     투명한 곳에 닿은 밝고 색기 없는 픽셀은 지우고(kill) 반투명 가장자리는 알파를 조금 더 깎습니다.
+     흰 가방·진주처럼 안쪽의 흰색은 그대로 남습니다. */
+  function defringeFrame(d, w, h) {
+    const total = w * h;
+    const a0 = new Uint8Array(total);
+    for (let p = 0; p < total; p += 1) a0[p] = d[p * 4 + 3];
+    const kill = new Uint8Array(total);
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const p = y * w + x;
+        if (!a0[p]) continue;
+        let edge = false;
+        for (let dy = -1; dy <= 1 && !edge; dy += 1) {
+          const yy = y + dy;
+          if (yy < 0 || yy >= h) continue;
+          for (let dx = -1; dx <= 1; dx += 1) {
+            const xx = x + dx;
+            if (xx < 0 || xx >= w) continue;
+            if (!a0[yy * w + xx]) { edge = true; break; }
+          }
+        }
+        if (!edge) continue;
+        const i = p * 4;
+        const mn = Math.min(d[i], d[i + 1], d[i + 2]);
+        const sat = Math.max(d[i], d[i + 1], d[i + 2]) - mn;
+        if (mn > 172 && sat < 26) kill[p] = 1;          /* 흰 배경이 남은 테두리 */
+        else if (a0[p] < 150) d[i + 3] = Math.round(a0[p] * 0.82);
+      }
+    }
+    /* 지운 픽셀에 닿은 반투명 픽셀도 한 번 더 — 1~1.5px 부드러운 침식 */
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const p = y * w + x;
+        if (!kill[p]) continue;
+        for (let dy = -1; dy <= 1; dy += 1) {
+          const yy = y + dy;
+          if (yy < 0 || yy >= h) continue;
+          for (let dx = -1; dx <= 1; dx += 1) {
+            const xx = x + dx;
+            if (xx < 0 || xx >= w) continue;
+            const q = yy * w + xx;
+            if (kill[q]) continue;
+            const qi = q * 4;
+            if (d[qi + 3] > 0 && d[qi + 3] < 210) d[qi + 3] = Math.round(d[qi + 3] * 0.72);
+          }
+        }
+      }
+    }
+    for (let p = 0; p < total; p += 1) if (kill[p]) d[p * 4 + 3] = 0;
+  }
+
+  /* 이미 투명한 누끼(Storage PNG)를 캔버스에 올려 테두리를 한 번 더 다듬습니다. */
+  function refineCut(img) {
+    const w0 = img.naturalWidth || img.width;
+    const h0 = img.naturalHeight || img.height;
+    if (!w0 || !h0) return null;
+    const scale = Math.min(1, AI_CUT_MAX / Math.max(w0, h0));
+    const w = Math.max(2, Math.round(w0 * scale));
+    const h = Math.max(2, Math.round(h0 * scale));
+    const cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, w, h);
+    let frame;
+    try { frame = ctx.getImageData(0, 0, w, h); } catch (e) { return null; }
+    defringeFrame(frame.data, w, h);
+    ctx.putImageData(frame, 0, 0);
+    try { return { src: cv.toDataURL("image/png"), ratio: h / w }; } catch (e) { return null; }
+  }
+
   function cutPhoto(img, maxSide) {
     const limit = maxSide || CUT_MAX;
     const natW = img.naturalWidth || img.width;
@@ -1814,6 +1887,7 @@
         od[o + 3] = Math.round(Math.min(1, a) * 255);
       }
     }
+    defringeFrame(od, bw, bh);
     octx.putImageData(outFrame, 0, 0);
     try {
       return { src: out.toDataURL("image/png"), ratio: bh / bw };
@@ -1934,7 +2008,13 @@
   function loadSavedCut(outUrl, it) {
     return loadPhoto(outUrl)
       .then((img) => {
-        const cut = { src: outUrl, ratio: (img.naturalWidth || 1) ? (img.naturalHeight || 1) / (img.naturalWidth || 1) : 0.8 };
+        /* 예전에 저장된 누끼도 흰 테두리가 남지 않게 한 번 다듬어 얹습니다.
+           (Storage 의 원본 PNG 는 그대로 두고, 화면에 쓰는 사본만 다듬습니다.) */
+        const refined = refineCut(img);
+        const cut = refined || {
+          src: outUrl,
+          ratio: (img.naturalWidth || 1) ? (img.naturalHeight || 1) / (img.naturalWidth || 1) : 0.8
+        };
         cutCache.set(outUrl, cut);
         applyCut(it, cut);
         return cut;
@@ -1994,6 +2074,8 @@
         return cut;
       } catch (e) {
         console.warn("ai cutout failed", it.id, e);
+        /* 요청이 몰려 429 가 오면 이번 화면의 남은 누끼는 3장씩으로 낮춥니다. */
+        if (isRateLimited(e)) cutParallelNow = Math.min(cutParallelNow, CUT_PARALLEL_SAFE);
         unmarkPending(it.id);
         return fallbackLocalCut(it);
       } finally {
@@ -2004,28 +2086,57 @@
     return job;
   }
 
-  /* 화보를 그린 뒤, 사진이 있는 제품의 누끼를 한 장씩 준비합니다.
-     (저장된 누끼 → 바로 / 없는 사진 → AI 한 번 / AI 실패 → 로컬 누끼) */
-  let cutChain = Promise.resolve();
+  /* 화보를 그린 뒤, 사진이 있는 제품의 누끼를 준비합니다.
+     (저장된 누끼 → 바로 / 없는 사진 → AI 한 번 / AI 실패 → 로컬 누끼)
+     예전에는 한 장씩 차례로 만들어 5장이면 9초×5=45초 걸렸는데, 이제 5장까지
+     동시에 보내 같은 5장을 10초 안팎에 끝냅니다. 서버가 요청 몰림(429)을 돌려주면
+     그때부터는 3장씩으로 낮춰 천천히 채웁니다. */
+  const CUT_PARALLEL = 5;         /* 동시에 AI 에 보내는 사진 수 */
+  const CUT_PARALLEL_SAFE = 3;    /* 요청이 몰렸을 때(429) 줄이는 수 */
+  let cutParallelNow = CUT_PARALLEL;
+  let cutRunning = 0;
+  let cutQueue = [];              /* 아직 시작하지 않은 제품 */
+  let cutFirstOfBatch = true;
+
+  /* 서버가 "요청이 몰렸다"고 했는지 — 429 · RATE_LIMIT · BUSY */
+  function isRateLimited(e) {
+    if (!e) return false;
+    const st = (e.context && e.context.status) || e.status || 0;
+    const msg = String(e.message || e) + " " + String(e.code || "");
+    return st === 429 || /429|RATE_LIMIT|rate limit|too many|많아/i.test(msg);
+  }
+
   function queueCutouts(list) {
-    list.forEach((it, idx) => {
+    const started = [];
+    list.forEach((it) => {
       const url = photoUrl(it.photo_path);
       if (!url) return;
       if (cutCache.has(`cut:${it.id}`)) return;
       const saved = cutoutUrlFor(it);
-      if (saved) {
-        cutChain = cutChain.then(() => loadSavedCut(saved, it));
-        return;
-      }
-      if (cutCache.has(url)) {
-        const res = cutCache.get(url);
-        cutChain = cutChain.then(() => applyLocalCut(it, res));
-        return;
-      }
-      cutChain = cutChain
-        .then(() => new Promise((res) => setTimeout(res, idx === 0 ? 30 : 60)))
-        .then(() => makeAiCutout(it));
+      if (saved) { loadSavedCut(saved, it); return; }
+      if (cutCache.has(url)) { applyLocalCut(it, cutCache.get(url)); return; }
+      if (aiCutJobs.has(it.id) || aiCutTried.has(it.id)) return;
+      if (started.indexOf(it.id) >= 0) return;
+      started.push(it.id);
+      cutQueue.push(it);
     });
+    pumpCuts();
+  }
+
+  function pumpCuts() {
+    while (cutRunning < cutParallelNow && cutQueue.length) {
+      const it = cutQueue.shift();
+      cutRunning += 1;
+      const wait = cutFirstOfBatch ? 30 : 40;   /* 화면이 먼저 그려질 숨 고르기 */
+      cutFirstOfBatch = false;
+      new Promise((res) => setTimeout(res, wait))
+        .then(() => makeAiCutout(it))
+        .catch(() => null)
+        .then(() => {
+          cutRunning -= 1;
+          pumpCuts();
+        });
+    }
   }
 
   /* 제품 한 점의 누끼 상태(투명 PNG 와 세로/가로 비율) */
@@ -2038,102 +2149,206 @@
     return url ? (cutCache.get(url) || null) : null;
   }
 
-  /* 화보 위 배치 — 선반처럼 줄을 맞춰 놓습니다.
-     · 사진 폭은 화보 폭의 34~40%(1~2점일 때만 조금 더 크게), 메달은 12~16%.
-     · 회전까지 포함한 바운딩 박스로 줄마다 폭을 계산해 채우므로 제품끼리 겹치지 않습니다.
-     · 아래 27%는 필기체 워터마크 자리로 비워 두어 로고를 가리지 않습니다.
-     · 세로로 긴 목걸이만 여러 점이면 화보가 지나치게 길어지지 않게 살짝 줄입니다. */
+  /* ------------------------------------------------ 화보 위 배치 — 크기와 구도
+     · 제품 종류에 따라 크기를 나눕니다. 반지가 가방만 해 보이지 않게 —
+       가방 36~40% · 지갑/파우치 27~31% · 주얼리/시계 19~23%(가방의 약 58%).
+     · 딱딱한 좌우 줄 맞춤 대신, 큰 가방을 먼저 놓고 작은 주얼리가 그 곁에 살짝
+       기대듯 모이는 에디토리얼 플랫레이로 배치합니다. 제품 본체(사진)와 클릭
+       영역은 서로 겹치지 않고, 회전한 바운딩 박스의 모서리만 조금 어우러집니다.
+       작은 주얼리가 가방 위(z-index)에 놓입니다.
+     · 사진 없는 제품(메달)은 빈칸을 기계적으로 채우지 않고 제품 곁 여백에
+       자연스럽게 흩어 놓습니다.
+     · 아래 27%는 작은 서명(Worthique) 자리로 비워 둡니다. */
+
+  const KIND_RULES = [
+    { id: "wallet",
+      words: ["카드월렛", "카드지갑", "카드홀더", "카드 홀더", "지갑", "월렛", "파우치",
+        "wallet", "cardholder", "card holder", "pouch"] },
+    { id: "jewelry",
+      words: ["반지", "링", "팔찌", "브레이슬릿", "뱅글", "목걸이", "네크리스", "펜던트",
+        "귀걸이", "이어링", "시계", "브로치", "주얼리",
+        "ring", "bracelet", "bangle", "necklace", "pendant", "earring", "watch", "brooch",
+        "jewelry", "jewellery"] },
+    { id: "bag",
+      words: ["가방", "백", "플랩", "토트", "클러치", "숄더", "크로스", "버킷", "쇼퍼", "백팩",
+        "bag", "tote", "flap", "clutch", "shoulder", "crossbody", "bucket", "shopper", "backpack"] }
+  ];
+  const kindCache = new Map();
+
+  /* 제품 하나의 화보 속 종류 — 카탈로그 분류 → 이름·스펙 낱말 순으로 봅니다. */
+  function itemKind(it) {
+    if (!it) return "other";
+    if (it.id && kindCache.has(it.id)) return kindCache.get(it.id);
+    let kind = "other";
+    let cat = String(it.category || "").trim();
+    if (!cat) {
+      const m = findCatalogMatch(it.brand, it.name, it.spec);
+      if (m) cat = String(m.category || "");
+    }
+    if (cat) {
+      if (/지갑|파우치|월렛/.test(cat)) kind = "wallet";
+      else if (/가방|백/.test(cat)) kind = "bag";
+      else if (/주얼리|시계|액세서리|벨트|스카프|선글라스/.test(cat)) kind = "jewelry";
+    }
+    if (kind === "other") {
+      /* 스털링(은)·백금은 '링'·'백' 낱말로 잘못 읽히므로 먼저 지웁니다. */
+      const text = `${it.brand || ""} ${it.name || ""} ${it.spec || ""}`
+        .toLowerCase().replace(/스털링/g, " ").replace(/백금/g, " ");
+      const has = (w) => (w.length <= 1
+        ? new RegExp(`(^|[^0-9a-z가-힣])${w}([^0-9a-z가-힣]|$)`).test(text)
+        : text.indexOf(w) >= 0);
+      if (KIND_RULES[0].words.some(has)) kind = "wallet";
+      else if (KIND_RULES[1].words.some(has) || /\d{2}\s*mm/.test(text)) kind = "jewelry";
+      else if (KIND_RULES[2].words.some(has) || /[가-힣]백(\s|$)/.test(text)
+        || /캐비어|카프스킨|램스킨|고트스킨|레더|스웨이드/.test(text)) kind = "bag";
+    }
+    if (it.id) kindCache.set(it.id, kind);
+    return kind;
+  }
+
+  /* 종류별 화보 폭(%) — 기준 폭(base)에 종류별 비율을 곱하고 한도를 둡니다. */
+  function photoWidthFor(kind, base) {
+    if (kind === "jewelry") return Math.min(23, base * 0.58);
+    if (kind === "wallet") return Math.min(31, base * 0.82);
+    if (kind === "bag") return base;
+    return Math.min(33, base * 0.9);   /* 종류를 모르는 제품은 중간 크기 */
+  }
+
+  function boxOverlap(a, b) {
+    const w = Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1);
+    const h = Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1);
+    return w > 0 && h > 0 ? w * h : 0;
+  }
+
+  function boxGap(a, b) {
+    const dx = Math.max(0, Math.max(a.x1, b.x1) - Math.min(a.x2, b.x2));
+    const dy = Math.max(0, Math.max(a.y1, b.y1) - Math.min(a.y2, b.y2));
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
   function sceneLayout(list) {
     const cells = list.map((it) => {
       const url = photoUrl(it.photo_path);
       const cut = cutInfoFor(it);
-      return { it, photo: !!url, ratio: cut && cut.ratio ? cut.ratio : 0.78 };
+      return {
+        it: it,
+        photo: !!url,
+        kind: url ? itemKind(it) : "medal",
+        ratio: cut && cut.ratio ? cut.ratio : 0.78
+      };
     });
     const n = cells.length;
-    const padX = 3.5;
-    const usable = 100 - padX * 2;
-    const gapX = 2.6;
-    const gapY = 2.4;
-    const padTop = n <= 2 ? 15 : 3.4;     /* 1~2점일 때는 위아래 사이 가운데로 */
-    const padBottom = 27;                 /* 필기체 워터마크 자리 */
-
-    const photoW = n === 1 ? 56 : n === 2 ? 44 : n <= 3 ? 40 : n <= 8 ? 37 : 35;
-    /* 메달은 화면 폭이 넓어도 80px 을 넘지 않게 — 에르메스 2점만 남았을 때
-       동전처럼 커지지 않도록. */
+    const padX = 3.4;
+    const padTop = 2.8;
+    const water = 26;                     /* 아래쪽 작은 서명 자리 */
+    const base = n === 1 ? 50 : n === 2 ? 42 : n <= 3 ? 39 : 36.5;
     const cardW = (document.getElementById("jewelCase") || {}).clientWidth || 358;
-    const medalCap = (80 / cardW) * 100;
-    const medalW = Math.min(medalCap, n === 1 ? 26 : n <= 4 ? 17 : n <= 9 ? 14 : 12.5);
+    const medalCap = (78 / cardW) * 100;
+    const medalW = Math.min(medalCap, n === 1 ? 24 : n <= 4 ? 15 : n <= 9 ? 12 : 9.5);
 
     cells.forEach((c) => {
       const rnd = seededRandom(hashSeed(c.it.id));
-      c.rot = c.photo ? (rnd() - 0.5) * 7 : (rnd() - 0.5) * 24;
-      c.base = c.photo ? photoW * (0.97 + rnd() * 0.06) : Math.min(medalCap, medalW * (0.92 + rnd() * 0.16));
-      c.ratio = Math.max(0.3, Math.min(3.4, c.ratio));
+      c.rot = c.photo ? (rnd() - 0.5) * (c.kind === "bag" ? 3.4 : 5.6) : (rnd() - 0.5) * 20;
+      c.w = c.photo
+        ? photoWidthFor(c.kind, base) * (0.97 + rnd() * 0.05)
+        : Math.min(medalCap, medalW * (0.78 + rnd() * 0.34));
+      c.ratio = Math.max(0.28, Math.min(3.0, c.ratio));
+      c.h = c.photo ? c.w * c.ratio : c.w;
+      /* 세로로 긴 사진(목걸이 등)은 높이를 묶어 화보를 잡아먹지 않게 */
+      if (c.photo && c.h > 42) { c.h = 42; c.w = c.h / c.ratio; }
+      const rad = Math.abs(c.rot) * Math.PI / 180;
+      c.bw = c.w * Math.cos(rad) + c.h * Math.sin(rad);
+      c.bh = c.w * Math.sin(rad) + c.h * Math.cos(rad);
     });
 
-    let scale = 1;
-    let rows = [];
-    let height = 0;
+    /* 큰 가방이 먼저 자리를 잡고, 지갑 → 주얼리 → 메달 순으로 곁에 모입니다. */
+    const rank = { bag: 0, wallet: 1, jewelry: 2, other: 3 };
+    const photos = cells.filter((c) => c.photo)
+      .map((c, i) => ({ c: c, i: i }))
+      .sort((a, b) => (rank[a.c.kind] - rank[b.c.kind]) || (a.i - b.i))
+      .map((x) => x.c);
+    const medals = cells.filter((c) => !c.photo)
+      .map((c, i) => ({ c: c, i: i }))
+      .sort((a, b) => (b.c.w - a.c.w) || (a.i - b.i))
+      .map((x) => x.c);
 
-    const build = () => {
-      cells.forEach((c) => {
-        c.w = c.base * scale;
-        c.h = c.photo ? c.w * c.ratio : c.w;
-        const rad = Math.abs(c.rot) * Math.PI / 180;
-        c.bw = c.w * Math.cos(rad) + c.h * Math.sin(rad);
-        c.bh = c.w * Math.sin(rad) + c.h * Math.cos(rad);
-      });
-      rows = [];
-      let row = { cells: [], w: 0, h: 0 };
-      cells.forEach((c) => {
-        const add = (row.cells.length ? gapX : 0) + c.bw;
-        if (row.w + add > usable && row.cells.length) {
-          rows.push(row);
-          row = { cells: [], w: 0, h: 0 };
+    const placed = [];
+    const placedBoxes = [];
+    const LIMIT_Y = 132;                  /* 후보로 살펴볼 세로 범위 */
+
+    /* 한 점을 이미 놓인 것들 곁에 — 겹침은 allow(자기 면적 대비)까지만. */
+    const place = (c, allow, tune) => {
+      const nearPref = tune && tune.near ? tune.near : 1.8;
+      const jitter = tune && tune.jitter ? tune.jitter : 5.2;
+      const cyPull = tune && tune.cy !== undefined ? tune.cy : 0.05;
+      const area = c.bw * c.bh;
+      let best = null;
+      for (let gy = padTop; gy <= LIMIT_Y - c.bh; gy += 2) {
+        for (let gx = padX; gx <= 100 - padX - c.bw; gx += 2) {
+          const box = { x1: gx, y1: gy, x2: gx + c.bw, y2: gy + c.bh };
+          let over = 0;
+          for (const b of placedBoxes) over += boxOverlap(box, b);
+          if (over > area * allow) continue;
+          const cx = (box.x1 + box.x2) / 2;
+          const cy = (box.y1 + box.y2) / 2;
+          let score = over * 3.2;
+          if (placedBoxes.length) {
+            let near = 99;
+            placedBoxes.forEach((b) => { near = Math.min(near, boxGap(box, b)); });
+            score += Math.abs(near - nearPref) * 0.9;
+            if (near > 8) score += (near - 8) * 1.4;
+            score += Math.abs(cx - 50) * 0.03;
+          } else {
+            score += Math.abs(cx - 50) * 0.6;
+          }
+          score += cy * cyPull;           /* 위에서부터 차곡차곡 */
+          /* 같은 자리에 줄 맞춰 서지 않게 — 제품·자리마다 정해진 작은 흔들림 */
+          score += seededRandom(hashSeed(`${c.it.id}:${gx}:${gy}`))() * jitter;
+          if (!best || score < best.score) best = { score: score, box: box };
         }
-        row.w += (row.cells.length ? gapX : 0) + c.bw;
-        row.cells.push(c);
-        row.h = Math.max(row.h, c.bh);
+      }
+      if (!best) {
+        const y = placedBoxes.reduce((m, b) => Math.max(m, b.y2), padTop) + 1.4;
+        best = { box: { x1: padX, y1: y, x2: padX + c.bw, y2: y + c.bh } };
+      }
+      placedBoxes.push(best.box);
+      placed.push({
+        c: c,
+        x: (best.box.x1 + best.box.x2) / 2,
+        y: (best.box.y1 + best.box.y2) / 2
       });
-      if (row.cells.length) rows.push(row);
-      const sum = rows.reduce((s, r) => s + r.h, 0);
-      height = padTop + padBottom + sum + gapY * Math.max(0, rows.length - 1);
     };
 
-    build();
-    while (height > 218 && scale > 0.7) { scale -= 0.05; build(); }
+    photos.forEach((c) => place(c, 0.22));    /* 주얼리가 가방 여백에 살짝 기대듯 */
+    /* 메달은 제품 곁 여백에 — 줄 맞춰 서지 않게 흔들림을 크게 (z 아래) */
+    medals.forEach((c) => place(c, 0.26, { near: 2.6, jitter: 11, cy: 0.015 }));
 
-    const pieces = [];
-    let yTop = padTop;
-    rows.forEach((row, r) => {
-      let xLeft = padX + Math.max(0, (usable - row.w) / 2);
-      row.cells.forEach((c, i) => {
-        const x = xLeft + c.bw / 2;
-        const yu = yTop + row.h / 2;
-        xLeft += c.bw + gapX;
-        pieces.push({
-          it: c.it,
-          photo: c.photo,
-          x,
-          yu,
-          w: c.w,
-          h: c.h,
-          rot: c.rot,
-          /* 실물이 위, 메달은 그 아래로 — 보석 밑에 태그가 깔린 것처럼. */
-          z: (c.photo ? 62 : 30) + Math.round(Math.min(28, c.h)),
-          delay: 0.3 + r * 0.075 + i * 0.04,
-        });
-      });
-      yTop += row.h + gapY;
-    });
+    let bottom = placedBoxes.reduce((m, b) => Math.max(m, b.y2), padTop);
+    let H = Math.max(96, bottom + 2 + water);
+    H = Math.min(H, 206);
 
-    pieces.forEach((p) => {
-      /* CSS 의 top:% 는 카드 '높이' 기준 — 폭 기준으로 잡은 자리를 높이 기준으로. */
-      p.y = (p.yu / height) * 100;
-      delete p.yu;
-    });
+    /* 1~2점일 때는 화보 가운데로 — 위에만 붙지 않게 */
+    if (n <= 2) {
+      const shift = Math.max(0, (H - water - bottom) / 2);
+      if (shift > 0.2) {
+        placed.forEach((p) => { p.y += shift; });
+      }
+    }
 
-    return { pieces, height };
+    /* 중심 좌표·폭·회전을 퍼센트로. 작은 주얼리가 위(z)에 옵니다. */
+    const pieces = placed.map((p, i) => ({
+      it: p.c.it,
+      photo: p.c.photo,
+      x: p.x,
+      y: (p.y / H) * 100,
+      w: p.c.w,
+      h: p.c.h,
+      rot: p.c.rot,
+      z: p.c.photo ? (p.c.kind === "bag" ? 40 : p.c.kind === "wallet" ? 46 : 54) : 26,
+      delay: 0.3 + i * 0.05
+    }));
+
+    return { pieces: pieces, height: H };
   }
 
   function buildScenePiece(p) {
@@ -2678,6 +2893,27 @@
   }
 
   /* -------------------------------------------------------------- 제품 폼 */
+  /* 사진 먼저 — 새 등록 모드에서는 폼을 접어 두고, 사진을 고르거나
+     `사진 없이 직접 입력하기`를 누르면 펼칩니다. 수정 모드는 처음부터 펼침. */
+  function setFormMore(open) {
+    const more = $("formMore");
+    const btn = $("btnFormMore");
+    if (!more) return;
+    more.classList.toggle("is-open", !!open);
+    if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open && btn) btn.hidden = true;
+    if (!open && btn) btn.hidden = false;
+  }
+
+  function syncFormMoreMode() {
+    const editing = !!($("editItemId") && $("editItemId").value);
+    const attached = $("photoAiAttached");
+    const hasPhoto = !!(attached && !attached.hidden);
+    const scanOpen = !!($("aiResult") && !$("aiResult").hidden);
+    if (editing) { setFormMore(true); const b = $("btnFormMore"); if (b) b.hidden = true; return; }
+    setFormMore(hasPhoto || scanOpen);
+  }
+
   function resetItemForm() {
     $("editItemId").value = "";
     $("formTitle").textContent = "새 제품 등록";
@@ -2700,6 +2936,7 @@
     if (hint) hint.textContent = CATALOG_HINT;
     renderQuickChips("fBrand", "quickBrandChips");
     updateFormPhotoPreview();
+    setFormMore(false);
   }
 
   function updateFormPhotoPreview() {
@@ -2709,6 +2946,8 @@
     if (box) box.innerHTML = hasPhoto ? `<img src="${esc(state.formPhotoPreviewUrl)}" alt="미리보기"/>` : "사진 없음";
     // 사진이 없을 때는 버튼 두 개만 — 미리보기와 안내 문구는 사진이 있을 때만 보인다.
     if (attached) attached.hidden = !hasPhoto;
+    /* 사진이 붙는 순간 아래 폼이 함께 펼쳐집니다 (새 등록 모드에서만). */
+    if (hasPhoto && !$("editItemId").value) setFormMore(true);
 
     const note = $("aiScanNote");
     const hasNewPhoto = !!state.formPhotoFile;
@@ -2728,6 +2967,7 @@
     switchTab("add");
 
     $("editItemId").value = it.id;
+    setFormMore(true);
     $("formTitle").textContent = "제품 정보 수정";
     $("btnSubmitItem").textContent = "수정 저장하기";
     $("btnCancelEdit").style.display = "inline-flex";
@@ -3925,6 +4165,12 @@
     else window.scrollTo({ top: 0, behavior: "smooth" });
     if (tab === "add" && !$("editItemId").value) {
       renderQuickChips("fBrand", "quickBrandChips");
+      /* 새로 등록하러 들어올 때는 늘 사진 박스부터 — 폼은 다시 접어 둡니다. */
+      if (!state.formPhotoPreviewUrl) {
+        setFormMore(false);
+        const moreBtn = $("btnFormMore");
+        if (moreBtn) moreBtn.hidden = false;
+      }
     }
     /* 룩북은 탭에 상주합니다 — 들어올 때마다 보석함 제품을 다시 맞춥니다. */
     if (tab === "showroom" && window.WorthiqueShowroom && window.WorthiqueShowroom.enter) {
@@ -4117,6 +4363,15 @@
 
     // 제품 폼 사진 — 새 사진을 골랐을 때만 AI 자동 인식 (bindPhotoAi)
     $("btnPickPhoto").addEventListener("click", () => $("fPhotoInput").click());
+    /* `사진 없이 직접 입력하기` — 누르면 아래 폼이 펼쳐지고 브랜드 칸으로 시선을 옮깁니다. */
+    const moreBtn = $("btnFormMore");
+    if (moreBtn) {
+      moreBtn.addEventListener("click", () => {
+        setFormMore(true);
+        const brand = $("fBrand");
+        if (brand) setTimeout(() => brand.focus({ preventScroll: true }), 60);
+      });
+    }
 
     $("itemForm").addEventListener("submit", submitItemForm);
     $("btnCancelEdit").addEventListener("click", () => { resetItemForm(); switchTab("vault"); });

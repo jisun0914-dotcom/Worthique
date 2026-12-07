@@ -17,7 +17,8 @@
   --shadow: 0 2px 14px rgba(20, 20, 20, 0.035);
   --radius: 18px;
   --radius-sm: 12px;
-  --font-sans: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+  --font-sans: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont,
+    "Apple SD Gothic Neo", "Noto Sans KR", "Roboto", sans-serif;
   --font-serif: "Cormorant Garamond", "Noto Serif KR", "Noto Serif CJK KR", "Hahmlet", Georgia, serif;
   --nav-h: 66px;
 }
@@ -37,9 +38,24 @@
 }
 @font-face {
   font-family: "Cormorant Garamond";
+  src: url("fonts/CormorantGaramond-500.ttf") format("truetype");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Cormorant Garamond";
   src: url("fonts/CormorantGaramond-Italic.woff2") format("woff2");
   font-weight: 300 700;
   font-style: italic;
+  font-display: swap;
+}
+/* 한글·금액용 얇은 고딕 — Pretendard Variable (300~500 위주로 사용) */
+@font-face {
+  font-family: "Pretendard Variable";
+  src: url("fonts/PretendardVariable.woff2") format("woff2-variations");
+  font-weight: 45 920;
+  font-style: normal;
   font-display: swap;
 }
 @font-face {
@@ -529,9 +545,9 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--gold-dark);
   overflow: hidden;
 }
@@ -549,7 +565,7 @@ html, body {
 }
 
 .item-brand {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.16em;
@@ -557,7 +573,7 @@ html, body {
 }
 
 .item-name {
-  font-family: "Worthique Serif KR", var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 400;
   letter-spacing: 0.005em;
@@ -591,7 +607,7 @@ html, body {
   white-space: nowrap;
 }
 .item-purchase-fixed strong {
-  font-family: "Worthique Serif KR", var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 400;
   letter-spacing: 0.01em;
@@ -607,7 +623,7 @@ html, body {
 }
 
 .item-price {
-  font-family: "Worthique Serif KR", var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 18px;
   font-weight: 400;
   letter-spacing: 0.005em;
@@ -615,7 +631,7 @@ html, body {
 }
 
 .item-return {
-  font-family: "Worthique Serif KR", var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 12.5px;
   font-weight: 400;
   letter-spacing: 0.02em;
@@ -1580,7 +1596,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 }
 .sr-head-sub {
   margin: 5px 0 0;
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 11.5px;
   letter-spacing: 0.02em;
   line-height: 1.4;
@@ -1686,18 +1702,27 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .sr-tone-label { display: flex; align-items: baseline; gap: 2px; flex-wrap: wrap; }
 .sr-tone-current {
   font-style: normal;
-  font-family: "Worthique Serif KR", var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 11.5px;
   letter-spacing: 0.01em;
   color: var(--gold-dark);
 }
 .sr-swatch-row {
-  gap: 4px;
-  padding: 3px 1px 4px;
+  /* 상의·하의 13색을 위아래 1:1 같은 자리에 — 같은 13칸 그리드라서
+     390px 폰에서도 가로 넘침 없이 한 줄에 나란히 들어갑니다. */
+  display: grid;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  gap: 2px;
+  align-items: center;
+  justify-items: center;
+  max-width: 378px;
+  padding: 3px 0 4px;
+  overflow: visible;
 }
 .sr-sw {
   flex: 0 0 auto;
-  width: 24px;
+  width: 100%;
+  max-width: 27px;
   height: 26px;
   padding: 0;
   border: 0;
@@ -1745,6 +1770,16 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--card);
+  font-family: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.sr-select-wrap[aria-expanded="true"] {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px var(--gold-tint);
 }
 .sr-select-label {
   flex: 0 0 auto;
@@ -1753,23 +1788,21 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   color: var(--text-muted);
 }
 .sr-select-box { position: relative; flex: 1; min-width: 0; }
-.sr-select {
+.sr-select-value {
+  display: block;
   width: 100%;
-  padding: 0 15px 0 0;
-  border: 0;
-  background: transparent;
+  padding-right: 15px;
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: var(--gold-dark);
-  text-align: left;
-  text-align-last: left;
-  appearance: none;
-  -webkit-appearance: none;
-  cursor: pointer;
+  color: var(--text-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.sr-select:focus { outline: none; }
+.sr-select-wrap.has-value .sr-select-value { color: var(--gold-dark); }
+.sr-select-wrap:focus-visible { outline: none; }
 .sr-select-wrap:focus-within { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold-tint); }
 .sr-select-box::after {
   content: "";
@@ -1782,6 +1815,103 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   border-bottom: 1.2px solid var(--gold-dark);
   transform: translateY(-72%) rotate(45deg);
   pointer-events: none;
+}
+
+/* ------------------------------------ 종류 고르기 — 테마에 맞춘 바텀시트
+   안드로이드 기본 <select> 팝업(흰 창·파란 라디오) 대신, 얇은 샴페인 골드
+   테두리와 세리프 제목, 고른 항목에 금색 ✓ 를 보여 줍니다. */
+.sr-pick {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.sr-pick[hidden] { display: none; }
+.sr-pick-veil {
+  position: absolute;
+  inset: 0;
+  background: rgba(28, 22, 14, 0.32);
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+.sr-pick.is-open .sr-pick-veil { opacity: 1; }
+.sr-pick-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  padding: 10px 16px calc(14px + env(safe-area-inset-bottom));
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+  background: var(--card);
+  box-shadow: 0 -16px 38px -20px rgba(90, 64, 28, 0.55);
+  transform: translateY(102%);
+  transition: transform 0.22s cubic-bezier(0.22, 0.7, 0.28, 1);
+}
+.sr-pick.is-open .sr-pick-sheet { transform: translateY(0); }
+.sr-pick-grip {
+  display: block;
+  width: 34px;
+  height: 3px;
+  margin: 0 auto 9px;
+  border-radius: 99px;
+  background: var(--border);
+}
+.sr-pick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px 8px;
+}
+.sr-pick-title {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+.sr-pick-x {
+  width: 30px;
+  height: 30px;
+  margin: -4px -4px -4px 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sr-pick-list { display: flex; flex-direction: column; }
+.sr-pick-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 4px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  letter-spacing: -0.01em;
+  color: var(--text-sub);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sr-pick-item:first-child { border-top: 0; }
+.sr-pick-item.active { color: var(--gold-dark); font-weight: 600; }
+.sr-pick-item:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; border-radius: 8px; }
+.sr-pick-check {
+  flex: 0 0 auto;
+  min-width: 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--gold);
+  text-align: right;
 }
 
 /* ------------------------------------- 코디에 담을 제품 — 한 줄 가로 스와이프 */
@@ -2236,24 +2366,25 @@ body.sr-lb-open { overflow: hidden; }
   display: block;
   /* 상단 헤더의 Worthique 와 같은 세리프(Cormorant Garamond) — 필기체 대신 깔끔하게 */
   font-family: "Cormorant Garamond", "Noto Serif KR", Georgia, serif;
-  font-size: 10.6cqw;
+  /* 작은 부티크 서명처럼 — 이전보다 약 30% 작고 은은하게 */
+  font-size: 7.2cqw;
   font-weight: 600;
-  letter-spacing: 0.045em;
+  letter-spacing: 0.05em;
   line-height: 1;
-  color: rgba(38, 30, 22, 0.88);
-  text-shadow: 0 1px 0 rgba(255, 250, 238, 0.45);
+  color: rgba(38, 30, 22, 0.7);
+  text-shadow: 0 1px 0 rgba(255, 250, 238, 0.34);
 }
 
 .jb-mark-sub {
   display: block;
-  margin-top: 1.1cqw;
+  margin-top: 0.9cqw;
   font-family: var(--font-serif);
   font-style: italic;
-  font-size: 2.55cqw;
-  letter-spacing: 0.26em;
-  text-indent: 0.26em;
+  font-size: 1.75cqw;
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
   text-transform: uppercase;
-  color: rgba(74, 60, 44, 0.72);
+  color: rgba(74, 60, 44, 0.56);
 }
 
 /* ↻ 다시 열기 */
@@ -2596,7 +2727,7 @@ body.sr-lb-open { overflow: hidden; }
 }
 
 .ap-label {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 12.5px;
   letter-spacing: 0.06em;
   color: var(--text-sub);
@@ -2611,7 +2742,7 @@ body.sr-lb-open { overflow: hidden; }
 
 .ap-value {
   margin: 7px 0 9px;
-  font-family: "Worthique Serif KR", var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 36px;
   font-weight: 300;
   line-height: 1.1;
@@ -2644,7 +2775,7 @@ body.sr-lb-open { overflow: hidden; }
   color: var(--text-muted);
 }
 .ap-diff-value {
-  font-family: "Worthique Serif KR", var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 400;
   letter-spacing: 0.02em;
@@ -2677,9 +2808,138 @@ body.sr-lb-open { overflow: hidden; }
   margin-bottom: 3px;
 }
 .ap-metrics .metric-val {
-  font-family: "Worthique Serif KR", var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 400;
   letter-spacing: 0.015em;
   color: var(--text);
 }
+
+
+/* ============================================================================
+   글꼴 통일 (지선님 지시, 2026-12-07)
+   · 영문 타이틀/로고만 세리프(Cormorant Garamond)
+   · 한글과 금액 숫자는 전부 얇고 정갈한 고딕(Pretendard) 300~500
+   ========================================================================== */
+.brand-kr,
+.item-brand,
+.item-name,
+.item-purchase-fixed strong,
+.item-price,
+.item-return,
+.item-sub,
+.card-title,
+.brand-title,
+.news-title,
+.hero-label,
+.hero-diff,
+.metric-val,
+.hero-won,
+.chip,
+.form-label,
+.suggest-item.product-suggest-item .psi-name,
+.suggest-item.product-suggest-item .psi-price,
+.empty-title,
+.nav-btn,
+.toast,
+.settings-section-title,
+.wish-price,
+.wish-price-miss,
+.cat-admin-name,
+.cat-field,
+.sr-sec-title,
+.sr-tone-label,
+.sr-select-label,
+.sr-select-value,
+.sr-pick-item,
+.sr-pick-title,
+.sr-item-brand,
+.sr-item-name,
+.sr-pin,
+.ap-label,
+.ap-diff-label,
+.ap-metrics .metric-label,
+.ap-metrics .metric-val,
+.btn {
+  font-family: var(--font-sans);
+}
+
+.item-name,
+.news-title,
+.card-title,
+.empty-title,
+.hero-label,
+.hero-diff,
+.metric-val,
+.chip,
+.form-label,
+.psi-name,
+.psi-price,
+.nav-btn,
+.settings-section-title,
+.wish-price,
+.wish-price-miss,
+.cat-admin-name,
+.sr-sec-title,
+.sr-tone-label,
+.sr-select-value,
+.sr-pick-item,
+.sr-pick-title,
+.sr-pin,
+.photo-ai-title,
+.brand-kr,
+.ap-label,
+.ap-diff-label,
+.btn {
+  font-weight: 500;
+}
+
+.brand-title { font-family: var(--font-serif); font-weight: 600; }   /* Worthique */
+.brand-slogan { font-family: var(--font-serif); }                    /* Beyond Luxury, Into Assets. */
+.sr-head-title-en { font-family: var(--font-serif); }                /* Style Lookbook */
+.ap-eyebrow { font-family: var(--font-serif); }                      /* APPRAISAL */
+.jb-mark-script, .jb-mark-sub { font-family: var(--font-serif); }    /* 보석함 서명 */
+.item-price, .ap-value, .hero-amount, .hero-total {
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+.ap-value { font-weight: 300; }
+
+
+/* -------------------------------------------- 제품등록 — 사진 먼저, 폼은 접어 두기
+   새 제품 등록 모드에서는 사진 박스와 작은 안내 버튼만 보이고,
+   사진을 고르거나 `사진 없이 직접 입력하기`를 누르면 폼이 부드럽게 펼쳐집니다.
+   (수정 모드에서는 처음부터 펼쳐 두고 이 버튼은 숨깁니다.) */
+.form-more-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  margin: 2px 0 14px;
+  padding: 9px 4px;
+  border: 0;
+  background: none;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--text-muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.form-more-toggle[hidden] { display: none; }
+.form-more-caret {
+  display: inline-block;
+  font-size: 10px;
+  color: var(--gold-dark);
+  transition: transform 0.25s ease;
+}
+.form-more-toggle[aria-expanded="true"] .form-more-caret { transform: rotate(180deg); }
+.form-more {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height 0.36s cubic-bezier(0.22, 0.7, 0.3, 1), opacity 0.24s ease;
+}
+.form-more.is-open { max-height: 1600px; opacity: 1; }

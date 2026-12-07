@@ -48,8 +48,8 @@ html.theme-dark {
   --radius: 20px;
   --radius-sm: 12px;
 
-  --font-sans: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont,
-               "Apple SD Gothic Neo", "Noto Sans CJK KR", sans-serif;
+  --font-sans: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont,
+               "Apple SD Gothic Neo", "Noto Sans KR", "Roboto", sans-serif;
   --font-serif: "Cormorant Garamond", "Noto Serif KR", "Noto Serif CJK KR",
                 "Hahmlet", Georgia, serif;
 }
@@ -137,7 +137,7 @@ html.theme-dark .card {
 html.theme-dark .card-header { border: 0; }
 
 html.theme-dark .card-title {
-  font-weight: 600;
+  font-weight: 500;
   font-size: 14.5px;
   letter-spacing: 0.01em;
   color: var(--text);
@@ -305,21 +305,21 @@ html.theme-dark .item-thumb {
   border: 1px solid rgba(212, 181, 129, 0.22);
   border-radius: 14px;
   color: var(--gold);
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
 }
 html.theme-dark .item-thumb img {
   filter: sepia(0.07) saturate(0.93) contrast(1.02) brightness(0.92);
 }
 
 html.theme-dark .item-brand {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 9.5px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.16em;
   color: rgba(212, 181, 129, 0.82);
 }
 html.theme-dark .item-name {
-  font-family: "Worthique Serif KR", var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 15.5px;
   font-weight: 400;
   letter-spacing: 0.005em;
@@ -333,12 +333,12 @@ html.theme-dark .item-bottom-row {
 }
 html.theme-dark .item-purchase-fixed { color: var(--text-muted); font-size: 10.5px; }
 html.theme-dark .item-purchase-fixed strong {
-  font-family: "Worthique Serif KR", var(--font-serif);
+  font-family: var(--font-sans);
   font-weight: 400;
   color: var(--text-sub);
 }
 html.theme-dark .item-price {
-  font-family: "Worthique Serif KR", var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 17px;
   font-weight: 400;
   letter-spacing: 0.005em;
@@ -346,7 +346,7 @@ html.theme-dark .item-price {
   color: #F3EBDB;
 }
 html.theme-dark .item-return {
-  font-family: "Worthique Serif KR", var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 400;
   color: var(--gold);
@@ -1163,8 +1163,8 @@ html.theme-dark .jb-case {
 }
 
 html.theme-dark .jb-silk {
-  background-color: #0A0807;
-  background-image: url("assets/silk-bg-dark.jpg");
+  background-color: #1A1C1F;
+  background-image: url("assets/silk-bg-dark.jpg?v=20261207-10");
 }
 
 html.theme-dark .jb-silk::after {
@@ -1180,12 +1180,12 @@ html.theme-dark .jb-case::before {
 }
 
 html.theme-dark .jb-mark-script {
-  color: rgba(244, 233, 212, 0.88);
+  color: rgba(244, 233, 212, 0.7);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
 html.theme-dark .jb-mark-sub {
-  color: rgba(226, 208, 178, 0.62);
+  color: rgba(226, 208, 178, 0.5);
 }
 
 html.theme-dark .jb-medal {
@@ -1253,3 +1253,35 @@ html.theme-dark .ap-divider {
 }
 html.theme-dark .ap-metrics .metric-label { color: var(--text-muted); }
 html.theme-dark .ap-metrics .metric-val { color: var(--text); }
+
+/* 한글은 얇은 고딕 300~500 — 다크 테마에서도 같은 규칙 */
+html.theme-dark .item-name,
+html.theme-dark .item-brand,
+html.theme-dark .sr-sec-title,
+html.theme-dark .sr-tone-label,
+html.theme-dark .sr-select-value,
+html.theme-dark .sr-pick-item,
+html.theme-dark .ap-label,
+html.theme-dark .nav-btn,
+html.theme-dark .chip,
+html.theme-dark .btn,
+html.theme-dark .photo-ai-title,
+html.theme-dark .theme-name {
+  font-family: var(--font-sans);
+  font-weight: 500;
+}
+html.theme-dark .brand-title,
+html.theme-dark .brand-slogan,
+html.theme-dark .sr-head-title-en,
+html.theme-dark .ap-eyebrow,
+html.theme-dark .jb-mark-script,
+html.theme-dark .jb-mark-sub {
+  font-family: var(--font-serif);
+}
+html.theme-dark .empty-title,
+html.theme-dark .toast,
+html.theme-dark .hero-diff,
+html.theme-dark .metric-val,
+.theme-name,
+.photo-ai-title,
+.ai-candidate .ac-name { font-weight: 500; }

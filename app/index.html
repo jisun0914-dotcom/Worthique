@@ -29,8 +29,8 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="워티크" />
-  <link rel="stylesheet" href="styles.css?v=20261207-09" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261207-09" />
+  <link rel="stylesheet" href="styles.css?v=20261207-10" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261207-10" />
 <meta name="description" content="사진 찍으면 제품명·스펙·현시세까지 자동완성. 내가 산 가격과 지금 가격을 한눈에 비교하세요." />
 <link rel="canonical" href="https://jisun0914-dotcom.github.io/Worthique/app/" />
 <meta property="og:type" content="website" />
@@ -300,6 +300,14 @@
               </div>
             </div>
 
+            <!-- 사진 없이 직접 입력 — 처음에는 조용히 접혀 있다가 누르면 폼이 펼쳐집니다 -->
+            <button type="button" class="form-more-toggle" id="btnFormMore" aria-expanded="false" aria-controls="formMore">
+              <span>사진 없이 직접 입력하기</span>
+              <span class="form-more-caret" aria-hidden="true">▾</span>
+            </button>
+
+            <div class="form-more" id="formMore">
+
             <div class="form-group">
               <label class="form-label" for="fBrand">브랜드</label>
               <div class="brand-suggest">
@@ -363,6 +371,7 @@
               <button type="button" class="btn btn-outline" id="btnCancelEdit" style="display:none; width:34%;">취소</button>
               <button type="submit" class="btn btn-primary" id="btnSubmitItem">보석함에 등록하기</button>
             </div>
+            </div><!-- /.form-more -->
           </form>
         </div>
       </section>
@@ -742,9 +751,9 @@
 
   <script src="vendor/supabase.js"></script>
   <script src="config.js"></script>
-  <script src="brands.js?v=20261207-09"></script>
-  <script src="catalog.js?v=20261207-09"></script>
-  <script src="app.js?v=20261207-09"></script>
-  <script src="showroom.js?v=20261207-09"></script>
+  <script src="brands.js?v=20261207-10"></script>
+  <script src="catalog.js?v=20261207-10"></script>
+  <script src="app.js?v=20261207-10"></script>
+  <script src="showroom.js?v=20261207-10"></script>
 </body>
 </html>
