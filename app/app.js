@@ -1512,10 +1512,23 @@
     }).join("");
   }
 
-  /* ---------------------------------------------------- 럭셔리 벨벳 보석함
-     사진이 있는 제품은 칸을 꽉 채우고, 사진이 없는 제품은 브랜드 모노그램과
-     보석 아이콘을 벨벳에 각인한 칸으로 채웁니다. 칸에는 글자·가격이 없습니다. */
+  /* ---------------------------------------------------- 실사 보석함 화보
+     사진이 있는 제품은 벨벳 트레이 위에 사진만 얹고, 사진이 없는 제품은
+     벨벳이 은은히 비치는 스웨이드 각인 칸으로 채웁니다. 칸에는 글자·가격이 없습니다. */
   const BOX_COLUMNS = 4;
+  const BOX_PAD = 5;
+  const BOX_GAP = 3;
+
+  function seededRandom(seed) {
+    let a = seed >>> 0;
+    return function next() {
+      a += 0x6D2B79F5;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
 
   function buildTrayCell(it, idx) {
     const url = photoUrl(it.photo_path);
@@ -1527,19 +1540,15 @@
     }
     const info = getBrandInfo(it.brand);
     const mono = String(info.en || it.brand || "W").replace(/\s+/g, "").slice(0, 2).toUpperCase();
-    return `<button ${common}>
-      <span class="jb-mark" aria-hidden="true">
-        <span class="jb-gem"><svg viewBox="0 0 24 24"><path d="M12 3.7 19 8.6 12 20.3 5 8.6z"/><path d="M5.2 8.6h13.6"/><path d="M12 8.6v11.5"/></svg></span>
-        <span class="jb-initial">${esc(mono)}</span>
-      </span>
-    </button>`;
+    return `<button ${common}><span class="jb-initial" aria-hidden="true">${esc(mono)}</span></button>`;
   }
 
   function buildTrayHtml(list) {
     /* 사진이 있는 제품을 먼저 — 보석함 첫인상은 실물이 맡습니다. */
     const arranged = [...list].sort((a, b) => (photoUrl(b.photo_path) ? 1 : 0) - (photoUrl(a.photo_path) ? 1 : 0));
     const cells = arranged.map(buildTrayCell);
-    /* 보석함은 언제나 두 줄 이상 — 브랜드 하나만 골라도 트레이 모양이 유지됩니다. */
+    /* 칸은 언제나 한 줄을 꽉 채우고, 트레이는 최소 두 줄 — 브랜드 하나만 골라도
+       보석함 모양이 유지됩니다. */
     const minCells = BOX_COLUMNS * 2;
     const rest = cells.length % BOX_COLUMNS;
     let pad = rest ? BOX_COLUMNS - rest : 0;
@@ -1548,39 +1557,56 @@
       const idx = cells.length;
       cells.push(`<span class="jb-cell is-blank" aria-hidden="true" style="--i:${idx}; --r:${Math.floor(idx / BOX_COLUMNS)}; --c:${idx % BOX_COLUMNS}"></span>`);
     }
-    return cells.join("");
+    return { html: cells.join(""), rows: Math.max(1, Math.ceil(cells.length / BOX_COLUMNS)) };
   }
 
-  /* 뚜껑이 열린 자리를 미리 재어 상자 위쪽에 그만큼 자리를 비워 둡니다.
-     투영 기준(perspective-origin)이 상자 위쪽 모서리라, 무대 높이가 바뀌어도
-     재는 값은 흔들리지 않습니다. */
-  function syncBoxGeometry() {
-    const box = $("jewelBox");
-    const lid = $("jewelBoxLid");
+  /* 중앙의 황금빛 W 빛구슬이 응축했다가 지니처럼 펑 터지도록,
+     별빛 입자를 한 번만 만들어 둡니다(같은 자리에서 터지게 결정적으로 배치). */
+  function seedSparks() {
+    const genie = $("jewelBoxGenie");
+    if (!genie || genie.dataset.ready === "1") return;
+    genie.dataset.ready = "1";
+    const rnd = seededRandom(20261207);
+    const frag = [];
+    for (let i = 0; i < 26; i += 1) {
+      const ang = (i / 26) * Math.PI * 2 + (rnd() - 0.5) * 0.36;
+      const dist = 0.46 + rnd() * 0.64;
+      const ax = (Math.cos(ang) * dist).toFixed(3);
+      const ay = (Math.sin(ang) * dist * 0.88).toFixed(3);
+      const sz = (3 + rnd() * 4.8).toFixed(1);
+      const delay = (0.09 + rnd() * 0.09).toFixed(3);
+      const dur = (0.7 + rnd() * 0.26).toFixed(3);
+      const dot = rnd() < 0.38 ? " is-dot" : "";
+      frag.push(`<i class="jb-spark${dot}" style="--ax:${ax}; --ay:${ay}; --sz:${sz}px; --delay:${delay}s; --dur:${dur}s"></i>`);
+    }
+    genie.insertAdjacentHTML("beforeend", frag.join(""));
+  }
+
+  /* 트레이 인서트의 칸 크기 — 벨벳 트레이 상자에 꼭 맞는 정사각형으로 재어 둡니다. */
+  function sizeTrayCells() {
     const tray = $("jewelBoxTray");
-    const kase = box ? box.querySelector(".jb-case") : null;
-    const well = box ? box.querySelector(".jb-well") : null;
-    if (!box || !lid || !tray || !kase || !well) return false;
-    const cr = kase.getBoundingClientRect();
-    const wr = well.getBoundingClientRect();
-    if (!cr.height || !wr.height) return false;
-    /* 절대 위치 기준점은 상자의 padding box — 테두리 두께만큼 보정합니다. */
-    box.style.setProperty("--jb-lid-x", `${Math.round(wr.left - cr.left - kase.clientLeft)}px`);
-    box.style.setProperty("--jb-lid-w", `${Math.round(wr.width)}px`);
-    /* 뚜껑은 상자 뒤쪽 모서리에서 벨벳 턱 아래까지 덮습니다. */
-    box.style.setProperty("--jb-lid-h", `${Math.round(wr.bottom - cr.top - kase.clientTop)}px`);
-    lid.classList.add("is-measuring");
-    const lr = lid.getBoundingClientRect();
-    const need = Math.max(0, Math.ceil(cr.top - lr.top) + 6);
-    lid.classList.remove("is-measuring");
-    box.style.setProperty("--jb-open-h", `${need}px`);
-    return true;
+    if (!tray) return;
+    const wrap = tray.closest(".jb-tray-wrap");
+    if (!wrap) return;
+    const w = wrap.clientWidth;
+    const h = wrap.clientHeight;
+    if (!w || !h) return;
+    const cols = BOX_COLUMNS;
+    const rows = Math.max(1, Number(tray.style.getPropertyValue("--rows")) || 1);
+    const byWidth = (w - 2 * BOX_PAD - (cols - 1) * BOX_GAP) / cols;
+    const byHeight = (h - 2 * BOX_PAD - (rows - 1) * BOX_GAP) / rows;
+    tray.style.setProperty("--cell", `${Math.max(10, Math.floor(Math.min(byWidth, byHeight)))}px`);
   }
 
   function playBoxReveal() {
     const box = $("jewelBox");
-    if (!box) return;
-    if (!syncBoxGeometry()) return;
+    const kase = $("jewelCase");
+    const genie = $("jewelBoxGenie");
+    if (!box || box.hidden || state.vaultView === "list") return;
+    seedSparks();
+    sizeTrayCells();
+    /* 빛이 카드 밖으로 새지 않게, 화보 폭에 맞춰 퍼지는 거리를 잡습니다. */
+    if (kase && genie) genie.style.setProperty("--spread", `${Math.round(kase.clientWidth * 0.4)}px`);
     box.classList.remove("is-revealed");
     void box.offsetWidth; /* 애니메이션을 다시 처음부터 */
     box.classList.add("is-revealed");
@@ -1634,7 +1660,12 @@
 
     if (isBox) {
       if (box) box.hidden = false;
-      if (tray) tray.innerHTML = buildTrayHtml(filtered);
+      const built = buildTrayHtml(filtered);
+      if (tray) {
+        tray.innerHTML = built.html;
+        tray.style.setProperty("--rows", String(built.rows));
+        sizeTrayCells();
+      }
       wrap.innerHTML = "";
       playBoxReveal();
     } else {
@@ -3285,7 +3316,7 @@
     if (tab === "showroom" && window.WorthiqueShowroom && window.WorthiqueShowroom.enter) {
       window.WorthiqueShowroom.enter();
     }
-    /* 보석함 탭에 들어올 때마다 뚜껑이 열리며 "짜잔" */
+    /* 보석함 탭에 들어올 때마다 황금빛 스파클이 펑 터집니다 */
     if (tab === "vault" && state.vaultView !== "list") playBoxReveal();
   }
 
@@ -3449,7 +3480,17 @@
     });
 
     // 정렬
-    /* 뚜껑을 다시 열어 보기 */
+    /* 화면 폭이 바뀌면 트레이 칸 크기를 다시 잽니다. */
+    const trayWrap = document.querySelector("#jewelBox .jb-tray-wrap");
+    if (trayWrap && window.ResizeObserver) {
+      let sizeRaf = 0;
+      new ResizeObserver(() => {
+        if (sizeRaf) return;
+        sizeRaf = requestAnimationFrame(() => { sizeRaf = 0; sizeTrayCells(); });
+      }).observe(trayWrap);
+    }
+
+    /* 스파클 다시 보기 */
     const boxReopen = $("jewelBoxReopen");
     if (boxReopen) {
       boxReopen.addEventListener("click", (e) => {
@@ -3458,18 +3499,6 @@
         playBoxReveal();
       });
     }
-
-    /* 화면 폭이 바뀌면 뚜껑 자리를 다시 잽니다. */
-    let boxResizeRaf = 0;
-    window.addEventListener("resize", () => {
-      if (boxResizeRaf) return;
-      boxResizeRaf = requestAnimationFrame(() => {
-        boxResizeRaf = 0;
-        const box = $("jewelBox");
-        if (!box || box.hidden || state.vaultView === "list") return;
-        syncBoxGeometry();
-      });
-    });
 
     $("vaultSort").addEventListener("change", (e) => { state.sortBy = e.target.value; renderVault(); });
     $("vaultViewToggle").addEventListener("click", (e) => {

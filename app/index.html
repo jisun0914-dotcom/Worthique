@@ -29,8 +29,8 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="워티크" />
-  <link rel="stylesheet" href="styles.css?v=20261207-06" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261207-06" />
+  <link rel="stylesheet" href="styles.css?v=20261207-07" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261207-07" />
 <meta name="description" content="사진 찍으면 제품명·스펙·현시세까지 자동완성. 내가 산 가격과 지금 가격을 한눈에 비교하세요." />
 <link rel="canonical" href="https://jisun0914-dotcom.github.io/Worthique/app/" />
 <meta property="og:type" content="website" />
@@ -153,50 +153,26 @@
       <section id="tab-vault" class="tab-pane active">
         <div class="chips-scroll" id="brandFilterChips"></div>
 
-        <!-- 럭셔리 벨벳 보석함 — 뒤쪽 금장 힌지를 축으로 뚜껑이 젖혀 열립니다.
-             칸에는 사진만 담깁니다. 칸을 누르면 기존 상세 모달이 열립니다. -->
+        <!-- 실사 보석함 화보 — 사진 자체가 럭셔리 프레임입니다.
+             벨벳 트레이 위에 내 보석이 얇은 샴페인 골드 헤어라인으로 얹히고,
+             열릴 때는 황금빛 스파클이 지니처럼 펑 터지며 피어오릅니다.
+             칸을 누르면 기존 상세 모달이 열립니다. -->
         <div class="jewel-box" id="jewelBox" role="group" aria-label="나의 보석함">
           <div class="jb-stage" id="jewelBoxStage">
-            <div class="jb-case">
-              <!-- 뚜껑 — 상자 뒤쪽 모서리를 축으로 : 닫힘 rotateX(0) → 열림 rotateX(108deg).
-                   90°에서 앞뒤 면이 바뀌어 이음새가 보이지 않습니다. -->
-              <div class="jb-lid" id="jewelBoxLid">
-                <div class="jb-lid-face jb-lid-face--out">
-                  <span class="jb-out-leather" aria-hidden="true"></span>
-                  <span class="jb-out-frame" aria-hidden="true"></span>
-                  <span class="jb-out-mono" aria-hidden="true">W</span>
-                  <span class="jb-clasp" aria-hidden="true"><span class="jb-clasp-w">W</span></span>
-                </div>
-                <div class="jb-lid-face jb-lid-face--in">
-                  <span class="jb-in-velvet" aria-hidden="true"></span>
-                  <span class="jb-in-frame" aria-hidden="true"></span>
-                  <span class="jb-in-rim" aria-hidden="true"></span>
-                  <span class="jb-in-crest">Worthique</span>
-                  <span class="jb-in-sub">PRIVATE COLLECTION</span>
-                  <span class="jb-in-shade" aria-hidden="true"></span>
-                </div>
-              </div>
-
-              <div class="jb-hinge" aria-hidden="true">
-                <span class="jb-hinge-line"></span>
-                <span class="jb-hinge-bar"></span>
-                <span class="jb-hinge-bar"></span>
-                <span class="jb-hinge-line"></span>
-              </div>
-              <div class="jb-well">
-                <div class="jb-velvet" aria-hidden="true"></div>
+            <div class="jb-case" id="jewelCase" role="img" aria-label="열린 럭셔리 보석함">
+              <div class="jb-tray-wrap">
                 <div class="jb-tray" id="jewelBoxTray"></div>
-                <div class="jb-grain" aria-hidden="true"></div>
-                <div class="jb-spot" aria-hidden="true"></div>
-                <div class="jb-sheen" aria-hidden="true"></div>
               </div>
-              <div class="jb-front">
-                <span class="jb-front-line" aria-hidden="true"></span>
-                <span class="jb-lock" aria-hidden="true"></span>
-                <button class="jb-reopen" id="jewelBoxReopen" type="button" aria-label="보석함 다시 열기" title="다시 열기">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 12a8.4 8.4 0 1 1-2.5-6"/><path d="M20.6 4.2v4.6h-4.6"/></svg>
-                </button>
+              <span class="jb-wash" aria-hidden="true"></span>
+              <div class="jb-genie" id="jewelBoxGenie" aria-hidden="true">
+                <span class="jb-rays"></span>
+                <span class="jb-flare"></span>
+                <span class="jb-ring"></span>
+                <span class="jb-orb"><span class="jb-orb-w">W</span></span>
               </div>
+              <button class="jb-reopen" id="jewelBoxReopen" type="button" aria-label="보석함 다시 열기" title="다시 열기">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 12a8.4 8.4 0 1 1-2.5-6"/><path d="M20.6 4.2v4.6h-4.6"/></svg>
+              </button>
             </div>
           </div>
         </div>
@@ -766,7 +742,7 @@
   <script src="config.js"></script>
   <script src="brands.js?v=20261207-06"></script>
   <script src="catalog.js?v=20261207-06"></script>
-  <script src="app.js?v=20261207-06"></script>
+  <script src="app.js?v=20261207-07"></script>
   <script src="showroom.js?v=20261207-06"></script>
 </body>
 </html>
