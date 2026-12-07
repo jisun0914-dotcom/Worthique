@@ -153,7 +153,7 @@ function buildPrompt(brand: string, name: string, aspect: Aspect): string {
     "[Framing]",
     "The product fills most of the frame, with a small, even white margin around it. The entire product is inside the frame — nothing is cropped or cut off. Sharp focus, high detail, natural, true-to-life colour.",
     "",
-    `Square ${aspect} composition, the white background extending edge to edge.`,
+    `${aspect} composition, the white background extending edge to edge.`,
     "",
     "[Strictly avoid]",
     "Any text, letters, numbers, logo overlay, watermark, signature, border, frame, card or label added to the picture. Any human hand, finger or skin. Any extra jewellery or object. Any background texture, colour or gradient. Any drop shadow or reflection. Any collage, split screen or multiple panels.",
