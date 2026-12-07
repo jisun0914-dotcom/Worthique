@@ -1543,8 +1543,8 @@
             <span class="card-sub" style="margin-left:6px;">${row.count}점</span>
           </div>
           <div style="text-align:right;">
-            <div class="num" style="font-size:14px; font-weight:700;">${esc(fmtKRW(row.current))}</div>
-            <div style="font-size:12px; font-weight:600;">${pctHtml}</div>
+            <div class="num" style="font-size:14px; font-weight:300;">${esc(fmtKRW(row.current))}</div>
+            <div style="font-size:12px; font-weight:300;">${pctHtml}</div>
           </div>
         </div>
       `;
@@ -2206,9 +2206,35 @@
     return kind;
   }
 
-  /* 종류별 화보 폭(%) — 기준 폭(base)에 종류별 비율을 곱하고 한도를 둡니다. */
-  function photoWidthFor(kind, base) {
-    if (kind === "jewelry") return Math.min(23, base * 0.58);
+  /* 주얼리도 실물처럼 두 갈래 — 반지·귀걸이는 손끝만 하고, 팔찌·목걸이·시계는 길게 늘어집니다. */
+  const JEWEL_RING_WORDS = ["반지", "링", "귀걸이", "이어링", "이어커프", "이어 커프", "커프", "피어싱",
+    "스터드", "브로치", "ring", "earring", "ear cuff", "piercing", "stud", "brooch"];
+  const JEWEL_LONG_WORDS = ["팔찌", "브레이슬릿", "브레이슬렛", "뱅글", "목걸이", "네크리스", "펜던트", "시계",
+    "bracelet", "bangle", "necklace", "pendant", "watch"];
+
+  function jewelryForm(it, ratio) {
+    let cat = String((it && it.category) || "").trim();
+    if (!cat) {
+      const m = it ? findCatalogMatch(it.brand, it.name, it.spec) : null;
+      if (m) cat = String(m.category || "");
+    }
+    const text = `${cat} ${(it && it.brand) || ""} ${(it && it.name) || ""} ${(it && it.spec) || ""}`
+      .toLowerCase().replace(/스털링/g, " ").replace(/백금/g, " ");
+    const has = (w) => (w.length <= 1
+      ? new RegExp(`(^|[^0-9a-z가-힣])${w}([^0-9a-z가-힣]|$)`).test(text)
+      : text.indexOf(w) >= 0);
+    if (JEWEL_RING_WORDS.some(has)) return "ring";
+    if (JEWEL_LONG_WORDS.some(has)) return "long";
+    return ratio && ratio >= 1.35 ? "long" : "ring";   /* 낱말이 없으면 사진이 세로로 긴지로 */
+  }
+
+  /* 종류별 화보 폭(%) — 기준 폭(base)에 종류별 비율을 곱하고 한도를 둡니다.
+     주얼리는 가방 옆에서 실물 비율로 아담하게 — 반지·귀걸이 12~14%, 팔찌·목걸이·시계 14~17%. */
+  function photoWidthFor(kind, base, it, ratio) {
+    if (kind === "jewelry") {
+      if (jewelryForm(it, ratio) === "ring") return Math.min(14, base * 0.38);
+      return Math.min(17, base * 0.46);
+    }
     if (kind === "wallet") return Math.min(31, base * 0.82);
     if (kind === "bag") return base;
     return Math.min(33, base * 0.9);   /* 종류를 모르는 제품은 중간 크기 */
@@ -2250,12 +2276,13 @@
       const rnd = seededRandom(hashSeed(c.it.id));
       c.rot = c.photo ? (rnd() - 0.5) * (c.kind === "bag" ? 3.4 : 5.6) : (rnd() - 0.5) * 20;
       c.w = c.photo
-        ? photoWidthFor(c.kind, base) * (0.97 + rnd() * 0.05)
+        ? photoWidthFor(c.kind, base, c.it, c.ratio) * (0.97 + rnd() * 0.05)
         : Math.min(medalCap, medalW * (0.78 + rnd() * 0.34));
       c.ratio = Math.max(0.28, Math.min(3.0, c.ratio));
       c.h = c.photo ? c.w * c.ratio : c.w;
-      /* 세로로 긴 사진(목걸이 등)은 높이를 묶어 화보를 잡아먹지 않게 */
-      if (c.photo && c.h > 42) { c.h = 42; c.w = c.h / c.ratio; }
+      /* 세로로 긴 사진(목걸이 등)은 높이를 묶어 화보를 잡아먹지 않게 — 주얼리는 더 낮게 */
+      const tallCap = c.kind === "jewelry" ? 29 : 42;
+      if (c.photo && c.h > tallCap) { c.h = tallCap; c.w = c.h / c.ratio; }
       const rad = Math.abs(c.rot) * Math.PI / 180;
       c.bw = c.w * Math.cos(rad) + c.h * Math.sin(rad);
       c.bh = c.w * Math.sin(rad) + c.h * Math.cos(rad);
@@ -2761,7 +2788,7 @@
           const label = { receipt: "영수증", warranty: "보증서", certificate: "정품카드", repair: "수선", other: "기타" }[d.doc_type] || "서류";
           return `<div class="doc-tile">
             ${isPdf
-              ? `<a href="${esc(u || "#")}" target="_blank" rel="noopener" style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--gold-dark);text-decoration:none;">PDF</a>`
+              ? `<a href="${esc(u || "#")}" target="_blank" rel="noopener" style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-size:11px;font-weight:300;color:var(--gold-dark);text-decoration:none;">PDF</a>`
               : (u ? `<img src="${esc(u)}" alt="${esc(label)}" data-doc-preview="${esc(u)}"/>` : `<span style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-size:10px;color:var(--text-muted);">불러오는 중</span>`)}
             <button type="button" class="doc-del" data-doc-delete="${esc(d.id)}" data-item="${esc(it.id)}">✕</button>
             <span class="doc-type">${esc(label)}</span>
@@ -2931,7 +2958,7 @@
 
   function resetItemForm() {
     $("editItemId").value = "";
-    $("formTitle").textContent = "새 제품 등록";
+    $("formTitle").textContent = "Add Item";
     $("btnSubmitItem").textContent = "보석함에 등록하기";
     $("btnCancelEdit").style.display = "none";
     $("itemForm").reset();
@@ -2983,7 +3010,7 @@
 
     $("editItemId").value = it.id;
     setFormMore(true);
-    $("formTitle").textContent = "제품 정보 수정";
+    $("formTitle").textContent = "Edit Item";
     $("btnSubmitItem").textContent = "수정 저장하기";
     $("btnCancelEdit").style.display = "inline-flex";
 

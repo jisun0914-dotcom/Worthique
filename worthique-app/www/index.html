@@ -29,8 +29,8 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="워티크" />
-  <link rel="stylesheet" href="styles.css?v=20261207-10" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261207-10" />
+  <link rel="stylesheet" href="styles.css?v=20261207-11" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261207-11" />
 <meta name="description" content="사진 찍으면 제품명·스펙·현시세까지 자동완성. 내가 산 가격과 지금 가격을 한눈에 비교하세요." />
 <link rel="canonical" href="https://jisun0914-dotcom.github.io/Worthique/app/" />
 <meta property="og:type" content="website" />
@@ -232,23 +232,26 @@
 
       <!-- 3. 위시리스트 -->
       <section id="tab-wish" class="tab-pane">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px;">
-          <div>
-            <h2 class="card-title" style="margin:0;">위시리스트</h2>
-            <div class="card-sub">언젠가, 나의 것이 될 아름다움.</div>
+        <!-- 룩북(Style Lookbook)과 같은 세리프 제목·여백으로 -->
+        <div class="sr-head" style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+          <div class="sr-head-l">
+            <h2 class="sr-head-title sr-head-title-en">Wishlist</h2>
+            <p class="sr-head-sub">언젠가, 나의 것이 될 아름다움.</p>
           </div>
-          <button class="btn btn-gold btn-sm" id="btnOpenWishModal">+ 추가</button>
+          <button class="btn btn-gold btn-sm" id="btnOpenWishModal" style="margin-top:6px;">+ 추가</button>
         </div>
         <div class="items-grid" id="wishList"></div>
       </section>
 
       <!-- 4. 제품등록 -->
       <section id="tab-add" class="tab-pane">
-        <div class="card">
-          <div class="card-header">
-            <h2 class="card-title" id="formTitle">새 제품 등록</h2>
+        <div class="sr-head">
+          <div class="sr-head-l">
+            <h2 class="sr-head-title sr-head-title-en" id="formTitle">Add Item</h2>
+            <p class="sr-head-sub">사진 한 장으로 소장품을 보석함에 담아 보세요.</p>
           </div>
-
+        </div>
+        <div class="card">
           <form id="itemForm">
             <input type="hidden" id="editItemId" value="" />
 
@@ -361,7 +364,7 @@
 
             <div class="lookup-box">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-                <span style="font-size:13px; font-weight:700;">현재 공식 정가</span>
+                <span style="font-size:13px; font-weight:300;">현재 공식 정가</span>
                 <button type="button" class="btn btn-gold btn-sm" id="btnLookupOfficial">정가 확인</button>
               </div>
               <input class="form-input" id="fSourceUrl" placeholder="공식 제품 URL (선택)" style="font-size:12px; padding:8px 10px; margin-bottom:8px;" />
@@ -383,11 +386,17 @@
 
       <!-- 5. 설정 / 계정 -->
       <section id="tab-settings" class="tab-pane">
+        <div class="sr-head">
+          <div class="sr-head-l">
+            <h2 class="sr-head-title sr-head-title-en">Settings</h2>
+            <p class="sr-head-sub">테마와 계정을 관리합니다.</p>
+          </div>
+        </div>
         <div class="card">
           <div class="account-row">
             <div class="account-avatar" id="accountAvatar">W</div>
             <div style="min-width:0;">
-              <div style="font-size:15px; font-weight:700;" id="accountName">워티크 사용자</div>
+              <div style="font-size:15px; font-weight:400;" id="accountName">워티크 사용자</div>
               <div class="card-sub" id="accountEmail" style="word-break:break-all;"></div>
             </div>
           </div>
@@ -756,9 +765,9 @@
 
   <script src="vendor/supabase.js"></script>
   <script src="config.js"></script>
-  <script src="brands.js?v=20261207-10"></script>
-  <script src="catalog.js?v=20261207-10"></script>
-  <script src="app.js?v=20261207-10"></script>
-  <script src="showroom.js?v=20261207-10"></script>
+  <script src="brands.js?v=20261207-11"></script>
+  <script src="catalog.js?v=20261207-11"></script>
+  <script src="app.js?v=20261207-11"></script>
+  <script src="showroom.js?v=20261207-11"></script>
 </body>
 </html>

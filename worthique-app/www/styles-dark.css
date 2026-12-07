@@ -137,7 +137,7 @@ html.theme-dark .card {
 html.theme-dark .card-header { border: 0; }
 
 html.theme-dark .card-title {
-  font-weight: 500;
+  font-weight: 400;
   font-size: 14.5px;
   letter-spacing: 0.01em;
   color: var(--text);
@@ -152,7 +152,7 @@ html.theme-dark .card-sub {
 /* 자산현황 히어로 */
 html.theme-dark .hero-label {
   font-size: 10.5px;
-  font-weight: 500;
+  font-weight: 300;
   letter-spacing: 0.12em;
   color: var(--text-muted);
   margin-bottom: 10px;
@@ -161,7 +161,7 @@ html.theme-dark .hero-label {
 html.theme-dark .hero-value {
   font-family: var(--font-sans);
   font-size: 36px;
-  font-weight: 800;
+  font-weight: 300;
   font-variant-numeric: tabular-nums;
   line-height: 1.12;
   letter-spacing: -0.02em;
@@ -173,7 +173,7 @@ html.theme-dark .hero-value {
 html.theme-dark .hero-value .hero-won {
   font-family: var(--font-sans);
   font-size: 0.66em;
-  font-weight: 700;
+  font-weight: 300;
   font-variant-numeric: normal;
   letter-spacing: 0.02em;
   margin-left: 0.28em;
@@ -183,7 +183,7 @@ html.theme-dark .hero-value .hero-won {
 
 html.theme-dark .hero-diff {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 300;
   letter-spacing: 0.01em;
   border-radius: 999px;
   padding: 5px 12px;
@@ -218,7 +218,7 @@ html.theme-dark .metric-label {
 }
 html.theme-dark .metric-val {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 300;
   color: var(--text-sub);
   letter-spacing: 0.01em;
 }
@@ -233,7 +233,7 @@ html.theme-dark .chart-meta strong {
   color: var(--gold);
   font-family: var(--font-sans);
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: 0.005em;
 }
 
@@ -273,7 +273,7 @@ html.theme-dark .chip {
   background: transparent;
   border: 1px solid rgba(245, 240, 232, 0.10);
   color: var(--text-muted);
-  font-weight: 500;
+  font-weight: 300;
   letter-spacing: 0.015em;
   padding: 6px 13px;
 }
@@ -314,7 +314,7 @@ html.theme-dark .item-thumb img {
 html.theme-dark .item-brand {
   font-family: var(--font-sans);
   font-size: 9.5px;
-  font-weight: 500;
+  font-weight: 300;
   letter-spacing: 0.16em;
   color: rgba(212, 181, 129, 0.82);
 }
@@ -340,7 +340,7 @@ html.theme-dark .item-purchase-fixed strong {
 html.theme-dark .item-price {
   font-family: var(--font-sans);
   font-size: 17px;
-  font-weight: 400;
+  font-weight: 300;
   letter-spacing: 0.005em;
   font-variant-numeric: tabular-nums;
   color: #F3EBDB;
@@ -348,7 +348,7 @@ html.theme-dark .item-price {
 html.theme-dark .item-return {
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: 300;
   color: var(--gold);
 }
 html.theme-dark .item-return .up,
@@ -361,7 +361,7 @@ html.theme-dark .flat { color: var(--text-muted); }
 /* -------------------------------------------------------------------- 폼 */
 html.theme-dark .form-label {
   font-size: 10.5px;
-  font-weight: 500;
+  font-weight: 300;
   letter-spacing: 0.10em;
   color: var(--text-muted);
   margin-bottom: 7px;
@@ -423,7 +423,7 @@ html.theme-dark .lookup-box {
 }
 html.theme-dark .lookup-box span { color: var(--text-sub); }
 html.theme-dark .lookup-status { color: var(--text-muted); font-size: 11.5px; }
-html.theme-dark .lookup-status strong { color: var(--gold); font-weight: 600; }
+html.theme-dark .lookup-status strong { color: var(--gold); font-weight: 400; }
 html.theme-dark .est-badge {
   background: rgba(197, 164, 109, 0.12);
   border-color: rgba(197, 164, 109, 0.38);
@@ -444,7 +444,7 @@ html.theme-dark .suggest-item.product-suggest-item .psi-price { color: var(--gol
 html.theme-dark .btn-primary {
   background: linear-gradient(180deg, #E4CB9E 0%, #C9A96F 100%);
   color: #121114;
-  font-weight: 700;
+  font-weight: 300;
   letter-spacing: 0.02em;
   box-shadow: 0 10px 24px -14px rgba(212, 181, 129, 0.75),
               0 1px 0 rgba(255, 255, 255, 0.35) inset;
@@ -453,13 +453,13 @@ html.theme-dark .btn-gold {
   background: rgba(212, 181, 129, 0.13);
   color: var(--gold-light);
   border: 1px solid rgba(212, 181, 129, 0.45);
-  font-weight: 600;
+  font-weight: 300;
 }
 html.theme-dark .btn-outline {
   background: transparent;
   color: var(--text-sub);
   border: 1px solid rgba(245, 240, 232, 0.16);
-  font-weight: 500;
+  font-weight: 300;
 }
 html.theme-dark .btn-danger {
   background: rgba(224, 145, 127, 0.10);
@@ -469,7 +469,7 @@ html.theme-dark .btn-danger {
 
 /* ------------------------------------------------------------------ 빈 상태 */
 html.theme-dark .empty-state { color: var(--text-muted); }
-html.theme-dark .empty-title { color: var(--text-sub); font-weight: 600; }
+html.theme-dark .empty-title { color: var(--text-sub); font-weight: 400; }
 html.theme-dark .empty-ico {
   display: inline-flex;
   align-items: center;
@@ -508,7 +508,7 @@ html.theme-dark .nav-btn {
   padding: 7px 2px 6px;
   color: #8A8378;
   font-size: 9.5px;
-  font-weight: 500;
+  font-weight: 300;
   letter-spacing: 0.02em;
   transition: color 0.18s ease;
 }
@@ -589,7 +589,7 @@ html.theme-dark .modal-close { background: #1C1C20; color: var(--text-sub); }
 html.theme-dark .toast {
   background: #E9D6B0;
   color: #141417;
-  font-weight: 600;
+  font-weight: 300;
 }
 
 /* -------------------------------------------------------------- 토글/스위치 */
@@ -625,7 +625,7 @@ html.theme-dark .auth-screen {
 html.theme-dark .auth-mark { box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72); }
 html.theme-dark .auth-title {
   color: var(--text);
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: 0.02em;
   background: linear-gradient(176deg, #FBF5E9 10%, #E7D6B4 62%, #C9AE80 100%);
   -webkit-background-clip: text;
@@ -643,7 +643,7 @@ html.theme-dark .pending-receipt .pr-note { color: var(--text-sub); }
 html.theme-dark .auth-sub {
   color: var(--gold);
   letter-spacing: 0.18em;
-  font-weight: 500;
+  font-weight: 300;
   font-size: 10px;
 }
 html.theme-dark .auth-slogan { color: var(--text-muted); }
@@ -652,7 +652,7 @@ html.theme-dark .btn-google {
   background: #141417;
   border: 1px solid var(--hairline);
   color: var(--text);
-  font-weight: 600;
+  font-weight: 300;
   box-shadow: 0 16px 34px -26px #000;
 }
 html.theme-dark .auth-note { color: var(--text-muted); }
@@ -797,13 +797,13 @@ html:not(.theme-dark) .nav-btn.active::before {
 }
 .theme-name {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--text);
   letter-spacing: 0.01em;
 }
 .theme-sub {
   font-size: 9.5px;
-  font-weight: 500;
+  font-weight: 300;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -844,13 +844,13 @@ html.theme-dark .theme-swatch { border-color: rgba(212, 181, 129, 0.18); }
 .photo-ai-title {
   margin: 0;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: 0.01em;
   color: var(--text);
 }
 .photo-ai-badge {
   font-size: 9px;
-  font-weight: 700;
+  font-weight: 300;
   letter-spacing: 0.12em;
   padding: 2px 6px;
   border-radius: 999px;
@@ -927,7 +927,7 @@ html.theme-dark .theme-swatch { border-color: rgba(212, 181, 129, 0.18); }
   padding: 0;
   font-family: inherit;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 300;
   letter-spacing: 0.01em;
   color: var(--gold-dark);
   text-decoration: underline;
@@ -953,7 +953,7 @@ html.theme-dark .theme-swatch { border-color: rgba(212, 181, 129, 0.18); }
   color: #8C6B34;
   font-family: inherit;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 300;
   cursor: pointer;
   transition: background 0.18s ease, border-color 0.18s ease;
 }
@@ -1002,14 +1002,14 @@ html.theme-dark .theme-swatch { border-color: rgba(212, 181, 129, 0.18); }
 .ai-candidate .ac-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ai-candidate .ac-brand {
   font-size: 9.5px;
-  font-weight: 600;
+  font-weight: 300;
   letter-spacing: 0.11em;
   text-transform: uppercase;
   color: #B08D57;
 }
-.ai-candidate .ac-conf { font-size: 10.5px; font-weight: 600; color: var(--text-muted); }
-.ai-candidate .ac-name { font-size: 13.5px; font-weight: 600; color: var(--text); }
-.ai-candidate .ac-spec { font-weight: 500; font-size: 12px; color: var(--text-sub); }
+.ai-candidate .ac-conf { font-size: 10.5px; font-weight: 300; color: var(--text-muted); }
+.ai-candidate .ac-name { font-size: 13.5px; font-weight: 300; color: var(--text); }
+.ai-candidate .ac-spec { font-weight: 300; font-size: 12px; color: var(--text-sub); }
 .ai-candidate .ac-meta { font-size: 11.5px; color: var(--text-sub); }
 .ai-candidate .ac-reason { font-size: 11px; line-height: 1.45; color: var(--text-muted); word-break: keep-all; }
 
@@ -1254,21 +1254,24 @@ html.theme-dark .ap-divider {
 html.theme-dark .ap-metrics .metric-label { color: var(--text-muted); }
 html.theme-dark .ap-metrics .metric-val { color: var(--text); }
 
-/* 한글은 얇은 고딕 300~500 — 다크 테마에서도 같은 규칙 */
+/* 한글은 얇은 고딕 300~400 — 다크 테마에서도 같은 규칙 */
 html.theme-dark .item-name,
-html.theme-dark .item-brand,
 html.theme-dark .sr-sec-title,
+html.theme-dark .photo-ai-title,
+html.theme-dark .theme-name {
+  font-family: var(--font-sans);
+  font-weight: 400;
+}
+html.theme-dark .item-brand,
 html.theme-dark .sr-tone-label,
 html.theme-dark .sr-select-value,
 html.theme-dark .sr-pick-item,
 html.theme-dark .ap-label,
 html.theme-dark .nav-btn,
 html.theme-dark .chip,
-html.theme-dark .btn,
-html.theme-dark .photo-ai-title,
-html.theme-dark .theme-name {
+html.theme-dark .btn {
   font-family: var(--font-sans);
-  font-weight: 500;
+  font-weight: 300;
 }
 html.theme-dark .brand-title,
 html.theme-dark .brand-slogan,
@@ -1279,12 +1282,12 @@ html.theme-dark .jb-mark-sub {
   font-family: var(--font-serif);
 }
 html.theme-dark .empty-title,
+.theme-name,
+.photo-ai-title { font-weight: 400; }
 html.theme-dark .toast,
 html.theme-dark .hero-diff,
 html.theme-dark .metric-val,
-.theme-name,
-.photo-ai-title,
-.ai-candidate .ac-name { font-weight: 500; }
+.ai-candidate .ac-name { font-weight: 300; }
 
 html.theme-dark .jb-empty-line { color: rgba(240, 231, 216, 0.86); text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
 html.theme-dark .jb-empty-btn {
