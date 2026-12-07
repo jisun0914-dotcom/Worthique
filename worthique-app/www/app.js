@@ -2260,18 +2260,18 @@
     return Math.sqrt(dx * dx + dy * dy);
   }
 
-  /* 실크 화보의 높이 상한 — 화면 높이의 약 56%(360~450px).
+  /* 실크 화보의 높이 — 화면 높이의 약 64%(420~520px).
      제품이 15점을 넘어도 보석함이 한없이 길어지지 않게, 넘칠 때는 배치를 조금씩
      줄여 가며 이 상자 안에 조밀하게 담습니다. */
   function jewelBoxCapPx() {
     const h = (typeof window !== "undefined" && window.innerHeight) || 844;
-    return Math.max(360, Math.min(450, h * 0.56));
+    return Math.max(420, Math.min(520, h * 0.64));
   }
 
   function sceneLayout(list) {
     const cardW = (document.getElementById("jewelCase") || {}).clientWidth || 358;
     const capH = (jewelBoxCapPx() / cardW) * 100;      /* 상자 높이(폭 대비 %) */
-    const minH = Math.min(capH, (360 / cardW) * 100);  /* 너무 납작해지지 않게 360px 하한 */
+    const minH = Math.min(capH, (420 / cardW) * 100);  /* 너무 납작해지지 않게 420px 하한 */
     let built = null;
     let shrink = 1;
     for (let pass = 0; pass < 10; pass += 1) {
@@ -2382,16 +2382,13 @@
     /* 메달은 제품 곁 여백에 — 줄 맞춰 서지 않게 흔들림을 크게 (z 아래) */
     medals.forEach((c) => place(c, 0.26, { near: 2.6, jitter: 11, cy: 0.015 }));
 
-    let bottom = placedBoxes.reduce((m, b) => Math.max(m, b.y2), padTop);
-    let H = Math.max(minH, bottom + 2 + water);
-    H = Math.min(H, capH);
-
-    /* 1~2점일 때는 화보 가운데로 — 위에만 붙지 않게 */
-    if (n <= 2) {
-      const shift = Math.max(0, (H - water - bottom) / 2);
-      if (shift > 0.2) {
-        placed.forEach((p) => { p.y += shift; });
-      }
+    /* 화보 높이는 늘 같은 키(화면의 약 64%) — 작품 수가 적어도 여유 있게,
+       남는 자리는 위아래로 고르게 나눠 서명 위에 가운데로 놓습니다. */
+    const bottom = placedBoxes.reduce((m, b) => Math.max(m, b.y2), padTop);
+    const H = Math.max(minH, capH);
+    const shift = Math.max(0, (H - water - bottom) / 2);
+    if (shift > 0.2) {
+      placed.forEach((p) => { p.y += shift; });
     }
 
     /* 중심 좌표·폭·회전을 퍼센트로. 작은 주얼리가 위(z)에 옵니다. */
@@ -2427,15 +2424,16 @@
 
   /* ======================================================== 보석함 자유 배치
      보기 모드에서는 지금처럼 탭하면 감정서가 열리고, 오른쪽 아래 `편집`을 누르면
-     실크 위 제품을 손으로 끌어 옮기고 크기를 조절할 수 있습니다.
-     자리·배율은 제품 id 기준(localStorage) — 계정·테마가 바뀜도 내 배치는 그대로. */
+     실크 위 제품을 손으로 끌어 옮기고, 손잡이·두 손가락으로 크기와 각도를 바꿉니다.
+     자리·배율·각도는 제품 id 기준(localStorage) — 계정·테마가 바뀌어도 내 배치는 그대로. */
   const JB_PLACE_KEY = "worthique_jewel_placement_v1";
   const JB_SCALE_MIN = 0.6;
   const JB_SCALE_MAX = 1.8;
   let jbPlaces = loadJbPlaces();
   let jbEditing = false;
   let jbSelId = null;
-  let jbDrag = null;
+  let jbGesture = null;
+  const jbPointers = new Map();      // pointerId → { x, y } (두 손가락 제스처)
 
   function loadJbPlaces() {
     try {
@@ -2446,17 +2444,23 @@
       Object.keys(o).forEach((id) => {
         const p = o[id];
         if (!p || typeof p !== "object") return;
-        const x = Number(p.x), y = Number(p.y), s = Number(p.scale), z = Number(p.z);
+        const x = Number(p.x), y = Number(p.y), s = Number(p.scale), z = Number(p.z), r = Number(p.rotate);
         if (!isFinite(x) || !isFinite(y)) return;
         out[id] = {
           x: Math.max(2, Math.min(98, x)),
           y: Math.max(2, Math.min(98, y)),
           scale: isFinite(s) ? Math.max(JB_SCALE_MIN, Math.min(JB_SCALE_MAX, s)) : 1,
+          rotate: isFinite(r) ? normDeg(r) : null,
           z: isFinite(z) ? z : 0
         };
       });
       return out;
     } catch (e) { return {}; }
+  }
+
+  function normDeg(v) {
+    let d = ((v + 180) % 360 + 360) % 360 - 180;
+    return Math.round(d * 10) / 10;
   }
 
   function saveJbPlaces() {
@@ -2469,7 +2473,7 @@
     } catch (e) { /* 저장할 수 없으면 이번 화면에서만 */ }
   }
 
-  /* 기본 배치(sceneLayout)에 저장한 자리·배율을 얹어 줍니다. */
+  /* 기본 배치(sceneLayout)에 저장한 자리·배율·각도를 얹어 줍니다. */
   function withPlacement(p) {
     const s = jbPlaces[String(p.it.id)];
     if (!s) return p;
@@ -2477,11 +2481,12 @@
       x: s.x,
       y: s.y,
       scale: s.scale || 1,
+      rot: s.rotate != null ? s.rotate : p.rot,
       z: s.z ? Math.max(p.z, s.z) : p.z
     });
   }
 
-  /* 지금 화면에 있는 제품의 자리 — 드래그를 처음 시작할 때 기준점’ */
+  /* 지금 화면에 있는 제품의 자리 — 드래그를 처음 시작할 때의 기준점 */
   function currentPlace(id) {
     if (jbPlaces[id]) return jbPlaces[id];
     const el = pieceFor(id);
@@ -2489,10 +2494,12 @@
     const x = parseFloat(el.style.getPropertyValue("--x"));
     const y = parseFloat(el.style.getPropertyValue("--y"));
     const z = parseFloat(el.style.getPropertyValue("--z"));
+    const rot = parseFloat(el.style.getPropertyValue("--rot"));
     return {
       x: isFinite(x) ? x : 50,
       y: isFinite(y) ? y : 50,
       scale: 1,
+      rotate: isFinite(rot) ? rot : null,
       z: isFinite(z) ? z : 10
     };
   }
@@ -2504,7 +2511,44 @@
     el.style.setProperty("--x", `${s.x.toFixed(2)}%`);
     el.style.setProperty("--y", `${s.y.toFixed(2)}%`);
     el.style.setProperty("--s", String(s.scale || 1));
+    if (s.rotate != null) el.style.setProperty("--rot", `${s.rotate.toFixed(2)}deg`);
     if (s.z) el.style.setProperty("--z", String(s.z));
+  }
+
+  function setJbPlace(id, patch) {
+    const cur = jbPlaces[id] || currentPlace(id);
+    if (!cur) return;
+    jbPlaces[id] = Object.assign({}, cur, patch);
+    applyJbPieceStyle(id);
+    updateJbHandles();
+  }
+
+  /* 선택한 제품의 지금 화면 위치 — 손잡이를 그 위에 얹습니다. */
+  function jbPieceBox(id) {
+    const el = pieceFor(id);
+    const kase = $("jewelCase");
+    if (!el || !kase) return null;
+    const r = el.getBoundingClientRect();
+    const c = kase.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    return {
+      left: r.left - c.left, top: r.top - c.top, width: r.width, height: r.height,
+      cx: r.left - c.left + r.width / 2, cy: r.top - c.top + r.height / 2,
+      clientCx: r.left + r.width / 2, clientCy: r.top + r.height / 2
+    };
+  }
+
+  function updateJbHandles() {
+    const wrap = $("jewelBoxHandles");
+    if (!wrap) return;
+    if (!jbEditing || !jbSelId) { wrap.hidden = true; return; }
+    const box = jbPieceBox(jbSelId);
+    if (!box) { wrap.hidden = true; return; }
+    wrap.hidden = false;
+    wrap.style.left = `${box.left - 5}px`;
+    wrap.style.top = `${box.top - 5}px`;
+    wrap.style.width = `${box.width + 10}px`;
+    wrap.style.height = `${box.height + 10}px`;
   }
 
   function paintJbTools() {
@@ -2519,11 +2563,10 @@
       btn.setAttribute("aria-pressed", on ? "true" : "false");
       btn.setAttribute("aria-label", on ? "보석함 편집 마치기" : "보석함 편집");
     }
-    const has = !!jbSelId;
     if (tools) {
-      tools.querySelectorAll('[data-jb-tool="smaller"],[data-jb-tool="bigger"],[data-jb-tool="front"]')
-        .forEach((b) => { b.disabled = !has; });
+      tools.querySelectorAll('[data-jb-tool="front"]').forEach((b) => { b.disabled = !jbSelId; });
     }
+    updateJbHandles();
   }
 
   function selectJbPiece(id) {
@@ -2531,6 +2574,8 @@
     document.querySelectorAll("#jewelBoxScene .jb-piece").forEach((el) => {
       el.classList.toggle("is-sel", !!jbSelId && el.dataset.openItem === jbSelId);
     });
+    jbPointers.clear();
+    jbGesture = null;
     paintJbTools();
   }
 
@@ -2551,21 +2596,11 @@
     setJbEditing(false);
   }
 
-  function nudgeJbScale(delta) {
-    if (!jbSelId) return;
-    const cur = currentPlace(jbSelId) || { x: 50, y: 50, scale: 1, z: 10 };
-    const round = (v) => Math.round(v * 100) / 100;
-    const next = Math.max(JB_SCALE_MIN, Math.min(JB_SCALE_MAX, round((cur.scale || 1) + delta)));
-    jbPlaces[jbSelId] = Object.assign({}, cur, { scale: next });
-    applyJbPieceStyle(jbSelId);
-  }
-
   function bringJbFront() {
     if (!jbSelId) return;
     const cur = currentPlace(jbSelId) || { x: 50, y: 50, scale: 1, z: 10 };
     const top = Math.max(60, ...Object.values(jbPlaces).map((p) => Number(p.z) || 0));
-    jbPlaces[jbSelId] = Object.assign({}, cur, { z: top + 10 });
-    applyJbPieceStyle(jbSelId);
+    setJbPlace(jbSelId, Object.assign({}, cur, { z: top + 10 }));
   }
 
   function resetJbLayout() {
@@ -2579,6 +2614,7 @@
     const btn = $("jewelBoxEdit");
     const tools = $("jewelBoxTools");
     const scene = $("jewelBoxScene");
+    const handles = $("jewelBoxHandles");
     if (!btn || !tools || !scene) return;
 
     btn.addEventListener("click", (e) => {
@@ -2594,50 +2630,135 @@
       e.preventDefault();
       e.stopPropagation();
       const act = b.dataset.jbTool;
-      if (act === "smaller") nudgeJbScale(-0.1);
-      else if (act === "bigger") nudgeJbScale(0.1);
-      else if (act === "front") bringJbFront();
+      if (act === "front") bringJbFront();
       else if (act === "reset") resetJbLayout();
       else if (act === "done") finishJbEditing();
     });
 
-    /* 편집 모드 — 포인터(마우스·헨드폰)로 제품을 끌어 옮깁니다 */
+    /* ---------- 한 손가락: 끌어서 옮기기 / 두 손가락: 벌려 키우고 돌리기 ---------- */
+    const pieceCenter = (id) => {
+      const box = jbPieceBox(id);
+      return box ? { x: box.clientCx, y: box.clientCy } : null;
+    };
+
     scene.addEventListener("pointerdown", (e) => {
       if (!jbEditing) return;
       const el = e.target.closest(".jb-piece");
       if (!el) return;
-      const kase = $("jewelCase");
-      if (!kase) return;
       const id = el.dataset.openItem;
-      selectJbPiece(id);
+      if (jbSelId !== id) selectJbPiece(id);
+      jbPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+
       const cur = currentPlace(id) || { x: 50, y: 50, scale: 1, z: 10 };
       jbPlaces[id] = cur;
-      const rect = kase.getBoundingClientRect();
-      jbDrag = { id, el, rect, sx: e.clientX, sy: e.clientY, px: cur.x, py: cur.y };
-      try { el.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+
+      if (jbPointers.size >= 2) {
+        const pts = [...jbPointers.values()].slice(0, 2);
+        const c = pieceCenter(id);
+        jbGesture = {
+          kind: "pinch", id,
+          d0: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1,
+          a0: Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) * 180 / Math.PI,
+          s0: cur.scale || 1,
+          r0: cur.rotate != null ? cur.rotate : (parseFloat(el.style.getPropertyValue("--rot")) || 0),
+          cx: c ? c.x : null, cy: c ? c.y : null
+        };
+      } else {
+        const kase = $("jewelCase");
+        const rect = kase ? kase.getBoundingClientRect() : { width: 358, height: 360 };
+        jbGesture = { kind: "drag", id, el, rect, sx: e.clientX, sy: e.clientY, px: cur.x, py: cur.y };
+      }
       e.preventDefault();
     });
 
     scene.addEventListener("pointermove", (e) => {
-      if (!jbDrag) return;
-      const dx = e.clientX - jbDrag.sx;
-      const dy = e.clientY - jbDrag.sy;
-      const nx = Math.max(2, Math.min(98, jbDrag.px + (dx / jbDrag.rect.width) * 100));
-      const ny = Math.max(2, Math.min(98, jbDrag.py + (dy / jbDrag.rect.height) * 100));
-      jbDrag.el.style.setProperty("--x", `${nx.toFixed(2)}%`);
-      jbDrag.el.style.setProperty("--y", `${ny.toFixed(2)}%`);
-      const prev = jbPlaces[jbDrag.id] || { scale: 1, z: 10 };
-      jbPlaces[jbDrag.id] = Object.assign({}, prev, { x: round2(nx), y: round2(ny) });
+      if (!jbGesture) return;
+      if (jbPointers.has(e.pointerId)) jbPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const g = jbGesture;
+      if (g.kind === "drag") {
+        const dx = e.clientX - g.sx;
+        const dy = e.clientY - g.sy;
+        setJbPlace(g.id, {
+          x: Math.max(2, Math.min(98, round2(g.px + (dx / g.rect.width) * 100))),
+          y: Math.max(2, Math.min(98, round2(g.py + (dy / g.rect.height) * 100)))
+        });
+      } else if (g.kind === "pinch" && jbPointers.size >= 2) {
+        const pts = [...jbPointers.values()].slice(0, 2);
+        const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        const a = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) * 180 / Math.PI;
+        const scale = Math.max(JB_SCALE_MIN, Math.min(JB_SCALE_MAX, round2(g.s0 * (d / g.d0))));
+        const rotate = normDeg(g.r0 + (a - g.a0));
+        setJbPlace(g.id, { scale, rotate });
+      }
       e.preventDefault();
     });
 
-    const endDrag = (e) => {
-      if (!jbDrag) return;
-      try { jbDrag.el.releasePointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
-      jbDrag = null;
+    const endPointer = (e) => {
+      jbPointers.delete(e.pointerId);
+      if (!jbGesture) return;
+      const g = jbGesture;
+      try { const el = pieceFor(g.id); if (el) el.releasePointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+      if (jbPointers.size === 1 && g.kind === "pinch") {
+        /* 한 손가락이 남으면 그 손가락으로 다시 끌 수 있게 */
+        const left = [...jbPointers.values()][0];
+        const cur = currentPlace(g.id) || { x: 50, y: 50 };
+        const kase = $("jewelCase");
+        const rect = kase ? kase.getBoundingClientRect() : { width: 358, height: 360 };
+        jbGesture = { kind: "drag", id: g.id, el: pieceFor(g.id), rect, sx: left.x, sy: left.y, px: cur.x, py: cur.y };
+      } else if (jbPointers.size === 0) {
+        jbGesture = null;
+      }
     };
-    scene.addEventListener("pointerup", endDrag);
-    scene.addEventListener("pointercancel", endDrag);
+    scene.addEventListener("pointerup", endPointer);
+    scene.addEventListener("pointercancel", endPointer);
+
+    /* ---------- 손잡이: 우하단 크기 / 상단 돌리기 ---------- */
+    if (handles) {
+      handles.addEventListener("pointerdown", (e) => {
+        const h = e.target.closest("[data-jb-handle]");
+        if (!h || !jbSelId) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const c = pieceCenter(jbSelId);
+        const cur = currentPlace(jbSelId);
+        if (!c || !cur) return;
+        const dist = Math.hypot(e.clientX - c.x, e.clientY - c.y) || 1;
+        const ang = Math.atan2(e.clientY - c.y, e.clientX - c.x) * 180 / Math.PI;
+        jbPlaces[jbSelId] = cur;
+        jbGesture = {
+          kind: h.dataset.jbHandle === "size" ? "size" : "rot",
+          id: jbSelId,
+          cx: c.x, cy: c.y,
+          d0: dist, a0: ang,
+          s0: cur.scale || 1,
+          r0: cur.rotate != null ? cur.rotate : (parseFloat((pieceFor(jbSelId) || {}).style?.getPropertyValue("--rot")) || 0)
+        };
+        try { h.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+      });
+
+      const onHandleMove = (e) => {
+        if (!jbGesture || (jbGesture.kind !== "size" && jbGesture.kind !== "rot")) return;
+        const g = jbGesture;
+        const d = Math.hypot(e.clientX - g.cx, e.clientY - g.cy) || 1;
+        const a = Math.atan2(e.clientY - g.cy, e.clientX - g.cx) * 180 / Math.PI;
+        if (g.kind === "size") {
+          /* 손끝이 움직인 거리만큼 자연스럽게 — 70px 벌리면 약 0.5배 커집니다 */
+          const next = g.s0 * (1 + (d - g.d0) / 140);
+          setJbPlace(g.id, { scale: Math.max(JB_SCALE_MIN, Math.min(JB_SCALE_MAX, round2(next))) });
+        } else {
+          setJbPlace(g.id, { rotate: normDeg(g.r0 + (a - g.a0)) });
+        }
+        e.preventDefault();
+      };
+      const onHandleUp = (e) => {
+        if (jbGesture && (jbGesture.kind === "size" || jbGesture.kind === "rot")) jbGesture = null;
+        try { e.target.releasePointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+      };
+      handles.addEventListener("pointermove", onHandleMove);
+      handles.addEventListener("pointerup", onHandleUp);
+      handles.addEventListener("pointercancel", onHandleUp);
+    }
 
     /* 빈 곳을 누르면 선택 해제 */
     scene.addEventListener("click", (e) => {

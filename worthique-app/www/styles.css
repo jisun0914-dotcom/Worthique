@@ -20,6 +20,10 @@
   --font-sans: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont,
     "Apple SD Gothic Neo", "Noto Sans KR", "Roboto", sans-serif;
   --font-serif: "Cormorant Garamond", "Noto Serif KR", "Noto Serif CJK KR", "Hahmlet", Georgia, serif;
+  /* 숫자용 — Cormorant Garamond Medium, 한글은 Pretendard로 자연스럽게 */
+  --font-num: "Cormorant Garamond", "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  /* 메인 자산 금액용 — Bodoni Moda Medium */
+  --font-display: "Bodoni Moda", "Cormorant Garamond", "Noto Serif KR", Georgia, serif;
   --nav-h: 66px;
 }
 
@@ -39,14 +43,14 @@
 @font-face {
   font-family: "Cormorant Garamond";
   src: url("fonts/CormorantGaramond-500.ttf") format("truetype");
-  font-weight: 300 700;
+  font-weight: 400 700;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: "Cormorant Garamond";
   src: url("fonts/CormorantGaramond-Italic.woff2") format("woff2");
-  font-weight: 300 700;
+  font-weight: 400 700;
   font-style: italic;
   font-display: swap;
 }
@@ -65,6 +69,14 @@
   font-style: normal;
   font-display: swap;
 }
+/* 메인 자산 금액 — Bodoni Moda Medium (에디토리얼 패션 하우스 숫자) */
+@font-face {
+  font-family: "Bodoni Moda";
+  src: url("fonts/BodoniModa-500.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+}
 
 * {
   box-sizing: border-box;
@@ -77,7 +89,7 @@ html, body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-weight: 300;              /* 기본 본문도 Light — 한 단계 더 얇고 여리게 */
+  font-weight: 400;              /* 기본 본문도 Light — 한 단계 더 얇고 여리게 */
   letter-spacing: -0.01em;       /* 부티크 잡지처럼 살짝 조인 자간 */
   -webkit-font-smoothing: antialiased;
   line-height: 1.45;
@@ -90,7 +102,7 @@ body {
 
 .num {
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;        /* 숫자는 살짝 트여 보이게 */
+  letter-spacing: -0.01em;        /* 숫자는 살짝 트여 보이게 */
 }
 
 /* Top Header */
@@ -155,8 +167,8 @@ body {
 .brand-kr {
   font-family: var(--font-sans);
   font-size: 11px;
-  font-weight: 300;
-  letter-spacing: 0.06em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
   line-height: 1;
   color: var(--text-muted);
   white-space: nowrap;
@@ -200,7 +212,7 @@ body {
   background: var(--up);
   color: #fff;
   font-size: 10px;
-  font-weight: 300;
+  font-weight: 400;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -242,7 +254,7 @@ body {
   background: var(--gold-tint);
   color: var(--gold-dark);
   font-size: 10px;
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: 0.02em;
 }
 .news-tag.new { background: var(--gold-dark); color: #fff; }
@@ -356,7 +368,7 @@ html, body {
 /* Hero Portfolio */
 .hero-label {
   font-size: 12px;
-  font-weight: 300;
+  font-weight: 400;
   color: var(--text-sub);
   margin-bottom: 6px;
 }
@@ -364,7 +376,7 @@ html, body {
 .hero-value {
   font-family: var(--font-sans);
   font-size: 36px;
-  font-weight: 300;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--text);
   margin: 0 0 10px;
@@ -376,9 +388,9 @@ html, body {
 .hero-won {
   font-family: var(--font-sans);
   font-size: 0.66em;
-  font-weight: 300;
+  font-weight: 400;
   font-variant-numeric: normal;
-  letter-spacing: 0.02em;
+  letter-spacing: -0.01em;
   margin-left: 0.28em;
   vertical-align: 0.06em;
   color: var(--gold-dark);
@@ -386,7 +398,7 @@ html, body {
 
 .hero-diff {
   font-size: 13px;
-  font-weight: 300;
+  font-weight: 400;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -419,7 +431,7 @@ html, body {
 
 .metric-val {
   font-size: 14px;
-  font-weight: 300;
+  font-weight: 400;
   color: var(--text);
 }
 
@@ -491,7 +503,7 @@ html, body {
   color: var(--text-sub);
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 300;
+  font-weight: 400;
   padding: 6px 12px;
   border-radius: 999px;
   cursor: pointer;
@@ -573,8 +585,8 @@ html, body {
 .item-brand {
   font-family: var(--font-sans);
   font-size: 10px;
-  font-weight: 300;
-  letter-spacing: 0.16em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
   color: rgba(158, 126, 71, 0.92);
 }
 
@@ -582,7 +594,7 @@ html, body {
   font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 400;
-  letter-spacing: 0.005em;
+  letter-spacing: -0.01em;
   color: var(--text);
   margin: 3px 0 2px;
   line-height: 1.34;
@@ -591,7 +603,7 @@ html, body {
 
 .item-sub {
   font-size: 11.5px;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.01em;
   color: var(--text-muted);
 }
 
@@ -608,7 +620,7 @@ html, body {
 
 .item-purchase-fixed {
   font-size: 10.5px;
-  letter-spacing: 0.06em;
+  letter-spacing: -0.01em;
   color: var(--text-muted);
   white-space: nowrap;
 }
@@ -616,7 +628,7 @@ html, body {
   font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 400;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.01em;
   color: var(--text-sub);
 }
 
@@ -631,16 +643,16 @@ html, body {
 .item-price {
   font-family: var(--font-sans);
   font-size: 18px;
-  font-weight: 300;
-  letter-spacing: 0.005em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
   color: var(--text);
 }
 
 .item-return {
   font-family: var(--font-sans);
   font-size: 12.5px;
-  font-weight: 300;
-  letter-spacing: 0.02em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
   color: var(--gold-dark);
 }
 /* 리스트 카드 안에서는 상승·하락도 감정서처럼 은은한 샴페인 골드로 */
@@ -654,7 +666,7 @@ html, body {
 .form-label {
   display: block;
   font-size: 12px;
-  font-weight: 300;
+  font-weight: 400;
   color: var(--text-sub);
   margin-bottom: 6px;
 }
@@ -747,7 +759,7 @@ html, body {
 }
 .suggest-item.product-suggest-item .psi-name {
   font-size: 13px;
-  font-weight: 300;
+  font-weight: 400;
   color: var(--text);
   line-height: 1.3;
   overflow: hidden;
@@ -765,7 +777,7 @@ html, body {
 .suggest-item.product-suggest-item .psi-price {
   flex-shrink: 0;
   font-size: 12.5px;
-  font-weight: 300;
+  font-weight: 400;
   color: var(--gold-dark);
   white-space: nowrap;
 }
@@ -823,7 +835,7 @@ html, body {
 .pending-receipt .pr-body { min-width: 0; flex: 1 1 auto; }
 .pending-receipt .pr-label {
   display: flex; align-items: center; gap: 5px;
-  font-size: 11.5px; font-weight: 300; letter-spacing: 0.02em;
+  font-size: 11.5px; font-weight: 400; letter-spacing: -0.01em;
   color: var(--gold-dark);
 }
 .pending-receipt .pr-label svg {
@@ -848,7 +860,7 @@ html, body {
   border-radius: var(--radius-sm);
   font-family: var(--font-sans);
   font-size: 14px;
-  font-weight: 300;
+  font-weight: 400;
   padding: 12px 16px;
   cursor: pointer;
   text-decoration: none;
@@ -887,9 +899,9 @@ html, body {
   background: var(--gold-tint);
   color: #8A6A2F;
   font-size: 11px;
-  font-weight: 300;
+  font-weight: 400;
   line-height: 1.4;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.01em;
   white-space: normal;
   text-align: left;
 }
@@ -932,7 +944,7 @@ html, body {
   color: var(--text-muted);
   font-family: var(--font-sans);
   font-size: 10px;
-  font-weight: 300;
+  font-weight: 400;
   cursor: pointer;
 }
 .nav-btn.active { color: var(--gold-dark); }
@@ -995,7 +1007,7 @@ html, body {
   padding: 10px 16px;
   border-radius: 999px;
   font-size: 13px;
-  font-weight: 300;
+  font-weight: 400;
   opacity: 0;
   pointer-events: none;
   transition: all 0.2s ease;
@@ -1042,7 +1054,7 @@ html, body {
 .source-link {
   color: var(--gold-dark);
   text-decoration: underline;
-  font-weight: 300;
+  font-weight: 400;
 }
 
 /* ==========================================================================
@@ -1098,16 +1110,16 @@ html, body {
   font-family: var(--font-serif);
   font-size: 34px;
   font-weight: 700;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.01em;
   text-align: center;
   margin: 22px 0 2px;
 }
 .auth-sub {
   text-align: center;
   font-size: 12px;
-  font-weight: 300;
+  font-weight: 400;
   color: var(--gold-dark);
-  letter-spacing: 0.08em;
+  letter-spacing: -0.01em;
 }
 .auth-slogan {
   text-align: center;
@@ -1138,7 +1150,7 @@ html, body {
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 15px;
-  font-weight: 300;
+  font-weight: 400;
   cursor: pointer;
   box-shadow: var(--shadow);
 }
@@ -1176,7 +1188,7 @@ html, body {
   font-size: 12px;
   font-weight: 400;
   color: var(--text-muted);
-  letter-spacing: 0.02em;
+  letter-spacing: -0.01em;
   margin: 18px 2px 8px;
 }
 .account-row { display: flex; align-items: center; gap: 12px; }
@@ -1190,7 +1202,7 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 300;
+  font-weight: 400;
   font-size: 16px;
   flex-shrink: 0;
 }
@@ -1246,7 +1258,7 @@ html, body {
   color: #fff;
   font-size: 9px;
   text-align: center;
-  font-weight: 300;
+  font-weight: 400;
 }
 
 /* 두 열 그리드 (태블릿·웹) */
@@ -1301,7 +1313,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .dp-hero-date {
   font-family: var(--font-sans);
   font-size: 20px;
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: -0.01em;
   line-height: 1.25;
   color: #171614;
@@ -1310,14 +1322,14 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .dp-hero-date.placeholder {
   font-family: var(--font-sans);
   font-size: 15px;
-  font-weight: 300;
+  font-weight: 400;
   color: #514B43;
 }
 .dp-hero-hint {
   margin-top: 4px;
   font-size: 10.5px;
-  font-weight: 300;
-  letter-spacing: 0.06em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
   color: #9E7E47;
 }
 
@@ -1348,8 +1360,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .dp-nav:active { transform: scale(0.94); }
 .dp-month {
   font-size: 15px;
-  font-weight: 300;
-  letter-spacing: 0.02em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
@@ -1374,7 +1386,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   color: var(--text-sub);
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 300;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
@@ -1395,8 +1407,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   padding: 4px 0;
   text-align: center;
   font-size: 10.5px;
-  font-weight: 300;
-  letter-spacing: 0.04em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
   color: var(--text-muted);
 }
 .dp-weekdays span:first-child { color: var(--up); }
@@ -1418,7 +1430,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 14px;
-  font-weight: 300;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
@@ -1445,7 +1457,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   width: auto;
   padding: 12px 8px;
   font-size: 13.5px;
-  font-weight: 300;
+  font-weight: 400;
 }
 .dp-actions .dp-clear { color: var(--up); }
 
@@ -1483,10 +1495,10 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .wish-price {
   margin-top: 6px;
   font-size: 12px;
-  font-weight: 300;
+  font-weight: 400;
   color: var(--text-sub);
 }
-.wish-price .card-sub { font-weight: 300; }
+.wish-price .card-sub { font-weight: 400; }
 .wish-price-miss {
   display: inline-block;
   padding: 0;
@@ -1496,7 +1508,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   text-decoration: underline;
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 300;
+  font-weight: 400;
   cursor: pointer;
 }
 
@@ -1523,7 +1535,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   gap: 6px;
   margin-bottom: 8px;
 }
-.cat-admin-brand { font-size: 11px; font-weight: 300; color: var(--gold-dark); letter-spacing: 0.02em; }
+.cat-admin-brand { font-size: 11px; font-weight: 400; color: var(--gold-dark); letter-spacing: -0.01em; }
 .cat-admin-name { font-size: 13.5px; font-weight: 400; }
 .cat-admin-spec { font-size: 11px; color: var(--text-muted); }
 .cat-admin-fields {
@@ -1538,7 +1550,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   gap: 3px;
   min-width: 0;
   font-size: 10.5px;
-  font-weight: 300;
+  font-weight: 400;
   color: var(--text-muted);
 }
 .cat-field .form-input,
@@ -1599,14 +1611,14 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   font-family: var(--font-serif);
   font-size: 23px;
   font-weight: 600;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.01em;
   line-height: 1.15;
 }
 .sr-head-sub {
   margin: 5px 0 0;
   font-family: var(--font-sans);
   font-size: 11.5px;
-  letter-spacing: 0.02em;
+  letter-spacing: -0.01em;
   line-height: 1.4;
   color: var(--text-muted);
 }
@@ -1629,7 +1641,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .sr-sec-title {
   font-size: 12.5px;
   font-weight: 400;
-  letter-spacing: 0.03em;
+  letter-spacing: -0.01em;
   color: var(--text);
 }
 .sr-sec-title em {
@@ -1648,8 +1660,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .sr-tone-label {
   margin-bottom: 7px;
   font-size: 10.5px;
-  font-weight: 300;
-  letter-spacing: 0.02em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
   color: var(--text-muted);
 }
 /* 한 줄 가로 스와이프 — 스크롤바는 감추고 손가락으로만 넘깁니다. */
@@ -1692,7 +1704,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   display: block;
   font-size: 11px;
   line-height: 1;
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: -0.01em;
   color: var(--text-sub);
   word-break: keep-all;
@@ -1712,7 +1724,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   font-style: normal;
   font-family: var(--font-sans);
   font-size: 11.5px;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.01em;
   color: var(--gold-dark);
 }
 .sr-swatch-row {
@@ -1792,7 +1804,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .sr-select-label {
   flex: 0 0 auto;
   font-size: 10.5px;
-  letter-spacing: 0.03em;
+  letter-spacing: -0.01em;
   color: var(--text-muted);
 }
 .sr-select-box { position: relative; flex: 1; min-width: 0; }
@@ -1802,7 +1814,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   padding-right: 15px;
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: -0.01em;
   color: var(--text-sub);
   white-space: nowrap;
@@ -1877,7 +1889,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 400;
-  letter-spacing: 0.02em;
+  letter-spacing: -0.01em;
   color: var(--text);
 }
 .sr-pick-x {
@@ -1917,7 +1929,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   flex: 0 0 auto;
   min-width: 14px;
   font-size: 12.5px;
-  font-weight: 300;
+  font-weight: 400;
   color: var(--gold);
   text-align: right;
 }
@@ -2004,7 +2016,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   background: var(--gold-dark);
   color: #fff;
   font-size: 9px;
-  font-weight: 300;
+  font-weight: 400;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2015,8 +2027,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   width: 100%;
   margin-top: 5px;
   font-size: 8px;
-  font-weight: 300;
-  letter-spacing: 0.05em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
   color: var(--text-muted);
   text-transform: uppercase;
   white-space: nowrap;
@@ -2097,7 +2109,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   color: var(--gold-dark);
   font-family: var(--font-sans);
   font-size: 12.5px;
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: -0.01em;
   line-height: 1.3;
   text-decoration: none;
@@ -2194,8 +2206,8 @@ body.sr-lb-open { overflow: hidden; }
   isolation: isolate;
   container-type: inline-size;
   aspect-ratio: 1 / var(--ar);
-  /* 제품이 늘어도 보석함이 화면을 다 먹지 않게 — 화면 높이의 약 56%(360~450px) */
-  max-height: clamp(360px, 56vh, 450px);
+  /* 제품이 늘어도 보석함이 화면을 다 먹지 않게 — 화면 높이의 약 64%(420~520px) */
+  max-height: clamp(420px, 64vh, 520px);
   border-radius: 22px;
   overflow: hidden;
   background: #EFE3CF;
@@ -2503,12 +2515,12 @@ body.sr-lb-open { overflow: hidden; }
   font-size: 12px;
   font-weight: 400;
   line-height: 24px;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.01em;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
-.jb-tool-txt { padding: 0 7px; font-size: 10.5px; letter-spacing: 0.02em; }
+.jb-tool-txt { padding: 0 7px; font-size: 10.5px; letter-spacing: -0.01em; }
 .jb-tool:disabled { opacity: 0.38; cursor: default; }
 .jb-tool:not(:disabled):active { background: rgba(176, 141, 84, 0.16); }
 .jb-tool:focus-visible { outline: 2px solid var(--gold-dark); outline-offset: -2px; }
@@ -2534,15 +2546,45 @@ body.sr-lb-open { overflow: hidden; }
     drop-shadow(0 3cqw 3.2cqw var(--jb-sh))
     drop-shadow(0.35cqw 0.9cqw 1.1cqw var(--jb-sh2));
 }
-.jewel-box.is-editing .jb-piece.is-sel::before {
-  content: "";
+
+/* 선택 테두리 + 손잡이 — 한 손으로도 돌리고 키울 수 있게 */
+.jb-handles {
   position: absolute;
-  inset: -6%;
-  border: 1px solid rgba(197, 164, 109, 0.95);
-  border-radius: 8%;
+  z-index: 97;
+  border: 1px dashed rgba(197, 164, 109, 0.92);
+  border-radius: 10px;
   pointer-events: none;
 }
-.jewel-box.is-editing .jb-piece.is-medal.is-sel::before { border-radius: 50%; }
+.jb-handles[hidden] { display: none; }
+.jb-h {
+  position: absolute;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgba(176, 141, 84, 0.7);
+  border-radius: 50%;
+  background: rgba(255, 252, 246, 0.94);
+  color: var(--gold-dark);
+  box-shadow: 0 2px 6px -3px rgba(92, 64, 26, 0.6);
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.jb-h:active { cursor: grabbing; }
+.jb-h svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.jb-h-rot { left: 50%; top: -26px; transform: translateX(-50%); }
+.jb-h-size {
+  right: -8px;
+  bottom: -8px;
+  background: var(--gold-dark);
+  border-color: rgba(255, 252, 246, 0.8);
+  color: #FBF5E9;
+}
+.jb-h-size svg { width: 12px; height: 12px; }
+
 .jewel-box.is-editing .jb-mark { opacity: 0.28; }
 .jewel-box.is-editing .jb-reopen { display: none; }
 
@@ -2846,8 +2888,8 @@ body.sr-lb-open { overflow: hidden; }
 
 .ap-eyebrow {
   font-size: 9px;
-  font-weight: 300;
-  letter-spacing: 0.3em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
   color: rgba(158, 126, 71, 0.9);
 }
 
@@ -2870,14 +2912,14 @@ body.sr-lb-open { overflow: hidden; }
 .ap-label {
   font-family: var(--font-sans);
   font-size: 12.5px;
-  letter-spacing: 0.06em;
+  letter-spacing: -0.01em;
   color: var(--text-sub);
 }
 
 .ap-note {
   margin-top: 3px;
   font-size: 10.5px;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.01em;
   color: var(--text-muted);
 }
 
@@ -2885,16 +2927,16 @@ body.sr-lb-open { overflow: hidden; }
   margin: 7px 0 9px;
   font-family: var(--font-sans);
   font-size: 36px;
-  font-weight: 300;
+  font-weight: 400;
   line-height: 1.1;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.01em;
   color: var(--text);
 }
 .ap-value .hero-won {
   font-family: inherit;
   font-size: 0.44em;
-  font-weight: 300;
-  letter-spacing: 0.04em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
   margin-left: 0.2em;
   vertical-align: 0.22em;
   color: var(--gold-dark);
@@ -2911,15 +2953,15 @@ body.sr-lb-open { overflow: hidden; }
 .ap-diff-label {
   font-family: var(--font-sans);
   font-size: 10px;
-  font-weight: 300;
-  letter-spacing: 0.14em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
   color: var(--text-muted);
 }
 .ap-diff-value {
   font-family: var(--font-sans);
   font-size: 14px;
-  font-weight: 300;
-  letter-spacing: 0.02em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
   color: var(--gold-dark);
 }
 
@@ -2944,15 +2986,15 @@ body.sr-lb-open { overflow: hidden; }
 
 .ap-metrics .metric-label {
   font-size: 9.5px;
-  letter-spacing: 0.16em;
+  letter-spacing: -0.01em;
   color: var(--text-muted);
   margin-bottom: 3px;
 }
 .ap-metrics .metric-val {
   font-family: var(--font-sans);
   font-size: 15px;
-  font-weight: 300;
-  letter-spacing: 0.015em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
   color: var(--text);
 }
 
@@ -3037,7 +3079,7 @@ body.sr-lb-open { overflow: hidden; }
 .ap-label,
 .ap-diff-label,
 .btn {
-  font-weight: 300;
+  font-weight: 400;
 }
 
 .brand-title { font-family: var(--font-serif); font-weight: 600; }   /* Worthique */
@@ -3047,9 +3089,9 @@ body.sr-lb-open { overflow: hidden; }
 .jb-mark-script, .jb-mark-sub { font-family: var(--font-serif); }    /* 보석함 서명 */
 .item-price, .ap-value, .hero-amount, .hero-total {
   font-variant-numeric: tabular-nums;
-  font-weight: 300;
+  font-weight: 400;
 }
-.ap-value { font-weight: 300; }
+.ap-value { font-weight: 400; }
 
 
 /* -------------------------------------------- 제품등록 — 사진 먼저, 폼은 접어 두기
@@ -3068,7 +3110,7 @@ body.sr-lb-open { overflow: hidden; }
   background: none;
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: -0.01em;
   color: var(--text-muted);
   cursor: pointer;
@@ -3124,7 +3166,7 @@ body.sr-lb-open { overflow: hidden; }
   background: rgba(255, 252, 246, 0.52);
   font-family: var(--font-sans);
   font-size: 12.5px;
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: -0.01em;
   color: var(--gold-dark);
   cursor: pointer;
@@ -3133,3 +3175,60 @@ body.sr-lb-open { overflow: hidden; }
   transition: background 0.2s ease, transform 0.2s ease;
 }
 .jb-empty-btn:active { transform: scale(0.97); }
+
+/* ============================================================================
+   럭셔리 패션 하우스 에디토리얼 타이포그래피 (지선님 지시, 2026-12-07)
+   · 한글 전체 — Pretendard Regular(400), 자간 -0.01em (얇은 300·넓은 자간 대신 또렷하게)
+   · 메인 자산 금액 — Bodoni Moda Medium(500), `원` 단위는 Pretendard Regular(400)
+   · 그 밖의 숫자 — Cormorant Garamond Medium(500) + lining numerals로 높이 가지런히
+   · 영문 타이틀 — Cormorant Garamond 세리프 그대로
+   ========================================================================== */
+
+/* 2) 그 밖의 숫자 — Cormorant Garamond Medium */
+.num,
+.hero-diff,
+.hero-amount,
+.ap-diff,
+.ap-diff-value,
+.ap-metrics .metric-val,
+.metric-val,
+.item-price,
+.item-return,
+.wish-price,
+.sr-item-no,
+#srCount,
+#srFreeCount,
+#footerPriceSum,
+.dp-hero-date,
+.dp-day,
+.dp-year,
+.cal-cell .cal-num,
+.card-sub.num {
+  font-family: var(--font-num);
+  font-weight: 500;
+  font-variant-numeric: lining-nums;
+  font-feature-settings: "lnum" 1;
+  letter-spacing: 0;
+}
+
+/* 1) 메인 자산 금액 — Bodoni Moda Medium (`num` 클래스가 붙어 있어도 Bodoni가 이깁니다) */
+.ap-value.num,
+.ap-value,
+.hero-value.num,
+.hero-value {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0;
+  font-feature-settings: "lnum" 1;
+}
+.ap-value .hero-won,
+.ap-value.num .hero-won,
+.hero-value .hero-won,
+.hero-value.num .hero-won {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-variant-numeric: normal;
+  font-feature-settings: normal;
+  letter-spacing: -0.01em;
+}
