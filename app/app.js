@@ -2260,7 +2260,29 @@
     return Math.sqrt(dx * dx + dy * dy);
   }
 
+  /* 실크 화보의 높이 상한 — 화면 높이의 약 56%(360~450px).
+     제품이 15점을 넘어도 보석함이 한없이 길어지지 않게, 넘칠 때는 배치를 조금씩
+     줄여 가며 이 상자 안에 조밀하게 담습니다. */
+  function jewelBoxCapPx() {
+    const h = (typeof window !== "undefined" && window.innerHeight) || 844;
+    return Math.max(360, Math.min(450, h * 0.56));
+  }
+
   function sceneLayout(list) {
+    const cardW = (document.getElementById("jewelCase") || {}).clientWidth || 358;
+    const capH = (jewelBoxCapPx() / cardW) * 100;      /* 상자 높이(폭 대비 %) */
+    const minH = Math.min(capH, (360 / cardW) * 100);  /* 너무 납작해지지 않게 360px 하한 */
+    let built = null;
+    let shrink = 1;
+    for (let pass = 0; pass < 10; pass += 1) {
+      built = layoutSceneOnce(list, shrink, capH, minH);
+      if (built.height <= capH + 0.4) break;
+      shrink *= 0.9;
+    }
+    return built;
+  }
+
+  function layoutSceneOnce(list, shrink, capH, minH) {
     const cells = list.map((it) => {
       const url = photoUrl(it.photo_path);
       const cut = cutInfoFor(it);
@@ -2275,10 +2297,11 @@
     const padX = 3.4;
     const padTop = 2.8;
     const water = 26;                     /* 아래쪽 작은 서명 자리 */
-    const base = n === 1 ? 50 : n === 2 ? 42 : n <= 3 ? 39 : 36.5;
+    const base0 = n === 1 ? 50 : n === 2 ? 42 : n <= 3 ? 39 : n <= 6 ? 34 : n <= 9 ? 30 : n <= 12 ? 27 : 24;
+    const base = base0 * shrink;
     const cardW = (document.getElementById("jewelCase") || {}).clientWidth || 358;
     const medalCap = (78 / cardW) * 100;
-    const medalW = Math.min(medalCap, n === 1 ? 24 : n <= 4 ? 15 : n <= 9 ? 12 : 9.5);
+    const medalW = Math.min(medalCap, n === 1 ? 24 : n <= 4 ? 15 : n <= 9 ? 12 : 9.5) * Math.max(0.72, shrink);
 
     cells.forEach((c) => {
       const rnd = seededRandom(hashSeed(c.it.id));
@@ -2309,7 +2332,8 @@
 
     const placed = [];
     const placedBoxes = [];
-    const LIMIT_Y = 132;                  /* 후보로 살펴볼 세로 범위 */
+    /* 후보로 살펴볼 세로 범위 — 서명 자리(water)를 뺀, 지금 상자 안쪽 */
+    const LIMIT_Y = Math.max(52, capH - water);
 
     /* 한 점을 이미 놓인 것들 곁에 — 겹침은 allow(자기 면적 대비)까지만. */
     const place = (c, allow, tune) => {
@@ -2359,8 +2383,8 @@
     medals.forEach((c) => place(c, 0.26, { near: 2.6, jitter: 11, cy: 0.015 }));
 
     let bottom = placedBoxes.reduce((m, b) => Math.max(m, b.y2), padTop);
-    let H = Math.max(96, bottom + 2 + water);
-    H = Math.min(H, 206);
+    let H = Math.max(minH, bottom + 2 + water);
+    H = Math.min(H, capH);
 
     /* 1~2점일 때는 화보 가운데로 — 위에만 붙지 않게 */
     if (n <= 2) {
@@ -2390,16 +2414,240 @@
     const it = p.it;
     const url = photoUrl(it.photo_path);
     const label = `${it.brand || ""} ${it.name || ""}`.trim() || "제품";
-    const style = `--x:${p.x.toFixed(2)}%; --y:${p.y.toFixed(2)}%; --w:${p.w.toFixed(2)}%; --rot:${p.rot.toFixed(2)}deg; --z:${p.z}; --delay:${p.delay.toFixed(2)}s;`;
+    const style = `--x:${p.x.toFixed(2)}%; --y:${p.y.toFixed(2)}%; --w:${p.w.toFixed(2)}%; --rot:${p.rot.toFixed(2)}deg; --z:${p.z}; --s:${(p.scale || 1).toFixed(2)}; --delay:${p.delay.toFixed(2)}s;`;
+    const sel = jbEditing && jbSelId && String(jbSelId) === String(it.id) ? " is-sel" : "";
     if (url) {
       const cut = cutInfoFor(it);
       const pending = !cut && aiCutJobs.has(it.id) ? " is-ai-pending" : "";
-      return `<button type="button" class="jb-piece is-photo${cut ? " is-cut" : ""}${pending}" data-open-item="${esc(it.id)}" style="${style}" aria-label="${esc(label)} 상세 보기"><img src="${esc(cut ? cut.src : url)}" alt="" loading="lazy" decoding="async" /></button>`;
+      return `<button type="button" class="jb-piece is-photo${cut ? " is-cut" : ""}${pending}${sel}" data-open-item="${esc(it.id)}" style="${style}" aria-label="${esc(label)} 상세 보기"><img src="${esc(cut ? cut.src : url)}" alt="" loading="lazy" decoding="async" /></button>`;
     }
-    const info = getBrandInfo(it.brand);
     const mono = brandMonogram(it.brand);
-    return `<button type="button" class="jb-piece is-medal" data-open-item="${esc(it.id)}" style="${style}" aria-label="${esc(label)} 상세 보기"><span class="jb-medal" aria-hidden="true"><span class="jb-medal-mono">${esc(mono)}</span></span></button>`;
+    return `<button type="button" class="jb-piece is-medal${sel}" data-open-item="${esc(it.id)}" style="${style}" aria-label="${esc(label)} 상세 보기"><span class="jb-medal" aria-hidden="true"><span class="jb-medal-mono">${esc(mono)}</span></span></button>`;
   }
+
+  /* ======================================================== 보석함 자유 배치
+     보기 모드에서는 지금처럼 탭하면 감정서가 열리고, 오른쪽 아래 `편집`을 누르면
+     실크 위 제품을 손으로 끌어 옮기고 크기를 조절할 수 있습니다.
+     자리·배율은 제품 id 기준(localStorage) — 계정·테마가 바뀜도 내 배치는 그대로. */
+  const JB_PLACE_KEY = "worthique_jewel_placement_v1";
+  const JB_SCALE_MIN = 0.6;
+  const JB_SCALE_MAX = 1.8;
+  let jbPlaces = loadJbPlaces();
+  let jbEditing = false;
+  let jbSelId = null;
+  let jbDrag = null;
+
+  function loadJbPlaces() {
+    try {
+      const raw = localStorage.getItem(JB_PLACE_KEY);
+      const o = raw ? JSON.parse(raw) : null;
+      if (!o || typeof o !== "object") return {};
+      const out = {};
+      Object.keys(o).forEach((id) => {
+        const p = o[id];
+        if (!p || typeof p !== "object") return;
+        const x = Number(p.x), y = Number(p.y), s = Number(p.scale), z = Number(p.z);
+        if (!isFinite(x) || !isFinite(y)) return;
+        out[id] = {
+          x: Math.max(2, Math.min(98, x)),
+          y: Math.max(2, Math.min(98, y)),
+          scale: isFinite(s) ? Math.max(JB_SCALE_MIN, Math.min(JB_SCALE_MAX, s)) : 1,
+          z: isFinite(z) ? z : 0
+        };
+      });
+      return out;
+    } catch (e) { return {}; }
+  }
+
+  function saveJbPlaces() {
+    try {
+      const live = new Set((state.items || []).map((it) => String(it.id)));
+      const out = {};
+      Object.keys(jbPlaces).forEach((id) => { if (live.has(String(id))) out[id] = jbPlaces[id]; });
+      jbPlaces = out;
+      localStorage.setItem(JB_PLACE_KEY, JSON.stringify(out));
+    } catch (e) { /* 저장할 수 없으면 이번 화면에서만 */ }
+  }
+
+  /* 기본 배치(sceneLayout)에 저장한 자리·배율을 얹어 줍니다. */
+  function withPlacement(p) {
+    const s = jbPlaces[String(p.it.id)];
+    if (!s) return p;
+    return Object.assign({}, p, {
+      x: s.x,
+      y: s.y,
+      scale: s.scale || 1,
+      z: s.z ? Math.max(p.z, s.z) : p.z
+    });
+  }
+
+  /* 지금 화면에 있는 제품의 자리 — 드래그를 처음 시작할 때 기준점’ */
+  function currentPlace(id) {
+    if (jbPlaces[id]) return jbPlaces[id];
+    const el = pieceFor(id);
+    if (!el) return null;
+    const x = parseFloat(el.style.getPropertyValue("--x"));
+    const y = parseFloat(el.style.getPropertyValue("--y"));
+    const z = parseFloat(el.style.getPropertyValue("--z"));
+    return {
+      x: isFinite(x) ? x : 50,
+      y: isFinite(y) ? y : 50,
+      scale: 1,
+      z: isFinite(z) ? z : 10
+    };
+  }
+
+  function applyJbPieceStyle(id) {
+    const el = pieceFor(id);
+    const s = jbPlaces[id];
+    if (!el || !s) return;
+    el.style.setProperty("--x", `${s.x.toFixed(2)}%`);
+    el.style.setProperty("--y", `${s.y.toFixed(2)}%`);
+    el.style.setProperty("--s", String(s.scale || 1));
+    if (s.z) el.style.setProperty("--z", String(s.z));
+  }
+
+  function paintJbTools() {
+    const tools = $("jewelBoxTools");
+    const btn = $("jewelBoxEdit");
+    const box = $("jewelBox");
+    const on = jbEditing;
+    if (box) box.classList.toggle("is-editing", on);
+    if (tools) tools.hidden = !on;
+    if (btn) {
+      btn.classList.toggle("is-on", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      btn.setAttribute("aria-label", on ? "보석함 편집 마치기" : "보석함 편집");
+    }
+    const has = !!jbSelId;
+    if (tools) {
+      tools.querySelectorAll('[data-jb-tool="smaller"],[data-jb-tool="bigger"],[data-jb-tool="front"]')
+        .forEach((b) => { b.disabled = !has; });
+    }
+  }
+
+  function selectJbPiece(id) {
+    jbSelId = id ? String(id) : null;
+    document.querySelectorAll("#jewelBoxScene .jb-piece").forEach((el) => {
+      el.classList.toggle("is-sel", !!jbSelId && el.dataset.openItem === jbSelId);
+    });
+    paintJbTools();
+  }
+
+  function setJbEditing(on) {
+    const next = !!on && (state.vaultFiltered || []).length > 0;
+    if (!next) selectJbPiece(null);
+    jbEditing = next;
+    const kase = $("jewelCase");
+    if (kase) {
+      if (next) kase.setAttribute("data-no-swipe", "");
+      else kase.removeAttribute("data-no-swipe");
+    }
+    paintJbTools();
+  }
+
+  function finishJbEditing() {
+    saveJbPlaces();
+    setJbEditing(false);
+  }
+
+  function nudgeJbScale(delta) {
+    if (!jbSelId) return;
+    const cur = currentPlace(jbSelId) || { x: 50, y: 50, scale: 1, z: 10 };
+    const round = (v) => Math.round(v * 100) / 100;
+    const next = Math.max(JB_SCALE_MIN, Math.min(JB_SCALE_MAX, round((cur.scale || 1) + delta)));
+    jbPlaces[jbSelId] = Object.assign({}, cur, { scale: next });
+    applyJbPieceStyle(jbSelId);
+  }
+
+  function bringJbFront() {
+    if (!jbSelId) return;
+    const cur = currentPlace(jbSelId) || { x: 50, y: 50, scale: 1, z: 10 };
+    const top = Math.max(60, ...Object.values(jbPlaces).map((p) => Number(p.z) || 0));
+    jbPlaces[jbSelId] = Object.assign({}, cur, { z: top + 10 });
+    applyJbPieceStyle(jbSelId);
+  }
+
+  function resetJbLayout() {
+    const list = state.vaultFiltered || state.items;
+    (list || []).forEach((it) => { delete jbPlaces[String(it.id)]; });
+    selectJbPiece(null);
+    paintScene(list || []);
+  }
+
+  function bindJewelEdit() {
+    const btn = $("jewelBoxEdit");
+    const tools = $("jewelBoxTools");
+    const scene = $("jewelBoxScene");
+    if (!btn || !tools || !scene) return;
+
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (jbEditing) finishJbEditing();
+      else setJbEditing(true);
+    });
+
+    tools.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-jb-tool]");
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const act = b.dataset.jbTool;
+      if (act === "smaller") nudgeJbScale(-0.1);
+      else if (act === "bigger") nudgeJbScale(0.1);
+      else if (act === "front") bringJbFront();
+      else if (act === "reset") resetJbLayout();
+      else if (act === "done") finishJbEditing();
+    });
+
+    /* 편집 모드 — 포인터(마우스·헨드폰)로 제품을 끌어 옮깁니다 */
+    scene.addEventListener("pointerdown", (e) => {
+      if (!jbEditing) return;
+      const el = e.target.closest(".jb-piece");
+      if (!el) return;
+      const kase = $("jewelCase");
+      if (!kase) return;
+      const id = el.dataset.openItem;
+      selectJbPiece(id);
+      const cur = currentPlace(id) || { x: 50, y: 50, scale: 1, z: 10 };
+      jbPlaces[id] = cur;
+      const rect = kase.getBoundingClientRect();
+      jbDrag = { id, el, rect, sx: e.clientX, sy: e.clientY, px: cur.x, py: cur.y };
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+      e.preventDefault();
+    });
+
+    scene.addEventListener("pointermove", (e) => {
+      if (!jbDrag) return;
+      const dx = e.clientX - jbDrag.sx;
+      const dy = e.clientY - jbDrag.sy;
+      const nx = Math.max(2, Math.min(98, jbDrag.px + (dx / jbDrag.rect.width) * 100));
+      const ny = Math.max(2, Math.min(98, jbDrag.py + (dy / jbDrag.rect.height) * 100));
+      jbDrag.el.style.setProperty("--x", `${nx.toFixed(2)}%`);
+      jbDrag.el.style.setProperty("--y", `${ny.toFixed(2)}%`);
+      const prev = jbPlaces[jbDrag.id] || { scale: 1, z: 10 };
+      jbPlaces[jbDrag.id] = Object.assign({}, prev, { x: round2(nx), y: round2(ny) });
+      e.preventDefault();
+    });
+
+    const endDrag = (e) => {
+      if (!jbDrag) return;
+      try { jbDrag.el.releasePointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+      jbDrag = null;
+    };
+    scene.addEventListener("pointerup", endDrag);
+    scene.addEventListener("pointercancel", endDrag);
+
+    /* 빈 곳을 누르면 선택 해제 */
+    scene.addEventListener("click", (e) => {
+      if (!jbEditing) return;
+      if (!e.target.closest(".jb-piece")) selectJbPiece(null);
+    }, true);
+  }
+
+  function round2(v) { return Math.round(v * 100) / 100; }
+
 
   /* 보석함이 비었을 때 — 실크 화보는 그대로 두고 그 위에 첫 초대를 띄웁니다. */
   function setEmptyBox(on) {
@@ -2410,6 +2658,9 @@
     if (kase) kase.classList.toggle("is-empty", !!on);
     const reopen = $("jewelBoxReopen");
     if (reopen) reopen.style.display = on ? "none" : "";
+    const edit = $("jewelBoxEdit");
+    if (edit) edit.style.display = on ? "none" : "";
+    if (on && jbEditing) setJbEditing(false);
   }
 
   function paintScene(list) {
@@ -2418,8 +2669,9 @@
     if (!scene || !kase) return;
     if (!list.length) { scene.innerHTML = ""; return; }
     const built = sceneLayout(list);
-    scene.innerHTML = built.pieces.map(buildScenePiece).join("");
+    scene.innerHTML = built.pieces.map(withPlacement).map(buildScenePiece).join("");
     kase.style.setProperty("--ar", (built.height / 100).toFixed(4));
+    paintJbTools();
   }
 
   /* 누끼 비율이 도착하면 제품 자리를 다시 잡습니다(애니메이션은 그대로). */
@@ -2436,7 +2688,7 @@
       const built = sceneLayout(list);
       kase.style.setProperty("--ar", (built.height / 100).toFixed(4));
       const map = new Map([...scene.querySelectorAll(".jb-piece")].map((el) => [el.dataset.openItem, el]));
-      built.pieces.forEach((p) => {
+      built.pieces.map(withPlacement).forEach((p) => {
         const el = map.get(String(p.it.id));
         if (!el) return;
         el.style.setProperty("--x", `${p.x.toFixed(2)}%`);
@@ -4198,6 +4450,8 @@
   function switchTab(tab, opts) {
     const from = TAB_ORDER.indexOf(state.tab);
     const to = TAB_ORDER.indexOf(tab);
+    /* 보석함 편집 중 다른 탭으로 가면 — 지금까지 놓은 자리 그대로 저장하고 마칩니다. */
+    if (jbEditing && tab !== "vault") finishJbEditing();
     state.tab = tab;
     document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
     const el = $("tab-" + tab);
@@ -4285,7 +4539,11 @@
       if (goto) { switchTab(goto.dataset.goto); return; }
 
       const openItem = e.target.closest("[data-open-item]");
-      if (openItem) { openItemDetail(openItem.dataset.openItem); return; }
+      if (openItem) {
+        if (jbEditing) return;          /* 편집 중에는 끌기만 — 감정서는 열지 않습니다 */
+        openItemDetail(openItem.dataset.openItem);
+        return;
+      }
 
       const filterBrand = e.target.closest("[data-filter-brand]");
       if (filterBrand) {
@@ -4400,10 +4658,12 @@
         playBoxReveal();
       });
     }
+    bindJewelEdit();
 
     $("vaultViewToggle").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-vault-view]");
       if (!btn) return;
+      if (btn.dataset.vaultView === "list" && jbEditing) finishJbEditing();
       state.vaultView = btn.dataset.vaultView === "list" ? "list" : "box";
       renderVault();
     });

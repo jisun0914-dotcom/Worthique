@@ -2194,6 +2194,8 @@ body.sr-lb-open { overflow: hidden; }
   isolation: isolate;
   container-type: inline-size;
   aspect-ratio: 1 / var(--ar);
+  /* 제품이 늘어도 보석함이 화면을 다 먹지 않게 — 화면 높이의 약 56%(360~450px) */
+  max-height: clamp(360px, 56vh, 450px);
   border-radius: 22px;
   overflow: hidden;
   background: #EFE3CF;
@@ -2259,7 +2261,7 @@ body.sr-lb-open { overflow: hidden; }
   cursor: pointer;
   opacity: 0;
   -webkit-tap-highlight-color: transparent;
-  transform: translate(-50%, -50%) rotate(var(--rot, 0deg));
+  transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(var(--s, 1));
   transform-origin: 50% 55%;
   z-index: var(--z, 1);
   filter:
@@ -2428,6 +2430,121 @@ body.sr-lb-open { overflow: hidden; }
   backdrop-filter: blur(4px);
   transition: transform 0.2s ease, background 0.2s ease;
 }
+
+/* 편집 — 다시 열기 버튼 왼쪽에 나란히 */
+.jb-edit {
+  position: absolute;
+  z-index: 98;
+  right: 46px;
+  bottom: 13px;
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(176, 141, 84, 0.42);
+  border-radius: 50%;
+  background: rgba(255, 252, 246, 0.62);
+  color: var(--gold-dark);
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.jb-edit svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.jb-edit:active { transform: scale(0.9); background: rgba(255, 252, 246, 0.85); }
+.jb-edit:focus-visible { outline: 2px solid var(--gold-dark); outline-offset: 2px; }
+.jb-edit.is-on {
+  background: var(--gold-dark);
+  border-color: var(--gold-dark);
+  color: #FBF5E9;
+}
+
+/* 편집 도구 — 하단 미니 컨트롤 바 */
+.jb-tools {
+  position: absolute;
+  z-index: 99;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(176, 141, 84, 0.42);
+  background: rgba(255, 252, 246, 0.9);
+  box-shadow: 0 8px 20px -14px rgba(92, 64, 26, 0.7);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.jb-tools[hidden] { display: none; }
+
+.jb-tool {
+  flex: 0 0 auto;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-sub);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 24px;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.jb-tool-txt { padding: 0 7px; font-size: 10.5px; letter-spacing: 0.02em; }
+.jb-tool:disabled { opacity: 0.38; cursor: default; }
+.jb-tool:not(:disabled):active { background: rgba(176, 141, 84, 0.16); }
+.jb-tool:focus-visible { outline: 2px solid var(--gold-dark); outline-offset: -2px; }
+.jb-tool-done {
+  padding: 0 11px;
+  font-size: 11px;
+  color: #FBF5E9;
+  background: var(--gold-dark);
+}
+.jb-tool-done:active { background: #8A6B39; }
+
+/* 편집 중 — 제품은 손가락을 그대로 따라오고, 고른 것은 얇은 금테를 두릅니다 */
+.jewel-box.is-editing .jb-piece {
+  touch-action: none;
+  cursor: grab;
+  transition: filter 0.2s ease;
+}
+.jewel-box.is-editing .jb-piece:active { cursor: grabbing; }
+.jewel-box.is-editing .jb-piece.is-sel {
+  z-index: 90;
+  filter:
+    drop-shadow(0 0 0.1px rgba(197, 164, 109, 0.9))
+    drop-shadow(0 3cqw 3.2cqw var(--jb-sh))
+    drop-shadow(0.35cqw 0.9cqw 1.1cqw var(--jb-sh2));
+}
+.jewel-box.is-editing .jb-piece.is-sel::before {
+  content: "";
+  position: absolute;
+  inset: -6%;
+  border: 1px solid rgba(197, 164, 109, 0.95);
+  border-radius: 8%;
+  pointer-events: none;
+}
+.jewel-box.is-editing .jb-piece.is-medal.is-sel::before { border-radius: 50%; }
+.jewel-box.is-editing .jb-mark { opacity: 0.28; }
+.jewel-box.is-editing .jb-reopen { display: none; }
 
 .jb-reopen svg {
   width: 14px;
@@ -2717,12 +2834,14 @@ body.sr-lb-open { overflow: hidden; }
   pointer-events: none;
 }
 
+/* APPRAISAL 문구는 걷어 내고, `현재 공식 정가 합계`부터 바로 시작합니다.
+   W 실은 오른쪽 위에 살짝 떠 있게. */
 .ap-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 14px;
+  position: absolute;
+  top: 16px;
+  right: 17px;
+  margin: 0;
+  line-height: 0;
 }
 
 .ap-eyebrow {
