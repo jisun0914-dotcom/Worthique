@@ -2087,7 +2087,7 @@ body.sr-lb-open { overflow: hidden; }
 /* ↻ 다시 열기 */
 .jb-reopen {
   position: absolute;
-  z-index: 6;
+  z-index: 98;
   right: 13px;
   bottom: 13px;
   width: 27px;
@@ -2121,7 +2121,7 @@ body.sr-lb-open { overflow: hidden; }
 .jb-genie {
   position: absolute;
   inset: 0;
-  z-index: 5;
+  z-index: 96;          /* 빛은 제품 위로 — 보석이 빛 속에서 나타나도록 */
   pointer-events: none;
 }
 
@@ -2201,7 +2201,7 @@ body.sr-lb-open { overflow: hidden; }
 .jb-wash {
   position: absolute;
   inset: 0;
-  z-index: 4;
+  z-index: 94;
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(60% 60% at 50% 42%, rgba(255, 250, 234, 0.85), rgba(255, 244, 220, 0.28) 46%, rgba(255, 240, 214, 0) 74%);
