@@ -4,15 +4,18 @@
  * 하단 `룩북` 탭(2번째). 내 보석함의 명품에 어울리는 스트릿 코디 9장을
  * 앱 안에서 무료로 보여 줍니다 — 서버 호출도, 로그인도, 비용도 0원.
  *
- *  화면 순서 (위 → 아래)
- *    1. 상의 색감 톤 · 하의 색감 톤 · 상황 칩
- *    2. 코디에 담을 제품 (0~2점) — 보석함 제품에서 고릅니다
- *    3. 추천 스트릿 룩북 (9) — 3×3, 탭하면 크게 보기
- *    4. 🔍 구글에서 이 코디 찾아보기 — 새 탭
+ *  화면 순서 (위 → 아래) — 조건은 모두 한 줄 가로 스와이프
+ *    1. 상의 색상   (12가지)
+ *    2. 상의 종류   (니트·스웨터 / 셔츠·블라우스 / 목폴라 / 가디건 / 자켓·코트 / 티셔츠)
+ *    3. 하의 색상   (11가지)
+ *    4. 하의 종류   (청바지 / 스키니 / 와이드 / 슬랙스 / 롱스커트 / 숏스커트)
+ *    5. 코디에 담을 제품 (0~2점) — 보석함 제품, 한 줄
+ *    6. 추천 스트릿 룩북 (9) — 3×3, 탭하면 크게 보기
+ *    7. 🔍 구글에서 이 코디 찾아보기 — 새 탭
  *
- *  정렬 — 상의 톤(100) · 하의 톤(100) · 상황(60)에, 담은 제품의 아이템 종류와
- *  색(백·주얼리·워치·슈즈 …)을 더해 18장 중 9장을 골라 순서를 정합니다.
- *  제품을 고르면 그 제품에 어울리는 코디가 위로 올라옵니다.
+ *  정렬 — 48장 중에서 상의 색(100) · 하의 색(100) · 상의 종류(70) ·
+ *  하의 종류(70)에 담은 제품의 아이템 종류·색(최대 120)을 더해 9장을 골라
+ *  순서를 정합니다. 고른 조건에 가장 가까운 9장이 위로 올라옵니다.
  *
  *  사진은 AI로 미리 만들어 둔 저작권 걱정 없는 이미지(samples/lookbooks/)이고,
  *  화면에서는 순서만 바뀝니다. 외국인 스트릿 사진을 긁어오지 않습니다.
@@ -23,8 +26,9 @@
   "use strict";
 
   /* ================================================================ 설정 */
-  const STORE_KEY = "worthique_lookbook_v1";
-  const LEGACY_KEY = "worthique_showroom_ai_v1";   // 예전 쇼룸 — 톤·상황만 이어받습니다
+  const STORE_KEY = "worthique_lookbook_v2";
+  const LEGACY_KEY = "worthique_lookbook_v1";     // 예전 쇼룸 — 톤만 이어받습니다
+  const LEGACY_KEY2 = "worthique_showroom_ai_v1";
 
   /* samples/ 는 이 스크립트와 같은 폴더 기준 — 앱이 어떤 경로에 올라가도 찾습니다. */
   const SCRIPT_DIR = (function () {
@@ -38,157 +42,327 @@
   const LOOK_DIR = "samples/lookbooks/";
   const SLOTS = 9;          // 3×3 으로 보여 줄 장수
   const MAX_ITEMS = 2;      // 코디에 담을 수 있는 제품 수
-  const COLLAPSED_ITEMS = 8;  // 펼치기 전에 보여 줄 제품 수 (두 줄)
 
-  /* ---- 무료 스트릿 룩북 18장 -------------------------------------------
-     AI로 미리 만들어 둔 이미지. 톤·상황 태그와, 사진 속 가방·신발 색,
-     금속(웜/쿨) 톤을 함께 적어 두고 고른 조건과 가까운 9장을 골라 씁니다.
-     `bag` · `shoe` · `metal` 은 사진을 보고 적은 값입니다. */
+  /* ---- 무료 스트릿 룩북 48장 -------------------------------------------
+     AI로 미리 만들어 둔 이미지. 고른 조건과 가까운 9장을 골라 씁니다.
+       top / bottom  : 상의·하의 색 (TOP_TONES · BOTTOM_TONES 의 id)
+       topType / bottomType : 옷 종류 (TOP_TYPES · BOTTOM_TYPES 의 id)
+       bag · shoe · metal   : 사진 속 가방·신발 색, 금속(웜/쿨) 톤 — 보고 적은 값 */
   const LOOKBOOKS = [
+    /* ---- 1~18 : 처음 만든 18장 ---- */
     { id: "lb-01", file: "lb-01.jpg",
-      top: ["ivory"], bottom: ["denim"], occ: ["weekend", "brunch", "airport"],
-      bag: "brown", shoe: "black", metal: "warm",
+      top: ["ivory", "olive"], topType: ["jacket", "turtleneck"],
+      bottom: ["denim"], bottomType: ["jeans"], bag: "brown", shoe: "black", metal: "warm",
       alt: "올리브 야상에 아이보리 터틀넥, 데님 — 가을 파리 골목",
       desc: "올리브 야상 · 데님 · 브라운 백" },
     { id: "lb-02", file: "lb-02.jpg",
-      top: ["beige"], bottom: ["black"], occ: ["office", "airport", "gallery"],
-      bag: "black", shoe: "black", metal: "warm",
+      top: ["beige"], topType: ["jacket", "sweater"],
+      bottom: ["black"], bottomType: ["slacks"], bag: "black", shoe: "black", metal: "warm",
       alt: "카멜 롱 코트에 베이지 니트, 블랙 슬랙스 — 출근룩",
       desc: "카멜 코트 · 블랙 슬랙스 · 블랙 백" },
     { id: "lb-03", file: "lb-03.jpg",
-      top: ["ivory"], bottom: ["ivory"], occ: ["guest", "office", "gallery"],
-      bag: "ivory", shoe: "ivory", metal: "warm",
+      top: ["ivory"], topType: ["jacket"],
+      bottom: ["ivory"], bottomType: ["wide"], bag: "ivory", shoe: "ivory", metal: "warm",
       alt: "아이보리 트위드 재킷과 아이보리 와이드 팬츠 — 하객룩",
       desc: "아이보리 수트 · 아이보리 백" },
     { id: "lb-04", file: "lb-04.jpg",
-      top: ["black"], bottom: ["denim"], occ: ["date", "weekend", "brunch"],
-      bag: "black", shoe: "black", metal: "cool",
+      top: ["black"], topType: ["jacket", "sweater"],
+      bottom: ["denim"], bottomType: ["jeans"], bag: "black", shoe: "black", metal: "cool",
       alt: "블랙 블레이저에 블랙 니트, 생지 데님 — 저녁 카페",
       desc: "블랙 블레이저 · 생지 데님 · 블랙 백" },
     { id: "lb-05", file: "lb-05.jpg",
-      top: ["silver"], bottom: ["grey"], occ: ["office", "weekend", "airport", "gallery"],
-      bag: "grey", shoe: "grey", metal: "cool",
+      top: ["grey"], topType: ["jacket"],
+      bottom: ["grey"], bottomType: ["wide"], bag: "grey", shoe: "grey", metal: "cool",
       alt: "그레이 캐시미어 코트와 그레이 와이드 팬츠 — 출근룩",
       desc: "그레이 코트 · 그레이 팬츠 · 그레이 백" },
     { id: "lb-06", file: "lb-06.jpg",
-      top: ["beige"], bottom: ["black"], occ: ["date", "gallery", "party"],
-      bag: "black", shoe: "black", metal: "warm",
+      top: ["beige"], topType: ["jacket"],
+      bottom: ["black"], bottomType: ["longskirt"], bag: "black", shoe: "black", metal: "warm",
       alt: "베이지 트렌치코트에 블랙 새틴 스커트 — 데이트",
       desc: "베이지 트렌치 · 블랙 스커트 · 블랙 백" },
     { id: "lb-07", file: "lb-07.jpg",
-      top: ["navy"], bottom: ["ivory"], occ: ["dinner", "date", "party"],
-      bag: "ivory", shoe: "beige", metal: "warm",
+      top: ["navy"], topType: ["shirt"],
+      bottom: ["ivory"], bottomType: ["longskirt"], bag: "ivory", shoe: "beige", metal: "warm",
       alt: "네이비 실크 블라우스와 샴페인 새틴 스커트 — 디너",
       desc: "네이비 블라우스 · 샴페인 스커트 · 아이보리 클러치" },
     { id: "lb-08", file: "lb-08.jpg",
-      top: ["black"], bottom: ["beige"], occ: ["dinner", "office", "gallery"],
-      bag: "black", shoe: "black", metal: "warm",
-      alt: "블랙 터틀넥에 카멜 와이드 팬츠, 롱 코트 — 갤러리",
+      top: ["black"], topType: ["turtleneck"],
+      bottom: ["beige"], bottomType: ["wide"], bag: "black", shoe: "black", metal: "warm",
+      alt: "블랙 터틀넥에 카멜 와이드 팬츠 — 갤러리",
       desc: "블랙 터틀넥 · 카멜 팬츠 · 블랙 백" },
     { id: "lb-09", file: "lb-09.jpg",
-      top: ["ivory"], bottom: ["beige"], occ: ["guest", "date", "brunch"],
-      bag: "brown", shoe: "ivory", metal: "warm",
+      top: ["cream"], topType: ["shirt"],
+      bottom: ["beige"], bottomType: ["longskirt"], bag: "brown", shoe: "ivory", metal: "warm",
       alt: "크림 블라우스에 카멜 플리츠 스커트 — 가든 웨딩",
       desc: "크림 블라우스 · 카멜 스커트 · 브라운 백" },
     { id: "lb-10", file: "lb-10.jpg",
-      top: ["beige"], bottom: ["denim", "lightdenim"], occ: ["weekend", "brunch", "airport"],
-      bag: "brown", shoe: "white", metal: "warm",
+      top: ["beige"], topType: ["cardigan"],
+      bottom: ["denim", "lightdenim"], bottomType: ["jeans"], bag: "brown", shoe: "white", metal: "warm",
       alt: "카멜 니트 카디건에 빈티지 데님 — 주말 마켓",
       desc: "카멜 카디건 · 데님 · 브라운 백" },
     { id: "lb-11", file: "lb-11.jpg",
-      top: ["silver"], bottom: ["black"], occ: ["dinner", "date", "party"],
-      bag: "black", shoe: "black", metal: "cool",
+      top: ["grey"], topType: ["jacket"],
+      bottom: ["black"], bottomType: ["slacks"], bag: "black", shoe: "black", metal: "cool",
       alt: "그레이 테일러드 재킷에 블랙 슬랙스 — 도심 저녁",
       desc: "그레이 재킷 · 블랙 슬랙스 · 블랙 백" },
     { id: "lb-12", file: "lb-12.jpg",
-      top: ["navy"], bottom: ["grey"], occ: ["office", "guest", "gallery", "airport"],
-      bag: "black", shoe: "grey", metal: "cool",
+      top: ["navy"], topType: ["jacket", "shirt"],
+      bottom: ["grey"], bottomType: ["slacks"], bag: "black", shoe: "grey", metal: "cool",
       alt: "네이비 재킷에 블루 셔츠, 그레이 슬랙스 — 출근룩",
       desc: "네이비 재킷 · 그레이 슬랙스 · 블랙 백" },
     { id: "lb-13", file: "lb-13.jpg",
-      top: ["olive"], bottom: ["olive"], occ: ["weekend", "date", "airport", "brunch"],
-      bag: "brown", shoe: "black", metal: "warm",
+      top: ["olive"], topType: ["shirt"],
+      bottom: ["olive"], bottomType: ["wide"], bag: "brown", shoe: "black", metal: "warm",
       alt: "올리브 셔츠에 올리브 카키 와이드 팬츠 — 가을 파리 골목",
       desc: "올리브 셔츠 · 카키 팬츠 · 브라운 백" },
     { id: "lb-14", file: "lb-14.jpg",
-      top: ["mocha"], bottom: ["ivory"], occ: ["office", "date", "brunch", "gallery"],
-      bag: "brown", shoe: "beige", metal: "warm",
+      top: ["mocha"], topType: ["jacket"],
+      bottom: ["ivory"], bottomType: ["wide"], bag: "brown", shoe: "beige", metal: "warm",
       alt: "모카 스웨이드 재킷에 아이보리 와이드 팬츠 — 밀라노 안뜰",
       desc: "모카 재킷 · 아이보리 팬츠 · 브라운 백" },
     { id: "lb-15", file: "lb-15.jpg",
-      top: ["burgundy"], bottom: ["black"], occ: ["dinner", "date", "party"],
-      bag: "black", shoe: "black", metal: "warm",
+      top: ["burgundy"], topType: ["shirt"],
+      bottom: ["black"], bottomType: ["slacks"], bag: "black", shoe: "black", metal: "warm",
       alt: "버건디 실크 블라우스에 블랙 슬랙스 — 호텔 라운지",
       desc: "버건디 블라우스 · 블랙 슬랙스 · 골드 주얼리" },
     { id: "lb-16", file: "lb-16.jpg",
-      top: ["navy"], bottom: ["lightdenim"], occ: ["weekend", "brunch", "airport"],
-      bag: "black", shoe: "white", metal: "cool",
+      top: ["navy"], topType: ["sweater"],
+      bottom: ["lightdenim"], bottomType: ["jeans"], bag: "black", shoe: "white", metal: "cool",
       alt: "네이비 니트에 연청 데님, 화이트 스니커즈 — 주말 서점가",
       desc: "네이비 니트 · 연청 데님 · 실버 워치" },
     { id: "lb-17", file: "lb-17.jpg",
-      top: ["ivory"], bottom: ["olive"], occ: ["office", "weekend", "gallery", "brunch"],
-      bag: "brown", shoe: "ivory", metal: "warm",
+      top: ["ivory"], topType: ["shirt"],
+      bottom: ["olive"], bottomType: ["wide"], bag: "brown", shoe: "ivory", metal: "warm",
       alt: "아이보리 실크 셔츠에 올리브 카키 와이드 팬츠 — 미술관 계단",
       desc: "아이보리 셔츠 · 카키 팬츠 · 브라운 백" },
     { id: "lb-18", file: "lb-18.jpg",
-      top: ["silver"], bottom: ["navy"], occ: ["office", "dinner", "airport", "gallery"],
-      bag: "black", shoe: "black", metal: "cool",
+      top: ["grey"], topType: ["turtleneck"],
+      bottom: ["navy"], bottomType: ["slacks"], bag: "black", shoe: "black", metal: "cool",
       alt: "라이트 그레이 터틀넥에 네이비 슬랙스 — 저녁 도심",
-      desc: "그레이 터틀넥 · 네이비 슬랙스 · 실버 주얼리" }
+      desc: "그레이 터틀넥 · 네이비 슬랙스 · 실버 주얼리" },
+
+    /* ---- 19~48 : 옷 종류·색을 고루 담아 새로 만든 30장 ---- */
+    { id: "lb-19", file: "lb-19.jpg",
+      top: ["pink"], topType: ["sweater"],
+      bottom: ["ivory"], bottomType: ["wide"], bag: "ivory", shoe: "beige", metal: "warm",
+      alt: "핑크 캐시미어 니트에 아이보리 와이드 팬츠 — 파리 카페 앞",
+      desc: "핑크 니트 · 아이보리 팬츠 · 아이보리 백" },
+    { id: "lb-20", file: "lb-20.jpg",
+      top: ["sky"], topType: ["shirt"],
+      bottom: ["navy"], bottomType: ["slacks"], bag: "black", shoe: "black", metal: "cool",
+      alt: "스카이블루 셔츠에 네이비 슬랙스 — 한남동 출근룩",
+      desc: "스카이블루 셔츠 · 네이비 슬랙스 · 블랙 백" },
+    { id: "lb-21", file: "lb-21.jpg",
+      top: ["ivory"], topType: ["tee"],
+      bottom: ["black"], bottomType: ["skinny"], bag: "black", shoe: "white", metal: "cool",
+      alt: "화이트 티셔츠에 블랙 스키니, 화이트 스니커즈 — 파리 횡단보도",
+      desc: "화이트 티셔츠 · 블랙 스키니 · 화이트 스니커즈" },
+    { id: "lb-22", file: "lb-22.jpg",
+      top: ["burgundy"], topType: ["turtleneck"],
+      bottom: ["grey"], bottomType: ["wide"], bag: "brown", shoe: "black", metal: "warm",
+      alt: "버건디 목폴라에 그레이 와이드 팬츠 — 밀라노 안뜰",
+      desc: "버건디 목폴라 · 그레이 팬츠 · 브라운 백" },
+    { id: "lb-23", file: "lb-23.jpg",
+      top: ["mocha"], topType: ["cardigan"],
+      bottom: ["ivory"], bottomType: ["longskirt"], bag: "brown", shoe: "beige", metal: "warm",
+      alt: "모카 가디건에 크림 롱 스커트 — 코펜하겐 거리",
+      desc: "모카 가디건 · 크림 롱스커트 · 브라운 백" },
+    { id: "lb-24", file: "lb-24.jpg",
+      top: ["grey"], topType: ["sweater"],
+      bottom: ["lightdenim"], bottomType: ["jeans"], bag: "black", shoe: "white", metal: "cool",
+      alt: "그레이 스웨터에 연청 데님, 화이트 스니커즈 — 성수동 골목",
+      desc: "그레이 스웨터 · 연청 데님 · 화이트 스니커즈" },
+    { id: "lb-25", file: "lb-25.jpg",
+      top: ["black", "ivory"], topType: ["jacket", "tee"],
+      bottom: ["black"], bottomType: ["skinny"], bag: "black", shoe: "black", metal: "cool",
+      alt: "블랙 레더 재킷에 화이트 티, 블랙 스키니 — 런던 거리",
+      desc: "블랙 레더 재킷 · 블랙 스키니 · 블랙 백" },
+    { id: "lb-26", file: "lb-26.jpg",
+      top: ["cream"], topType: ["cardigan"],
+      bottom: ["beige"], bottomType: ["wide"], bag: "brown", shoe: "ivory", metal: "warm",
+      alt: "크림 니트 가디건에 베이지 와이드 팬츠 — 파리 발코니",
+      desc: "크림 가디건 · 베이지 팬츠 · 브라운 백" },
+    { id: "lb-27", file: "lb-27.jpg",
+      top: ["navy"], topType: ["turtleneck"],
+      bottom: ["ivory"], bottomType: ["longskirt"], bag: "black", shoe: "black", metal: "warm",
+      alt: "네이비 목폴라에 크림 플리츠 롱 스커트 — 파리 거리",
+      desc: "네이비 목폴라 · 크림 롱스커트 · 블랙 백" },
+    { id: "lb-28", file: "lb-28.jpg",
+      top: ["red"], topType: ["sweater"],
+      bottom: ["black"], bottomType: ["wide"], bag: "black", shoe: "black", metal: "warm",
+      alt: "레드 니트에 블랙 와이드 팬츠 — 서울 돌담길",
+      desc: "레드 니트 · 블랙 와이드 팬츠 · 블랙 백" },
+    { id: "lb-29", file: "lb-29.jpg",
+      top: ["olive"], topType: ["cardigan"],
+      bottom: ["white"], bottomType: ["jeans", "wide"], bag: "brown", shoe: "beige", metal: "warm",
+      alt: "올리브 가디건에 화이트 와이드 데님 — 파리 센강",
+      desc: "올리브 가디건 · 화이트 데님 · 브라운 백" },
+    { id: "lb-30", file: "lb-30.jpg",
+      top: ["sky"], topType: ["sweater"],
+      bottom: ["white"], bottomType: ["wide"], bag: "ivory", shoe: "ivory", metal: "cool",
+      alt: "스카이블루 니트에 화이트 와이드 팬츠 — 삼청동 돌담",
+      desc: "스카이블루 니트 · 화이트 팬츠 · 아이보리 백" },
+    { id: "lb-31", file: "lb-31.jpg",
+      top: ["beige", "ivory"], topType: ["jacket", "tee"],
+      bottom: ["denim"], bottomType: ["jeans"], bag: "brown", shoe: "beige", metal: "warm",
+      alt: "베이지 블레이저에 화이트 티, 데님 — 밀라노 횡단보도",
+      desc: "베이지 블레이저 · 데님 · 브라운 백" },
+    { id: "lb-32", file: "lb-32.jpg",
+      top: ["black"], topType: ["turtleneck"],
+      bottom: ["burgundy"], bottomType: ["longskirt"], bag: "black", shoe: "black", metal: "warm",
+      alt: "블랙 목폴라에 버건디 새틴 롱 스커트 — 파리 호텔 로비",
+      desc: "블랙 목폴라 · 버건디 롱스커트 · 블랙 백" },
+    { id: "lb-33", file: "lb-33.jpg",
+      top: ["pink"], topType: ["shirt"],
+      bottom: ["grey"], bottomType: ["wide"], bag: "ivory", shoe: "grey", metal: "warm",
+      alt: "핑크 실크 셔츠에 그레이 와이드 팬츠 — 압구정 거리",
+      desc: "핑크 셔츠 · 그레이 팬츠 · 아이보리 백" },
+    { id: "lb-34", file: "lb-34.jpg",
+      top: ["ivory"], topType: ["sweater"],
+      bottom: ["mocha"], bottomType: ["wide"], bag: "brown", shoe: "brown", metal: "warm",
+      alt: "아이보리 케이블 니트에 모카 와이드 팬츠 — 밀라노 안뜰",
+      desc: "아이보리 니트 · 모카 팬츠 · 브라운 백" },
+    { id: "lb-35", file: "lb-35.jpg",
+      top: ["cream"], topType: ["jacket"],
+      bottom: ["ivory"], bottomType: ["slacks"], bag: "ivory", shoe: "beige", metal: "warm",
+      alt: "크림 트렌치코트에 아이보리 슬랙스 — 파리 거리",
+      desc: "크림 트렌치 · 아이보리 슬랙스 · 아이보리 백" },
+    { id: "lb-36", file: "lb-36.jpg",
+      top: ["black"], topType: ["shirt"],
+      bottom: ["lightdenim"], bottomType: ["skinny"], bag: "black", shoe: "black", metal: "cool",
+      alt: "블랙 오버셔츠에 연청 스키니 — 서울 카페 거리",
+      desc: "블랙 셔츠 · 연청 스키니 · 블랙 백" },
+    { id: "lb-37", file: "lb-37.jpg",
+      top: ["grey"], topType: ["jacket"],
+      bottom: ["black"], bottomType: ["shortskirt"], bag: "black", shoe: "black", metal: "cool",
+      alt: "그레이 울 코트에 블랙 숏스커트, 블랙 타이츠 — 파리 저녁",
+      desc: "그레이 코트 · 블랙 숏스커트 · 블랙 부츠" },
+    { id: "lb-38", file: "lb-38.jpg",
+      top: ["navy", "ivory"], topType: ["jacket", "shirt"],
+      bottom: ["denim"], bottomType: ["jeans"], bag: "black", shoe: "black", metal: "cool",
+      alt: "네이비 블레이저에 화이트 셔츠, 데님 — 서울 골목",
+      desc: "네이비 블레이저 · 화이트 셔츠 · 데님" },
+    { id: "lb-39", file: "lb-39.jpg",
+      top: ["beige"], topType: ["sweater"],
+      bottom: ["black"], bottomType: ["longskirt"], bag: "brown", shoe: "black", metal: "warm",
+      alt: "카멜 니트에 블랙 롱 스커트 — 파리 골목",
+      desc: "카멜 니트 · 블랙 롱스커트 · 브라운 백" },
+    { id: "lb-40", file: "lb-40.jpg",
+      top: ["mocha"], topType: ["sweater"],
+      bottom: ["ivory"], bottomType: ["slacks"], bag: "brown", shoe: "beige", metal: "warm",
+      alt: "모카 니트에 크림 슬랙스 — 서울 골목",
+      desc: "모카 니트 · 크림 슬랙스 · 브라운 백" },
+    { id: "lb-41", file: "lb-41.jpg",
+      top: ["ivory"], topType: ["shirt"],
+      bottom: ["black"], bottomType: ["shortskirt"], bag: "black", shoe: "black", metal: "warm",
+      alt: "화이트 블라우스에 블랙 숏스커트 — 서울 부티크 앞",
+      desc: "화이트 블라우스 · 블랙 숏스커트 · 블랙 백" },
+    { id: "lb-42", file: "lb-42.jpg",
+      top: ["burgundy"], topType: ["cardigan"],
+      bottom: ["denim"], bottomType: ["jeans"], bag: "black", shoe: "black", metal: "warm",
+      alt: "버건디 가디건에 데님 — 코펜하겐 거리",
+      desc: "버건디 가디건 · 데님 · 블랙 백" },
+    { id: "lb-43", file: "lb-43.jpg",
+      top: ["grey"], topType: ["turtleneck"],
+      bottom: ["white"], bottomType: ["wide"], bag: "black", shoe: "ivory", metal: "cool",
+      alt: "그레이 목폴라에 화이트 와이드 팬츠 — 코펜하겐 거리",
+      desc: "그레이 목폴라 · 화이트 팬츠 · 블랙 백" },
+    { id: "lb-44", file: "lb-44.jpg",
+      top: ["black"], topType: ["cardigan"],
+      bottom: ["ivory"], bottomType: ["longskirt"], bag: "black", shoe: "black", metal: "cool",
+      alt: "블랙 가디건에 크림 플리츠 롱 스커트 — 파리 서점가",
+      desc: "블랙 가디건 · 크림 롱스커트 · 블랙 백" },
+    { id: "lb-45", file: "lb-45.jpg",
+      top: ["red"], topType: ["shirt"],
+      bottom: ["black"], bottomType: ["slacks"], bag: "black", shoe: "black", metal: "warm",
+      alt: "레드 실크 블라우스에 블랙 슬랙스 — 서울 저녁",
+      desc: "레드 블라우스 · 블랙 슬랙스 · 블랙 백" },
+    { id: "lb-46", file: "lb-46.jpg",
+      top: ["cream"], topType: ["sweater"],
+      bottom: ["olive"], bottomType: ["skinny"], bag: "brown", shoe: "black", metal: "warm",
+      alt: "크림 니트에 올리브 스키니 — 런던 거리",
+      desc: "크림 니트 · 올리브 스키니 · 브라운 백" },
+    { id: "lb-47", file: "lb-47.jpg",
+      top: ["pink"], topType: ["turtleneck"],
+      bottom: ["ivory"], bottomType: ["slacks"], bag: "ivory", shoe: "beige", metal: "warm",
+      alt: "핑크 목폴라에 아이보리 슬랙스 — 서울 골목",
+      desc: "핑크 목폴라 · 아이보리 슬랙스 · 아이보리 백" },
+    { id: "lb-48", file: "lb-48.jpg",
+      top: ["navy"], topType: ["sweater"],
+      bottom: ["grey"], bottomType: ["shortskirt"], bag: "black", shoe: "black", metal: "cool",
+      alt: "네이비 스웨터에 그레이 숏스커트, 블랙 타이츠 — 파리 거리",
+      desc: "네이비 스웨터 · 그레이 숏스커트 · 블랙 백" }
   ];
 
-  /* ---- 상의 색감 톤 (8) ------------------------------------------------ */
+  /* ---- 상의 색상 (12) — 한 줄 가로 스와이프 --------------------------- */
   const TOP_TONES = [
     { id: "ivory", name: "아이보리·화이트", chip: "#F2ECDF", ring: "#D6CCB8" },
-    { id: "black", name: "블랙·차콜", chip: "#26262A", ring: "#4A4A50" },
+    { id: "cream", name: "크림·오트밀", chip: "#EADFC8", ring: "#D2C4A6" },
     { id: "beige", name: "베이지·카멜", chip: "#C6A379", ring: "#A98357" },
     { id: "mocha", name: "모카·브라운", chip: "#8B6A4E", ring: "#6E5140" },
-    { id: "olive", name: "올리브·카키", chip: "#6E7048", ring: "#565839" },
+    { id: "black", name: "블랙·차콜", chip: "#26262A", ring: "#4A4A50" },
+    { id: "grey", name: "그레이·실버", chip: "#B7BCC1", ring: "#969CA2" },
     { id: "navy", name: "네이비", chip: "#2E3A52", ring: "#44506B" },
+    { id: "sky", name: "스카이블루", chip: "#A6C4DC", ring: "#87A8C4" },
+    { id: "olive", name: "올리브·카키", chip: "#6E7048", ring: "#565839" },
     { id: "burgundy", name: "버건디·와인", chip: "#6E2A35", ring: "#55202A" },
-    { id: "silver", name: "그레이·실버", chip: "#B7BCC1", ring: "#969CA2" }
+    { id: "pink", name: "로즈·핑크", chip: "#D9A0A6", ring: "#BE858B" },
+    { id: "red", name: "레드", chip: "#A8342F", ring: "#8B2723" }
   ];
 
-  /* ---- 하의 색감 톤 (8) ------------------------------------------------ */
+  /* ---- 하의 색상 (11) -------------------------------------------------- */
   const BOTTOM_TONES = [
     { id: "black", name: "블랙·차콜", chip: "#26262A", ring: "#4A4A50" },
     { id: "denim", name: "생지·데님", chip: "#3C5372", ring: "#2C3E58" },
     { id: "lightdenim", name: "연청", chip: "#8FA6C0", ring: "#7690AC" },
+    { id: "white", name: "화이트", chip: "#F6F3EC", ring: "#DCD6C8" },
     { id: "ivory", name: "아이보리·크림", chip: "#EFE6D6", ring: "#D4C9B5" },
     { id: "beige", name: "베이지·브라운", chip: "#997757", ring: "#7E6042" },
-    { id: "olive", name: "올리브·카키", chip: "#6E7048", ring: "#565839" },
+    { id: "mocha", name: "모카·초코", chip: "#6B4A36", ring: "#553829" },
     { id: "grey", name: "그레이", chip: "#8B8F94", ring: "#72767B" },
-    { id: "navy", name: "네이비", chip: "#2E3A52", ring: "#44506B" }
+    { id: "navy", name: "네이비", chip: "#2E3A52", ring: "#44506B" },
+    { id: "olive", name: "올리브·카키", chip: "#6E7048", ring: "#565839" },
+    { id: "burgundy", name: "버건디", chip: "#6E2A35", ring: "#55202A" }
   ];
 
-  /* ---- 상황(Occasion) — 9종 (180px 칩 안에 들어가게 짧은 이름) ---------- */
-  const OCCASIONS = [
-    { id: "office", name: "출근룩", en: "Office" },
-    { id: "date", name: "데이트", en: "Date" },
-    { id: "guest", name: "하객룩", en: "Guest" },
-    { id: "dinner", name: "모임", en: "Dinner" },
-    { id: "weekend", name: "주말룩", en: "Weekend" },
-    { id: "airport", name: "여행", en: "Travel" },
-    { id: "brunch", name: "브런치", en: "Brunch" },
-    { id: "gallery", name: "전시", en: "Gallery" },
-    { id: "party", name: "파티", en: "Party" }
+  /* ---- 상의 종류 (6) --------------------------------------------------- */
+  const TOP_TYPES = [
+    { id: "sweater", name: "니트·스웨터" },
+    { id: "shirt", name: "셔츠·블라우스" },
+    { id: "turtleneck", name: "목폴라" },
+    { id: "cardigan", name: "가디건" },
+    { id: "jacket", name: "자켓·코트" },
+    { id: "tee", name: "티셔츠" }
+  ];
+
+  /* ---- 하의 종류 (6) --------------------------------------------------- */
+  const BOTTOM_TYPES = [
+    { id: "jeans", name: "청바지" },
+    { id: "skinny", name: "스키니" },
+    { id: "wide", name: "와이드" },
+    { id: "slacks", name: "슬랙스" },
+    { id: "longskirt", name: "롱스커트" },
+    { id: "shortskirt", name: "숏스커트" }
   ];
 
   /* ---- 구글 이미지 검색용 영문 키워드 ---------------------------------- */
   const TOP_TONE_EN = {
-    ivory: "ivory white knit", black: "black top", beige: "beige camel knit",
-    mocha: "mocha brown", olive: "olive khaki", navy: "navy blouse",
-    burgundy: "burgundy wine", silver: "grey silver top"
+    ivory: "ivory", cream: "cream", beige: "camel beige", mocha: "mocha brown",
+    black: "black", grey: "grey", navy: "navy", sky: "sky blue",
+    olive: "olive khaki", burgundy: "burgundy", pink: "pink", red: "red"
   };
   const BOTTOM_TONE_EN = {
-    black: "black trousers", denim: "blue denim jeans", lightdenim: "light blue denim jeans",
-    ivory: "ivory cream trousers", beige: "beige brown trousers", olive: "olive khaki trousers",
-    grey: "grey trousers", navy: "navy trousers"
+    black: "black", denim: "blue denim", lightdenim: "light blue denim",
+    white: "white", ivory: "ivory", beige: "beige", mocha: "mocha brown",
+    grey: "grey", navy: "navy", olive: "olive khaki", burgundy: "burgundy"
   };
-  const OCCASION_EN = {
-    office: "office outfit", date: "date night outfit", guest: "wedding guest outfit",
-    dinner: "dinner outfit", weekend: "casual outfit", airport: "airport travel chic",
-    brunch: "brunch cafe casual", gallery: "art gallery minimal", party: "evening party cocktail"
+  const TOP_TYPE_EN = {
+    sweater: "knit sweater", shirt: "shirt", turtleneck: "turtleneck",
+    cardigan: "knit cardigan", jacket: "tailored jacket", tee: "t-shirt"
+  };
+  const BOTTOM_TYPE_EN = {
+    jeans: "straight jeans", skinny: "skinny jeans", wide: "wide leg trousers",
+    slacks: "tailored slacks", longskirt: "midi skirt", shortskirt: "mini skirt"
   };
 
   /* ---- 제품 → 아이템 종류 ----------------------------------------------
@@ -242,42 +416,50 @@
   };
   const COLOR_EN = {
     black: "black", brown: "mocha brown", beige: "beige", ivory: "ivory", grey: "grey",
-    navy: "navy", gold: "gold", silver: "silver", burgundy: "burgundy wine", red: "red",
-    pink: "pink", olive: "olive khaki", green: "green"
+    navy: "navy", gold: "gold", silver: "silver", burgundy: "burgundy", red: "red",
+    pink: "pink", olive: "olive", green: "green"
   };
   const TYPE_LABEL = {};
   const TYPE_EN = {};
   TYPE_RULES.forEach((t) => { TYPE_LABEL[t.id] = t.ko; TYPE_EN[t.id] = t.en; });
 
   /* ---- 정렬 가중치 ------------------------------------------------------
-     같은 계열(아이보리↔베이지, 블랙↔그레이 …)은 조금만 더해 가까운 순서를 만듭니다. */
+     같은 계열(아이보리↔크림, 블랙↔그레이 …)은 조금만 더해 가까운 순서를 만듭니다. */
   const TOP_FAMILY = {
-    ivory: "light", beige: "light", mocha: "warm", black: "dark",
-    olive: "earthy", navy: "cool", burgundy: "warm", silver: "neutral"
+    ivory: "light", cream: "light", beige: "warm", mocha: "warm",
+    black: "dark", grey: "neutral", navy: "cool", sky: "cool",
+    olive: "earthy", burgundy: "deep", pink: "soft", red: "vivid"
   };
   const BOTTOM_FAMILY = {
-    ivory: "light", beige: "warm", black: "dark", denim: "blue", lightdenim: "lightblue",
-    olive: "earthy", grey: "neutral", navy: "cool"
+    black: "dark", denim: "blue", lightdenim: "blue", white: "light", ivory: "light",
+    beige: "warm", mocha: "warm", grey: "neutral", navy: "cool",
+    olive: "earthy", burgundy: "deep"
   };
   const COLOR_FAMILY = {
     black: "dark", grey: "neutral", ivory: "light", beige: "warm", brown: "warm",
-    navy: "cool", gold: "warm", silver: "cool", burgundy: "warm", red: "warm",
-    pink: "warm", olive: "earthy", green: "earthy"
+    navy: "cool", gold: "warm", silver: "cool", burgundy: "deep", red: "vivid",
+    pink: "soft", olive: "earthy", green: "earthy"
   };
   const BAG_FAMILY = { black: "dark", brown: "warm", ivory: "light", grey: "neutral" };
   const SHOE_FAMILY = { black: "dark", ivory: "light", white: "light", grey: "neutral", beige: "warm" };
-  const PRODUCT_CAP = 120;   // 제품이 정렬에 더할 수 있는 최대 점수 (톤 선택을 덮지 않게)
+
+  const W_TONE = 100;       // 고른 색과 사진 속 색이 같을 때
+  const W_TONE_FAMILY = 18; // 같은 계열일 때
+  const W_TYPE = 100;       // 고른 옷 종류가 사진에 있을 때
+  const W_PAIR = 40;        // 같은 옷의 색과 종류가 함께 맞을 때 (예: 핑크 니트)
+  const PRODUCT_CAP = 120;  // 제품이 정렬에 더할 수 있는 최대 점수 (조건을 덮지 않게)
 
   /* ================================================================ 상태 */
   const settings = {
     topTone: "ivory",
     bottomTone: "denim",
-    occasion: "weekend",
+    topType: "all",
+    bottomType: "all",
     lookOrder: []          // 코디에 담은 제품 id (0~2점)
   };
 
   const ui = {
-    built: false, el: {}, expanded: false
+    built: false, el: {}
   };
 
   const colorCache = new Map();   // 제품 사진에서 읽은 색 (한 번만 계산)
@@ -285,13 +467,16 @@
   /* ================================================================ 저장 */
   function loadSettings() {
     try {
-      const raw = localStorage.getItem(STORE_KEY) || localStorage.getItem(LEGACY_KEY);
+      const raw = localStorage.getItem(STORE_KEY) ||
+        localStorage.getItem(LEGACY_KEY) ||
+        localStorage.getItem(LEGACY_KEY2);
       if (!raw) return;
       const o = JSON.parse(raw);
       if (!o || typeof o !== "object") return;
       if (TOP_TONES.some((t) => t.id === o.topTone)) settings.topTone = o.topTone;
       if (BOTTOM_TONES.some((t) => t.id === o.bottomTone)) settings.bottomTone = o.bottomTone;
-      if (OCCASIONS.some((t) => t.id === o.occasion)) settings.occasion = o.occasion;
+      if (o.topType === "all" || TOP_TYPES.some((t) => t.id === o.topType)) settings.topType = o.topType;
+      if (o.bottomType === "all" || BOTTOM_TYPES.some((t) => t.id === o.bottomType)) settings.bottomType = o.bottomType;
       if (Array.isArray(o.lookOrder)) settings.lookOrder = o.lookOrder.filter((x) => typeof x === "string");
     } catch (e) { /* 깨진 값이면 기본값으로 */ }
   }
@@ -301,7 +486,8 @@
       localStorage.setItem(STORE_KEY, JSON.stringify({
         topTone: settings.topTone,
         bottomTone: settings.bottomTone,
-        occasion: settings.occasion,
+        topType: settings.topType,
+        bottomType: settings.bottomType,
         lookOrder: settings.lookOrder
       }));
     } catch (e) { /* 저장이 막혀도 화면은 동작 */ }
@@ -371,8 +557,10 @@
     return t ? t.name : "";
   }
 
-  function occasionOf(id) {
-    return OCCASIONS.find((o) => o.id === id) || OCCASIONS[0];
+  function typeName(list, id) {
+    if (!id || id === "all") return "";
+    const t = list.find((x) => x.id === id);
+    return t ? t.name : "";
   }
 
   function lookbookUrl(lk) {
@@ -380,7 +568,7 @@
   }
 
   /* ======================================================== 제품 → 키워드 */
-  /* 카탈로그에서 같은 브랜드·제품명을 찾아 카테고리와 영문명을 가져옵니다.
+  /* 카탈로그에서 같은 브랜드·제품명을 찾아 영문 모델명을 가져옵니다.
      띄어쓰기·대소문자는 무시하고 비교합니다. */
   function normKey(v) {
     return String(v || "").toLowerCase().replace(/\s+/g, "");
@@ -392,11 +580,58 @@
     const brand = normKey(it.brand);
     const name = normKey(it.name);
     if (!brand || !name) return null;
-    return list.find((c) => {
-      if (!c || normKey(c.brand) !== brand || !c.name) return false;
+    /* 정확히 같은 이름을 먼저, 그다음 앞뒤가 겹치는 이름 */
+    let loose = null;
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      if (!c || normKey(c.brand) !== brand || !c.name) continue;
       const cn = normKey(c.name);
-      return cn === name || cn.indexOf(name) >= 0 || name.indexOf(cn) >= 0;
-    }) || null;
+      if (cn === name) return c;
+      if (!loose && (cn.indexOf(name) >= 0 || name.indexOf(cn) >= 0)) loose = c;
+    }
+    return loose;
+  }
+
+  /* 카탈로그에 없는 제품 — 흔한 모델 이름만 영문으로 바꿔 줍니다.
+     ("샤넬백" 대신 "Chanel Classic Flap" 처럼 구체적으로 검색되게) */
+  /* 띄어쓰기를 지운 이름으로 비교합니다 ("클래식미디움" = "클래식 미디움"). */
+  const MODEL_HINTS = [
+    { name: /클래식|11\.12/, brand: /샤넬|chanel/, en: "Chanel Classic Flap" },
+    { name: /보이/, brand: /샤넬|chanel/, en: "Chanel Boy Bag" },
+    { name: /19백|chanel19/, brand: /샤넬|chanel/, en: "Chanel 19 Bag" },
+    { name: /버킨/, brand: /에르메스|hermes/, en: "Hermes Birkin" },
+    { name: /켈리/, brand: /에르메스|hermes/, en: "Hermes Kelly" },
+    { name: /피코탄/, brand: /에르메스|hermes/, en: "Hermes Picotin" },
+    { name: /발롱블루/, brand: /까르띠에|cartier/, en: "Cartier Ballon Bleu" },
+    { name: /탱크/, brand: /까르띠에|cartier/, en: "Cartier Tank" },
+    { name: /러브/, brand: /까르띠에|cartier/, en: "Cartier Love" },
+    { name: /저스트앵끌루/, brand: /까르띠에|cartier/, en: "Cartier Juste un Clou" },
+    { name: /알함브라/, brand: /반클리프|vancleef/, en: "Van Cleef Arpels Alhambra" },
+    { name: /레이디디올/, brand: /디올|dior/, en: "Dior Lady Dior" },
+    { name: /북토트/, brand: /디올|dior/, en: "Dior Book Tote" },
+    { name: /스피디/, brand: /루이비통|louis/, en: "Louis Vuitton Speedy" },
+    { name: /알마/, brand: /루이비통|louis/, en: "Louis Vuitton Alma" },
+    { name: /네버풀/, brand: /루이비통|louis/, en: "Louis Vuitton Neverfull" },
+    { name: /카퓌신/, brand: /루이비통|louis/, en: "Louis Vuitton Capucines" },
+    { name: /재키/, brand: /구찌|gucci/, en: "Gucci Jackie" },
+    { name: /마몽/, brand: /구찌|gucci/, en: "Gucci GG Marmont" },
+    { name: /서브마리너/, brand: /롤렉스|rolex/, en: "Rolex Submariner" },
+    { name: /데이저스트/, brand: /롤렉스|rolex/, en: "Rolex Datejust" },
+    { name: /스피드마스터/, brand: /오메가|omega/, en: "Omega Speedmaster" },
+    { name: /리나일론|나일론/, brand: /프라다|prada/, en: "Prada Re-Nylon" }
+  ];
+
+  function modelEn(it, tr) {
+    const hit = catalogHit(it);
+    if (hit && hit.en) return String(hit.en).replace(/\s+/g, " ").trim();
+    const nameKo = normKey(it.name);
+    const brandKo = normKey(it.brand);
+    for (let i = 0; i < MODEL_HINTS.length; i++) {
+      const h = MODEL_HINTS[i];
+      if (h.name.test(nameKo) && h.brand.test(brandKo)) return h.en;
+    }
+    const parts = [brandEn(it.brand), COLOR_EN[tr && tr.color] || "", TYPE_EN[tr && tr.type] || ""];
+    return parts.filter(Boolean).join(" ");
   }
 
   function detectType(low) {
@@ -540,7 +775,8 @@
   /* ============================================================== 정렬 */
   /* 고른 조합마다 조금씩 다른 순서가 되도록 고정된 회전값을 씁니다. */
   function lookSalt() {
-    const s = settings.topTone + "|" + settings.bottomTone + "|" + settings.occasion + "|" + (settings.lookOrder || []).join(",");
+    const s = [settings.topTone, settings.topType, settings.bottomTone,
+      settings.bottomType, (settings.lookOrder || []).join(",")].join("|");
     let h = 0;
     for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
     return h % LOOKBOOKS.length;
@@ -573,18 +809,31 @@
     return 8;
   }
 
+  /* 확인용 — 사진 한 장이 지금 고른 조건과 얼마나 맞는지 */
+  function matchOf(lk) {
+    let score = 0;
+    const hits = { top: false, topType: false, bottom: false, bottomType: false };
+    if (lk.top.indexOf(settings.topTone) >= 0) { score += W_TONE; hits.top = true; }
+    else if (lk.top.some((t) => TOP_FAMILY[t] === TOP_FAMILY[settings.topTone])) score += W_TONE_FAMILY;
+    if (lk.bottom.indexOf(settings.bottomTone) >= 0) { score += W_TONE; hits.bottom = true; }
+    else if (lk.bottom.some((b) => BOTTOM_FAMILY[b] === BOTTOM_FAMILY[settings.bottomTone])) score += W_TONE_FAMILY;
+    if (settings.topType !== "all" && (lk.topType || []).indexOf(settings.topType) >= 0) {
+      score += W_TYPE; hits.topType = true;
+    }
+    if (settings.bottomType !== "all" && (lk.bottomType || []).indexOf(settings.bottomType) >= 0) {
+      score += W_TYPE; hits.bottomType = true;
+    }
+    /* 같은 옷의 색과 종류가 함께 맞으면 — '핑크 니트'처럼 한 벌이 정확히 맞는 사진을 위로 */
+    if (hits.top && hits.topType) score += W_PAIR;
+    if (hits.bottom && hits.bottomType) score += W_PAIR;
+    return { score: score, hits: hits };
+  }
+
   function rankedLookbooks() {
-    const topFam = TOP_FAMILY[settings.topTone];
-    const bottomFam = BOTTOM_FAMILY[settings.bottomTone];
-    const traits = selectedTraits();
     const salt = lookSalt();
+    const traits = selectedTraits();
     return LOOKBOOKS.map((lk, i) => {
-      let score = 0;
-      if (lk.top.indexOf(settings.topTone) >= 0) score += 100;
-      else if (lk.top.some((t) => TOP_FAMILY[t] === topFam)) score += 18;
-      if (lk.bottom.indexOf(settings.bottomTone) >= 0) score += 100;
-      else if (lk.bottom.some((b) => BOTTOM_FAMILY[b] === bottomFam)) score += 18;
-      if (lk.occ.indexOf(settings.occasion) >= 0) score += 60;
+      let score = matchOf(lk).score;
       let product = 0;
       traits.forEach((tr) => { product += itemScore(lk, tr); });
       score += Math.min(PRODUCT_CAP, product);
@@ -593,20 +842,21 @@
   }
 
   /* ==================================================== 구글 코디 검색 */
+  /* 담은 제품의 구체적인 모델명(영문) + 고른 옷의 색·종류로 찾습니다. */
   function googleKeywords() {
-    const brands = [];
-    const itemsEn = [];
+    const parts = [];
     selectedTraits().forEach((tr) => {
-      const b = brandEn(tr.it.brand);
-      if (b && brands.indexOf(b) < 0 && brands.length < 2) brands.push(b);
-      if (tr.en && itemsEn.indexOf(tr.en) < 0 && itemsEn.length < 2) itemsEn.push(tr.en);
+      const name = modelEn(tr.it, tr);
+      if (name && parts.indexOf(name) < 0) parts.push(name);
     });
-    return brands.concat(itemsEn, [
-      TOP_TONE_EN[settings.topTone] || "",
-      BOTTOM_TONE_EN[settings.bottomTone] || "",
-      OCCASION_EN[settings.occasion] || "",
-      "street style lookbook"
-    ]).filter(Boolean);
+    const topWord = [TOP_TONE_EN[settings.topTone],
+      settings.topType === "all" ? "" : TOP_TYPE_EN[settings.topType]].filter(Boolean).join(" ");
+    const bottomWord = [BOTTOM_TONE_EN[settings.bottomTone],
+      settings.bottomType === "all" ? "" : BOTTOM_TYPE_EN[settings.bottomType]].filter(Boolean).join(" ");
+    if (topWord) parts.push(topWord);
+    if (bottomWord) parts.push(bottomWord);
+    parts.push("street style lookbook");
+    return parts.filter(Boolean);
   }
 
   function googleImageUrl() {
@@ -631,35 +881,33 @@
 
       <div class="sr-body" id="srBody">
         <section class="sr-sec" id="srSecTone">
-          <div class="sr-sec-head">
-            <span class="sr-sec-title">코디 톤</span>
+          <div class="sr-filter-block">
+            <div class="sr-tone-label">상의 색상</div>
+            <div class="sr-row" id="srTopTones" data-no-swipe></div>
           </div>
 
-          <div class="sr-tone-block">
-            <div class="sr-tone-label">상의 색감 톤</div>
-            <div class="sr-tone-row" id="srTopTones" data-no-swipe></div>
+          <div class="sr-filter-block">
+            <div class="sr-tone-label">상의 종류</div>
+            <div class="sr-row" id="srTopTypes" data-no-swipe></div>
           </div>
 
-          <div class="sr-tone-block">
-            <div class="sr-tone-label">하의 색감 톤</div>
-            <div class="sr-tone-row" id="srBottomTones" data-no-swipe></div>
+          <div class="sr-filter-block">
+            <div class="sr-tone-label">하의 색상</div>
+            <div class="sr-row" id="srBottomTones" data-no-swipe></div>
           </div>
 
-          <div class="sr-tone-block">
-            <div class="sr-tone-label">상황</div>
-            <div class="sr-occ-row" id="srOccasions" data-no-swipe></div>
+          <div class="sr-filter-block">
+            <div class="sr-tone-label">하의 종류</div>
+            <div class="sr-row" id="srBottomTypes" data-no-swipe></div>
           </div>
         </section>
 
         <section class="sr-sec" id="srSecItems">
           <div class="sr-sec-head">
             <span class="sr-sec-title">코디에 담을 제품 <em id="srCount">0 / 2</em></span>
-            <span class="sr-sec-sub">선택 · 최대 2점</span>
           </div>
-          <div class="sr-item-grid" id="srItems" data-no-swipe></div>
-          <button class="sr-more" id="srMore" type="button" hidden>제품 더 보기</button>
-          <p class="sr-note" id="srNote"></p>
-          <p class="sr-empty" id="srNoItems" hidden>보석함에 등록된 제품이 없어요.<br />제품을 등록하면 코디에 담아 어울리는 순서로 볼 수 있어요.</p>
+          <div class="sr-item-row" id="srItems" data-no-swipe></div>
+          <p class="sr-empty" id="srNoItems" hidden>보석함에 제품을 등록하면 코디에 담을 수 있어요.</p>
         </section>
 
         <section class="sr-sec sr-sec-free" id="srSecFree">
@@ -706,12 +954,11 @@
     ui.el.root = host;
     ui.el.body = document.getElementById("srBody");
     ui.el.topTones = document.getElementById("srTopTones");
+    ui.el.topTypes = document.getElementById("srTopTypes");
     ui.el.bottomTones = document.getElementById("srBottomTones");
-    ui.el.occasions = document.getElementById("srOccasions");
+    ui.el.bottomTypes = document.getElementById("srBottomTypes");
     ui.el.items = document.getElementById("srItems");
-    ui.el.more = document.getElementById("srMore");
     ui.el.count = document.getElementById("srCount");
-    ui.el.note = document.getElementById("srNote");
     ui.el.noItems = document.getElementById("srNoItems");
     ui.el.secItems = document.getElementById("srSecItems");
     ui.el.freeCount = document.getElementById("srFreeCount");
@@ -723,7 +970,7 @@
     ui.el.lbCap = document.getElementById("srLbCap");
     ui.el.lbClose = document.getElementById("srLbClose");
 
-    /* ---- 색감·상황 칩 */
+    /* ---- 조건 칩 — 모두 한 줄 가로 스와이프 */
     ui.el.topTones.innerHTML = TOP_TONES.map((t) => `
       <button type="button" class="sr-chip sr-chip-tone" data-top="${t.id}" aria-pressed="false">
         <span class="sr-chip-sw" style="--sw:${t.chip};--sw-ring:${t.ring}" aria-hidden="true"></span>
@@ -734,9 +981,13 @@
         <span class="sr-chip-sw" style="--sw:${t.chip};--sw-ring:${t.ring}" aria-hidden="true"></span>
         <span class="sr-chip-text">${escHtml(t.name)}</span>
       </button>`).join("");
-    ui.el.occasions.innerHTML = OCCASIONS.map((o) => `
-      <button type="button" class="sr-chip sr-chip-occ" data-occasion="${o.id}" aria-pressed="false">
-        <span class="sr-chip-text">${escHtml(o.name)}</span>
+    ui.el.topTypes.innerHTML = [{ id: "all", name: "전체" }].concat(TOP_TYPES).map((t) => `
+      <button type="button" class="sr-chip sr-chip-type" data-top-type="${t.id}" aria-pressed="false">
+        <span class="sr-chip-text">${escHtml(t.name)}</span>
+      </button>`).join("");
+    ui.el.bottomTypes.innerHTML = [{ id: "all", name: "전체" }].concat(BOTTOM_TYPES).map((t) => `
+      <button type="button" class="sr-chip sr-chip-type" data-bottom-type="${t.id}" aria-pressed="false">
+        <span class="sr-chip-text">${escHtml(t.name)}</span>
       </button>`).join("");
 
     ui.el.topTones.addEventListener("click", (e) => {
@@ -753,19 +1004,27 @@
       saveSettings();
       afterChange();
     });
-    ui.el.occasions.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-occasion]");
-      if (!btn || settings.occasion === btn.dataset.occasion) return;
-      settings.occasion = btn.dataset.occasion;
+    /* 종류 칩은 한 번 더 누르면 '전체'로 돌아갑니다. */
+    ui.el.topTypes.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-top-type]");
+      if (!btn) return;
+      const next = btn.dataset.topType === settings.topType ? "all" : btn.dataset.topType;
+      if (settings.topType === next) return;
+      settings.topType = next;
+      saveSettings();
+      afterChange();
+    });
+    ui.el.bottomTypes.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-bottom-type]");
+      if (!btn) return;
+      const next = btn.dataset.bottomType === settings.bottomType ? "all" : btn.dataset.bottomType;
+      if (settings.bottomType === next) return;
+      settings.bottomType = next;
       saveSettings();
       afterChange();
     });
 
-    /* ---- 코디에 담을 제품 */
-    ui.el.more.addEventListener("click", () => {
-      ui.expanded = !ui.expanded;
-      paintItems();
-    });
+    /* ---- 코디에 담을 제품 — 한 줄 */
     ui.el.items.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-id]");
       if (!btn) return;
@@ -804,22 +1063,30 @@
   }
 
   /* ============================================================ 그리기 */
+  function setActive(btn, on) {
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+
   function paintChips() {
     if (!ui.el.topTones) return;
-    ui.el.topTones.querySelectorAll("[data-top]").forEach((b) => {
-      const on = b.dataset.top === settings.topTone;
-      b.classList.toggle("active", on);
-      b.setAttribute("aria-pressed", on ? "true" : "false");
+    ui.el.topTones.querySelectorAll("[data-top]").forEach((b) => setActive(b, b.dataset.top === settings.topTone));
+    ui.el.bottomTones.querySelectorAll("[data-bottom]").forEach((b) => setActive(b, b.dataset.bottom === settings.bottomTone));
+    ui.el.topTypes.querySelectorAll("[data-top-type]").forEach((b) => {
+      setActive(b, b.dataset.topType === settings.topType);
     });
-    ui.el.bottomTones.querySelectorAll("[data-bottom]").forEach((b) => {
-      const on = b.dataset.bottom === settings.bottomTone;
-      b.classList.toggle("active", on);
-      b.setAttribute("aria-pressed", on ? "true" : "false");
+    ui.el.bottomTypes.querySelectorAll("[data-bottom-type]").forEach((b) => {
+      setActive(b, b.dataset.bottomType === settings.bottomType);
     });
-    ui.el.occasions.querySelectorAll("[data-occasion]").forEach((b) => {
-      const on = b.dataset.occasion === settings.occasion;
-      b.classList.toggle("active", on);
-      b.setAttribute("aria-pressed", on ? "true" : "false");
+    /* 고른 칩이 화면 밖에 있으면 그 칩이 보이게 옆으로 살짝 밀어 줍니다. */
+    [ui.el.topTones, ui.el.bottomTones, ui.el.topTypes, ui.el.bottomTypes].forEach((row) => {
+      const on = row && row.querySelector(".sr-chip.active");
+      if (!on) return;
+      const r = row.getBoundingClientRect();
+      const b = on.getBoundingClientRect();
+      if (b.left < r.left || b.right > r.right) {
+        row.scrollLeft += b.left - r.left - 8;
+      }
     });
   }
 
@@ -833,14 +1100,10 @@
     if (!ui.el.items) return;
     const all = vaultItems();
     const chosen = selectedIds();
+    const keepX = ui.el.items.scrollLeft;   // 골라도 줄이 처음으로 돌아가지 않게
     ui.el.count.textContent = chosen.length + " / " + MAX_ITEMS;
 
-    /* 담은 제품이 접힌 자리에 있으면 두 줄을 넘게 펼쳐 번호가 보이게 합니다. */
-    const pickedBeyond = chosen.some((id) => all.findIndex((it) => it.id === id) >= COLLAPSED_ITEMS);
-    const showAll = ui.expanded || pickedBeyond;
-    const shown = showAll ? all : all.slice(0, COLLAPSED_ITEMS);
-
-    ui.el.items.innerHTML = shown.map((it) => {
+    ui.el.items.innerHTML = all.map((it) => {
       const idx = chosen.indexOf(it.id);
       const on = idx >= 0;
       const url = photoUrlFor(it);
@@ -855,29 +1118,8 @@
         </button>`;
     }).join("");
 
+    ui.el.items.scrollLeft = keepX;
     ui.el.noItems.hidden = all.length > 0;
-    if (ui.el.more) {
-      ui.el.more.hidden = all.length <= COLLAPSED_ITEMS;
-      ui.el.more.textContent = showAll
-        ? "제품 접기"
-        : "제품 더 보기 (" + (all.length - COLLAPSED_ITEMS) + ")";
-      ui.el.more.setAttribute("aria-expanded", showAll ? "true" : "false");
-    }
-
-    if (ui.el.note) {
-      const traits = selectedTraits();
-      const words = traits.map((t) => t.ko).filter(Boolean);
-      if (all.length && chosen.length && words.length) {
-        ui.el.note.hidden = false;
-        ui.el.note.textContent = "담은 제품 — " + words.join(" · ") + " 기준으로 정렬했어요.";
-      } else if (all.length) {
-        ui.el.note.hidden = false;
-        ui.el.note.textContent = "제품을 고르면 그 제품에 어울리는 순서로 9장이 다시 정렬돼요.";
-      } else {
-        ui.el.note.hidden = true;
-        ui.el.note.textContent = "";
-      }
-    }
   }
 
   function renderGrid() {
@@ -888,8 +1130,9 @@
     if (ui.el.freeTags) {
       const words = [
         toneName(TOP_TONES, settings.topTone),
+        typeName(TOP_TYPES, settings.topType),
         toneName(BOTTOM_TONES, settings.bottomTone),
-        occasionOf(settings.occasion).name
+        typeName(BOTTOM_TYPES, settings.bottomType)
       ].concat(selectedTraits().map((t) => t.ko).filter(Boolean));
       ui.el.freeTags.textContent = words.filter(Boolean).join(" · ");
     }
@@ -902,7 +1145,7 @@
       </button>`).join("");
   }
 
-  /* 톤·상황·제품이 바뀌면 9장을 다시 그리고, 검색 링크도 함께 맞춥니다. */
+  /* 조건·제품이 바뀌면 9장을 다시 그리고, 검색 링크도 함께 맞춥니다. */
   function afterChange() {
     paintChips();
     paintItems();
@@ -966,7 +1209,12 @@
         return { id: it.id, brand: it.brand, name: it.name, type: t.type, color: t.color, ko: t.ko };
       }),
       ranked: () => rankedLookbooks().map((lk) => lk.id),
-      keywords: () => googleKeywords()
+      matches: () => rankedLookbooks().slice(0, SLOTS).map((lk) => {
+        const m = matchOf(lk);
+        return { id: lk.id, score: m.score, top: m.hits.top, topType: m.hits.topType, bottom: m.hits.bottom, bottomType: m.hits.bottomType };
+      }),
+      keywords: () => googleKeywords(),
+      count: () => LOOKBOOKS.length
     },
     get mode() { return "lookbook"; }
   };

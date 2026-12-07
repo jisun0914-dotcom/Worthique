@@ -1499,7 +1499,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 
 /* ============================================================================
    룩북 — 코디 스타일링 룩북 (하단 `룩북` 탭)
-   순서: 톤·상황 칩 → 코디에 담을 제품 → 스트릿 룩북 9장(3×3) → 구글 코디 검색
+   순서: 상의 색상·종류, 하의 색상·종류(각각 한 줄) → 담을 제품(한 줄) → 스트릿 룩북 9장(3×3) → 구글 코디 검색
    ========================================================================== */
 
 /* 하단 탭 안에 상주 — 시트 높이를 화면에 묶지 않고 페이지가 그대로 스크롤됩니다. */
@@ -1580,9 +1580,9 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 }
 .sr-sec-sub { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; }
 
-/* ---------------------------------------------------- 색감 톤 · 상황 칩 */
-.sr-tone-block { margin-top: 12px; }
-.sr-sec-head + .sr-tone-block { margin-top: 2px; }
+/* ----------------------------- 코디 조건 — 상의 색·종류, 하의 색·종류 각각 한 줄 */
+.sr-filter-block { margin-top: 12px; }
+.sr-sec-head + .sr-filter-block { margin-top: 2px; }
 .sr-tone-label {
   margin-bottom: 7px;
   font-size: 10.5px;
@@ -1590,158 +1590,125 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   letter-spacing: 0.02em;
   color: var(--text-muted);
 }
-/* 톤 8종 — 360px 에서도 네 칸씩 두 줄로 또렷하게 */
-.sr-tone-row {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+/* 한 줄 가로 스와이프 — 스크롤바는 감추고 손가락으로만 넘깁니다. */
+.sr-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 2px 2px 3px;
 }
+.sr-row::-webkit-scrollbar { display: none; }
 .sr-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  white-space: nowrap;
   font-family: var(--font-sans);
   cursor: pointer;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.sr-chip-tone {
-  padding: 9px 3px 8px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--card);
-  text-align: center;
-}
+.sr-chip-tone { padding: 6px 11px 6px 7px; border-radius: 999px; }
+.sr-chip-type { padding: 7px 13px; border-radius: 999px; }
 .sr-chip-sw {
   display: block;
-  width: 22px;
-  height: 22px;
-  margin: 0 auto 6px;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: var(--sw);
   box-shadow: inset 0 0 0 1px var(--sw-ring), 0 1px 2px rgba(20, 18, 14, 0.12);
 }
 .sr-chip-text {
   display: block;
-  font-size: 9.5px;
-  line-height: 1.3;
+  font-size: 11px;
+  line-height: 1;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--text-sub);
   word-break: keep-all;
 }
-.sr-chip-tone.active,
-.sr-chip-occ.active {
+.sr-chip.active {
   border-color: var(--gold);
   box-shadow: 0 0 0 1px var(--gold) inset;
 }
-.sr-chip-tone.active .sr-chip-text { color: var(--gold-dark); }
+.sr-chip.active .sr-chip-text { color: var(--gold-dark); }
 
-.sr-occ-row {
-  /* 영문 라벨을 뺘 3×3 — 어떤 폰 폭에서도 3줄에 꼭 맞춥니다. */
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-.sr-chip-occ {
+/* ------------------------------------- 코디에 담을 제품 — 한 줄 가로 스와이프 */
+.sr-item-row {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 7px 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--card);
+  flex-wrap: nowrap;
+  gap: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 2px 2px 4px;
 }
-.sr-chip-occ .sr-chip-text {
-  font-size: 11px;
-  text-align: center;
-  white-space: nowrap;
-}
-.sr-chip-occ.active .sr-chip-text { color: var(--gold-dark); }
-
-/* ----------------------------------------------------- 코디에 담을 제품 */
-.sr-item-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 7px;
-}
-@media (min-width: 480px) {
-  .sr-item-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-}
+.sr-item-row::-webkit-scrollbar { display: none; }
 .sr-item {
-  display: block;
-  padding: 0 0 6px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--card);
+  flex: 0 0 auto;
+  width: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--text);
   font-family: var(--font-sans);
   text-align: center;
   cursor: pointer;
-  overflow: hidden;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
 }
-.sr-item:active { transform: scale(0.97); }
-.sr-item.active { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
 .sr-item-photo {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  aspect-ratio: 1 / 1;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
   background: var(--bg-soft);
-  border-bottom: 1px solid var(--border);
+  box-shadow: inset 0 0 0 1px var(--border);
+  transition: box-shadow 0.15s ease, transform 0.12s ease;
 }
-.sr-item-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sr-item-photo img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+.sr-item:active .sr-item-photo { transform: scale(0.96); }
+.sr-item.active .sr-item-photo {
+  box-shadow: inset 0 0 0 1.5px var(--gold), 0 0 0 3px var(--gold-tint);
+}
 /* 사진이 없는 제품 — 깨진 사진 대신 브랜드 머리글자를 세리프로 */
 .sr-item-mono {
   font-family: var(--font-serif);
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 600;
   color: var(--gold-dark);
   opacity: 0.85;
 }
-.sr-note {
-  margin-top: 8px;
-  font-size: 11px;
-  line-height: 1.5;
-  letter-spacing: -0.01em;
-  color: var(--text-muted);
-}
-.sr-note:empty { display: none; }
-/* 제품이 많을 때 두 줄까지만 — 더 보기로 펼칩니다 */
-.sr-more {
-  display: block;
-  width: 100%;
-  margin-top: 7px;
-  padding: 8px 0 9px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--card);
-  font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--text-sub);
-  cursor: pointer;
-}
-.sr-more[hidden] { display: none; }
-.sr-more:active { transform: scale(0.99); }
-.sr-empty {
-  margin: 4px 2px 0;
-  font-size: 11.5px;
-  line-height: 1.6;
-  color: var(--text-muted);
-  text-align: center;
-}
-.sr-empty[hidden] { display: none; }
 .sr-item-no {
   position: absolute;
-  top: 4px;
-  left: 4px;
-  min-width: 17px;
-  height: 17px;
+  top: -2px;
+  right: -2px;
+  min-width: 16px;
+  height: 16px;
   padding: 0 4px;
   border-radius: 999px;
   background: var(--gold-dark);
   color: #fff;
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -1750,8 +1717,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 }
 .sr-item-brand {
   display: block;
+  width: 100%;
   margin-top: 5px;
-  padding: 0 3px;
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -1763,14 +1730,22 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 }
 .sr-item-name {
   display: block;
-  padding: 0 3px;
-  font-size: 10px;
+  width: 100%;
+  font-size: 9.5px;
   line-height: 1.3;
   color: var(--text-sub);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.sr-empty {
+  margin: 6px 2px 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  text-align: center;
+}
+.sr-empty[hidden] { display: none; }
 
 /* ------------------------------------------------- 스트릿 룩북 9장 (3×3) */
 .sr-free-tags {

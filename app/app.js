@@ -3037,8 +3037,8 @@
     "input", "textarea", "select",
     "[contenteditable='true']", "[contenteditable='']",
     ".theme-switch", "[data-no-swipe]",
-    /* 룩북 — 톤·상황·제품을 고르는 판 위에서는 탭이 넘어가지 않게 */
-    ".sr-tone-row", ".sr-occ-row", ".sr-item-grid", ".sr-free-grid"
+    /* 룩북 — 색·종류·제품을 고르는 판 위에서는 탭이 넘어가지 않게 */
+    ".sr-row", ".sr-item-row", ".sr-free-grid"
   ].join(",");
 
   function bindTabSwipe() {
