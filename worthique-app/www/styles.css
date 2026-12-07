@@ -3137,6 +3137,7 @@ body.sr-lb-open { overflow: hidden; }
   pointer-events: none;
 }
 .jb-empty[hidden] { display: none; }
+.jb-empty-btn[hidden] { display: none; }
 .jb-empty-line {
   margin: 0;
   font-family: var(--font-sans);

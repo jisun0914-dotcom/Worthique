@@ -1083,6 +1083,7 @@
 
   async function enterApp(user) {
     state.user = user;
+    restoreJbPlacesFromUser(user);     /* 기기에 배치가 없으면 계정에서 복원 */
     $("bootScreen").classList.add("hidden");
     $("setupScreen").classList.add("hidden");
     $("authScreen").classList.add("hidden");
@@ -2443,27 +2444,59 @@
   let jbGesture = null;
   const jbPointers = new Map();      // pointerId → { x, y } (두 손가락 제스처)
 
+  /* 저장된 배치(로컬·계정 어디서 왔든)를 같은 규칙으로 다듬습니다. */
+  function normalizeJbPlaces(o) {
+    if (!o || typeof o !== "object") return {};
+    const out = {};
+    Object.keys(o).forEach((id) => {
+      const p = o[id];
+      if (!p || typeof p !== "object") return;
+      const x = Number(p.x), y = Number(p.y), s = Number(p.scale), z = Number(p.z), r = Number(p.rotate);
+      if (!isFinite(x) || !isFinite(y)) return;
+      out[id] = {
+        x: Math.max(2, Math.min(98, x)),
+        y: Math.max(2, Math.min(98, y)),
+        scale: isFinite(s) ? Math.max(JB_SCALE_MIN, Math.min(JB_SCALE_MAX, s)) : 1,
+        rotate: isFinite(r) ? normDeg(r) : null,
+        z: isFinite(z) ? z : 0
+      };
+    });
+    return out;
+  }
+
   function loadJbPlaces() {
     try {
       const raw = localStorage.getItem(JB_PLACE_KEY);
       const o = raw ? JSON.parse(raw) : null;
-      if (!o || typeof o !== "object") return {};
-      const out = {};
-      Object.keys(o).forEach((id) => {
-        const p = o[id];
-        if (!p || typeof p !== "object") return;
-        const x = Number(p.x), y = Number(p.y), s = Number(p.scale), z = Number(p.z), r = Number(p.rotate);
-        if (!isFinite(x) || !isFinite(y)) return;
-        out[id] = {
-          x: Math.max(2, Math.min(98, x)),
-          y: Math.max(2, Math.min(98, y)),
-          scale: isFinite(s) ? Math.max(JB_SCALE_MIN, Math.min(JB_SCALE_MAX, s)) : 1,
-          rotate: isFinite(r) ? normDeg(r) : null,
-          z: isFinite(z) ? z : 0
-        };
-      });
-      return out;
+      return normalizeJbPlaces(o);
     } catch (e) { return {}; }
+  }
+
+  /* 계정(user_metadata)에 담아 둔 배치로 복원 — 기기에 저장된 값이 비어 있을 때만.
+     앱을 지우고 다시 깔거나 다른 기기에서 로그인해도 내 보석함 배치가 그대로. */
+  function restoreJbPlacesFromUser(user) {
+    try {
+      const raw = localStorage.getItem(JB_PLACE_KEY);
+      let local = null;
+      try { local = raw ? JSON.parse(raw) : null; } catch (e) { local = null; }
+      if (local && typeof local === "object" && Object.keys(local).length) return;
+      const meta = (user && user.user_metadata) || {};
+      const saved = normalizeJbPlaces(meta.jewel_placement);
+      if (!Object.keys(saved).length) return;
+      jbPlaces = saved;
+      localStorage.setItem(JB_PLACE_KEY, JSON.stringify(saved));
+    } catch (e) { /* 계정 배치를 못 읽어도 앱은 그대로 */ }
+  }
+
+  /* 완료를 누를 때 계정에도 백그라운드 저장 — 실패해도 앱 동작에는 영향 없음.
+     (별도 테이블 없이 supabase.auth.updateUser 의 user_metadata 사용) */
+  async function pushJbPlacesToUser() {
+    try {
+      if (!sb || !state.user) return;
+      const map = normalizeJbPlaces(jbPlaces);
+      if (!Object.keys(map).length) return;
+      await sb.auth.updateUser({ data: { jewel_placement: map } });
+    } catch (e) { /* 무시 — 다음 완료 때 다시 시도됩니다 */ }
   }
 
   function normDeg(v) {
@@ -2612,6 +2645,7 @@
 
   function finishJbEditing() {
     saveJbPlaces();
+    pushJbPlacesToUser();      /* 계정에도 백그라운드 저장 — 실패해도 화면은 그대로 */
     setJbEditing(false);
   }
 
@@ -2626,7 +2660,7 @@
     const list = state.vaultFiltered || state.items;
     (list || []).forEach((it) => { delete jbPlaces[String(it.id)]; });
     selectJbPiece(null);
-    paintScene(list || []);
+    paintScene(photoOnly(list || []));
   }
 
   function bindJewelEdit() {
@@ -2857,18 +2891,44 @@
   function round2(v) { return Math.round(v * 100) / 100; }
 
 
-  /* 보석함이 비었을 때 — 실크 화보는 그대로 두고 그 위에 첫 초대를 띄웁니다. */
-  function setEmptyBox(on) {
+  /* 실크 무대에는 사진이 있는 제품만 — 사진 없는 이니셜 메달은 리스트·합계·룩북에서만.
+     (photo_path 가 있으면 사진 등록한 제품) */
+  function hasPhotoItem(it) {
+    return !!(it && it.photo_path && String(it.photo_path).trim());
+  }
+
+  function photoOnly(list) {
+    return (list || []).filter(hasPhotoItem);
+  }
+
+  /* 보석함 안내 — mode: null(안내 없음) | "empty"(제품 0개) | "nophoto"(제품은 있지만 사진이 없음)
+     실크 화보는 그대로 두고 그 위에 조용히 문구와 버튼만 띄웁니다. */
+  function setBoxNotice(mode) {
     const empty = $("jewelBoxEmpty");
     const kase = $("jewelCase");
+    const on = !!mode;
     if (!empty) return;
     empty.hidden = !on;
-    if (kase) kase.classList.toggle("is-empty", !!on);
+    if (kase) kase.classList.toggle("is-empty", on);
+    const line = $("jewelBoxEmptyLine");
+    if (line) {
+      line.innerHTML = mode === "nophoto"
+        ? "소장품 사진을 등록하면<br />실크 위에 화보처럼 담겨요."
+        : "첫 번째 소장품을 담아,<br />나만의 보석함을 채워 보세요.";
+    }
+    const first = $("btnFirstItem");
+    if (first) first.hidden = mode === "nophoto";
+    const listBtn = $("btnGoList");
+    if (listBtn) listBtn.hidden = mode !== "nophoto";
     const reopen = $("jewelBoxReopen");
     if (reopen) reopen.style.display = on ? "none" : "";
     const edit = $("jewelBoxEdit");
     if (edit) edit.style.display = on ? "none" : "";
     if (on && jbEditing) setJbEditing(false);
+  }
+
+  function setEmptyBox(on) {
+    setBoxNotice(on ? "empty" : null);
   }
 
   function paintScene(list) {
@@ -2889,7 +2949,7 @@
     relayoutRaf = requestAnimationFrame(() => {
       relayoutRaf = 0;
       if (state.vaultView === "list") return;
-      const list = state.vaultFiltered || state.items;
+      const list = photoOnly(state.vaultFiltered || state.items);
       const scene = $("jewelBoxScene");
       const kase = $("jewelCase");
       if (!scene || !kase || !list.length) return;
@@ -2998,8 +3058,10 @@
 
     if (isBox) {
       if (box) box.hidden = false;
-      paintScene(filtered);
-      queueCutouts(filtered);
+      const boxItems = photoOnly(filtered);
+      paintScene(boxItems);
+      queueCutouts(boxItems);
+      setBoxNotice(boxItems.length ? null : "nophoto");
       wrap.innerHTML = "";
       playBoxReveal();
     } else {
@@ -4882,6 +4944,13 @@
     // 제품 폼 사진 — 새 사진을 골랐을 때만 AI 자동 인식 (bindPhotoAi)
     const firstBtn = $("btnFirstItem");
     if (firstBtn) firstBtn.addEventListener("click", () => switchTab("add"));
+    /* 사진이 없어 실크가 빈 상태 — 리스트 보기로 바로 안내 */
+    const goList = $("btnGoList");
+    if (goList) goList.addEventListener("click", () => {
+      if (jbEditing) finishJbEditing();
+      state.vaultView = "list";
+      renderVault();
+    });
     $("btnPickPhoto").addEventListener("click", () => $("fPhotoInput").click());
     /* `사진 없이 직접 입력하기` — 누르면 아래 폼이 펼쳐지고 브랜드 칸으로 시선을 옮깁니다. */
     const moreBtn = $("btnFormMore");
@@ -5046,6 +5115,7 @@
     refresh: () => loadAll().then(renderAll),
     state,
     // 화면 확인·디버깅용 (화면에 보이는 상태를 바꾸지 않는 점검 도구)
-    debug: { applyTheme, getTheme, renderAiCandidates, applyAiCandidate, handleAiPhoto, renderAll, switchTab }
+    debug: { applyTheme, getTheme, renderAiCandidates, applyAiCandidate, handleAiPhoto, renderAll, switchTab,
+      jewelPlacement: () => normalizeJbPlaces(jbPlaces), restoreJbPlacesFromUser }
   };
 })();
