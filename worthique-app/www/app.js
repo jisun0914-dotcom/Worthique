@@ -1374,6 +1374,8 @@
       }
     });
 
+    const heroCard = $("heroCard");
+    if (heroCard) heroCard.hidden = !items.length; /* 보석함이 비어 있으면 감정서도 접어 둡니다 */
     $("heroBasisLabel").textContent = "현재 공식 정가 합계";
     const basisNote = $("heroBasisNote");
     if (basisNote) {
