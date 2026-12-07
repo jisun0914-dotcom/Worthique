@@ -1233,14 +1233,15 @@ html.theme-dark .jb-edit.is-on {
 }
 
 html.theme-dark .jb-tools {
-  border-color: rgba(212, 181, 129, 0.4);
-  background: rgba(20, 17, 15, 0.9);
-  box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.9);
+  border-color: rgba(212, 181, 129, 0.34);
+  background: rgba(20, 17, 15, 0.92);
+  box-shadow: 0 12px 28px -18px rgba(0, 0, 0, 0.95);
 }
 html.theme-dark .jb-tool { color: var(--text-sub); }
-html.theme-dark .jb-tool-cancel { border-color: rgba(212, 181, 129, 0.42); }
-html.theme-dark .jb-tool:not(:disabled):active { background: rgba(212, 181, 129, 0.18); }
-html.theme-dark .jb-tool-done { color: #16120C; background: var(--gold); }
+html.theme-dark .jb-tool:not(:disabled):active { background: rgba(212, 181, 129, 0.16); }
+html.theme-dark .jb-tools-sep { background: rgba(212, 181, 129, 0.32); }
+html.theme-dark .jb-done-circle { background: var(--gold); color: #16120C; }
+html.theme-dark .jb-tool-done:active .jb-done-circle { background: #C2A26E; }
 html.theme-dark .jewel-box.is-editing .jb-piece.is-sel::before { border-color: rgba(212, 181, 129, 0.95); }
 html.theme-dark .jb-handles { border-color: rgba(212, 181, 129, 0.92); }
 

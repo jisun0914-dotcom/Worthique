@@ -2475,105 +2475,117 @@ body.sr-lb-open { overflow: hidden; }
   color: #FBF5E9;
 }
 
-/* 편집 도구 — 하단 미니 컨트롤 바
-   왼쪽(`맨 앞으로 · 맨 뒤로 · ↶ 되돌리기`)과 오른쪽(`취소 · 완료`)을 캡슐 양끝에
-   같은 여백으로 나눠 두고, 360px·320px 폭에서도 한 줄을 지킵니다. */
+/* 편집 도구 — 아이콘 중심의 플로팅 메뉴 (시안 1000012558)
+   얇은 선 아이콘 위, 아주 작은 라벨 아래. 왼쪽 셋(맨 앞으로 · 맨 뒤로 · 되돌리기),
+   가느다란 세로 구분선, 오른쪽 둘(취소 · 완료). 다섯 칸을 같은 폭으로 나눠
+   390px · 360px · 320px 어디서도 넘침 없이 한 줄을 지킵니다. */
 .jb-tools {
   position: absolute;
   z-index: 99;
-  left: 12px;
-  right: 12px;
+  left: 10px;
+  right: 10px;
   bottom: 10px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 5px 8px;
-  border-radius: 999px;
-  border: 1px solid rgba(176, 141, 84, 0.42);
-  background: rgba(255, 252, 246, 0.9);
-  box-shadow: 0 8px 20px -14px rgba(92, 64, 26, 0.7);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  align-items: stretch;
+  gap: 0;
+  padding: 6px 5px;
+  border-radius: 15px;
+  border: 1px solid rgba(176, 141, 84, 0.38);
+  background: rgba(255, 252, 246, 0.92);
+  box-shadow: 0 10px 26px -18px rgba(92, 64, 26, 0.85);
+  -webkit-backdrop-filter: blur(10px) saturate(1.05);
+  backdrop-filter: blur(10px) saturate(1.05);
 }
 .jb-tools[hidden] { display: none; }
-.jb-tools-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  flex: 0 0 auto;
-}
-.jb-tools-right { gap: 6px; }
 
+/* 다섯 칸 — 모두 같은 폭(flex:1)으로 균등 배치 */
 .jb-tool {
-  flex: 0 0 auto;
-  display: inline-flex;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  min-width: 24px;
-  height: 27px;
-  padding: 0 6px;
+  gap: 3px;
+  padding: 3px 1px 2px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 12px;
   background: transparent;
   color: var(--text-sub);
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 400;
-  line-height: 27px;
-  letter-spacing: -0.02em;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
   white-space: nowrap;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  transition: background 0.16s ease, opacity 0.16s ease;
 }
-
-.jb-tool-txt { padding: 0 8px; font-size: 10.5px; letter-spacing: -0.02em; }
+.jb-tool span { display: block; }
 .jb-tool svg {
-  width: 12px;
-  height: 12px;
+  width: 19px;
+  height: 19px;
   flex: 0 0 auto;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.7;
+  stroke-width: 1.45;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.jb-tool-cancel {
-  padding: 0 10px;
-  border: 1px solid rgba(176, 141, 84, 0.42);
+
+/* 가느다란 세로 구분선 — 바 높이의 가운데만 */
+.jb-tools-sep {
+  flex: 0 0 1px;
+  align-self: center;
+  height: 28px;
+  margin: 0 2px;
+  background: rgba(176, 141, 84, 0.34);
 }
-.jb-tool:disabled { opacity: 0.38; cursor: default; }
-.jb-tool:not(:disabled):active { background: rgba(176, 141, 84, 0.16); }
+
+.jb-tool:disabled { opacity: 0.34; cursor: default; }
+.jb-tool:not(:disabled):active { background: rgba(176, 141, 84, 0.13); }
 .jb-tool:focus-visible { outline: 2px solid var(--gold-dark); outline-offset: -2px; }
-.jb-tool-done {
-  padding: 0 13px;
-  font-size: 11px;
-  color: #FBF5E9;
-  background: var(--gold-dark);
-}
-.jb-tool-done:active { background: #8A6B39; }
-.jb-tool-cancel:not(:disabled):active { background: rgba(176, 141, 84, 0.14); }
 
-/* 좁은 화면(375px 이하) — 글자·여백을 한 단계 줄여 한 줄을 지킵니다. */
+/* 완료 — 샴페인 골드로 채운 동그란 버튼 하나
+   (다른 칸과 같은 여백을 그대로 써서 다섯 칸 폭이 정확히 같아집니다) */
+.jb-done-circle {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  /* 시안처럼 밝은 샴페인 골드 원 + 짙은 체크 (아이보리·다크 모두 같은 결) */
+  background: var(--gold);
+  color: #33281A;
+  box-shadow: 0 4px 12px -8px rgba(92, 64, 26, 0.9);
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+.jb-done-circle svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.1;
+}
+.jb-tool-done:active .jb-done-circle { transform: scale(0.94); background: #B4904F; }
+
+/* 좁은 화면(375px 이하) — 간격·글자·원을 한 단계씩 줄여 다섯 칸을 지킵니다. */
 @media (max-width: 379px) {
-  .jb-tools { gap: 8px; padding: 5px 7px; }
-  .jb-tools-group { gap: 1px; }
-  .jb-tools-right { gap: 5px; }
-  .jb-tool-txt { padding: 0 6px; }
-  .jb-tool-cancel { padding: 0 9px; }
-  .jb-tool-done { padding: 0 11px; }
+  .jb-tools { left: 8px; right: 8px; padding: 6px 3px; }
+  .jb-tool { font-size: 9.5px; letter-spacing: -0.035em; }
+  .jb-tool svg { width: 18px; height: 18px; }
+  .jb-done-circle { width: 34px; height: 34px; }
+  .jb-done-circle svg { width: 15px; height: 15px; }
+  .jb-tools-sep { height: 26px; margin: 0 1px; }
 }
 
-/* 아주 좁은 화면(320px) — 되돌리기는 ↶ 아이콘만 남겨 한 줄을 지킵니다. */
+/* 아주 좁은 화면(320px) — 라벨은 모두 남기고 폭만 더 조입니다. */
 @media (max-width: 344px) {
-  .jb-tools { left: 8px; right: 8px; gap: 6px; padding: 4px 6px; }
-  .jb-tools-group { gap: 0; }
-  .jb-tools-right { gap: 5px; }
-  .jb-tool-txt { padding: 0 5px; font-size: 10px; }
-  .jb-tool-undo span { display: none; }
-  .jb-tool-cancel { padding: 0 9px; }
-  .jb-tool-done { padding: 0 10px; font-size: 10.5px; }
+  .jb-tools { left: 6px; right: 6px; bottom: 8px; padding: 5px 2px; }
+  .jb-tool { font-size: 9px; gap: 2px; padding: 2px 0; }
+  .jb-tool svg { width: 17px; height: 17px; }
+  .jb-done-circle { width: 32px; height: 32px; }
+  .jb-done-circle svg { width: 14px; height: 14px; }
+  .jb-tools-sep { height: 24px; margin: 0; }
 }
 
 /* 편집 중 — 제품은 손가락을 그대로 따라오고, 고른 것은 얇은 금테를 두릅니다 */
