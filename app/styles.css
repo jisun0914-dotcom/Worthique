@@ -2334,11 +2334,16 @@ body.sr-lb-open { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   .jewel-box .jb-case,
-  .jewel-box .jb-tray,
   .jewel-box .jb-cell {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
+    filter: none !important;
+  }
+  /* 인서트는 트레이에 놓인 기울기를 그대로 둡니다 — 애니메이션만 끕니다. */
+  .jewel-box .jb-tray {
+    animation: none !important;
+    opacity: 1 !important;
     filter: none !important;
   }
   .jewel-box .jb-genie,
