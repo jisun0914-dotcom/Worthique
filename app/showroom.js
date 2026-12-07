@@ -13,6 +13,8 @@
  *    6. 추천 스트릿 룩북 (9) — 3×3, 탭하면 크게 보기
  *    7. 🔍 구글에서 이 코디 찾아보기 — 새 탭
  *
+ *  색상표 순서 — 상의 색상과 하의 색상은 같은 순서입니다(공통 색은 같은 자리).
+ *
  *  정렬 — 48장 중에서 상의 색(100) · 하의 색(100) · 상의 종류(70) ·
  *  하의 종류(70)에 담은 제품의 아이템 종류·색(최대 120)을 더해 9장을 골라
  *  순서를 정합니다. 고른 조건에 가장 가까운 9장이 위로 올라옵니다.
@@ -294,7 +296,11 @@
       desc: "네이비 스웨터 · 그레이 숏스커트 · 블랙 백" }
   ];
 
-  /* ---- 상의 색상 (12) — 한 줄 가로 스와이프 --------------------------- */
+  /* ---- 상의 색상 (12) — 한 줄 가로 스와이프 ---------------------------
+     ※ 두 색상표는 같은 순서를 씁니다. 공통 색은 위아래 1:1로 같은 자리에 옵니다.
+        화이트·아이보리 → 베이지 → 모카 → 블랙 → 그레이 → 네이비 → 올리브 → 버건디
+        그 뒤에 상의 전용(스카이블루·로즈·핑크·레드) · 하의 전용(생지·데님·연청) 색.
+        색을 더하거나 뺄 때는 이 순서를 지켜 주세요 (지선님 요청). */
   const TOP_TONES = [
     { id: "ivory", name: "아이보리·화이트", chip: "#F2ECDF", ring: "#D6CCB8" },
     { id: "cream", name: "크림·오트밀", chip: "#EADFC8", ring: "#D2C4A6" },
@@ -303,26 +309,26 @@
     { id: "black", name: "블랙·차콜", chip: "#26262A", ring: "#4A4A50" },
     { id: "grey", name: "그레이·실버", chip: "#B7BCC1", ring: "#969CA2" },
     { id: "navy", name: "네이비", chip: "#2E3A52", ring: "#44506B" },
-    { id: "sky", name: "스카이블루", chip: "#A6C4DC", ring: "#87A8C4" },
     { id: "olive", name: "올리브·카키", chip: "#6E7048", ring: "#565839" },
     { id: "burgundy", name: "버건디·와인", chip: "#6E2A35", ring: "#55202A" },
+    { id: "sky", name: "스카이블루", chip: "#A6C4DC", ring: "#87A8C4" },
     { id: "pink", name: "로즈·핑크", chip: "#D9A0A6", ring: "#BE858B" },
     { id: "red", name: "레드", chip: "#A8342F", ring: "#8B2723" }
   ];
 
-  /* ---- 하의 색상 (11) -------------------------------------------------- */
+  /* ---- 하의 색상 (11) — 상의 색상과 같은 순서 ------------------------- */
   const BOTTOM_TONES = [
-    { id: "black", name: "블랙·차콜", chip: "#26262A", ring: "#4A4A50" },
-    { id: "denim", name: "생지·데님", chip: "#3C5372", ring: "#2C3E58" },
-    { id: "lightdenim", name: "연청", chip: "#8FA6C0", ring: "#7690AC" },
     { id: "white", name: "화이트", chip: "#F6F3EC", ring: "#DCD6C8" },
     { id: "ivory", name: "아이보리·크림", chip: "#EFE6D6", ring: "#D4C9B5" },
     { id: "beige", name: "베이지·브라운", chip: "#997757", ring: "#7E6042" },
     { id: "mocha", name: "모카·초코", chip: "#6B4A36", ring: "#553829" },
+    { id: "black", name: "블랙·차콜", chip: "#26262A", ring: "#4A4A50" },
     { id: "grey", name: "그레이", chip: "#8B8F94", ring: "#72767B" },
     { id: "navy", name: "네이비", chip: "#2E3A52", ring: "#44506B" },
     { id: "olive", name: "올리브·카키", chip: "#6E7048", ring: "#565839" },
-    { id: "burgundy", name: "버건디", chip: "#6E2A35", ring: "#55202A" }
+    { id: "burgundy", name: "버건디", chip: "#6E2A35", ring: "#55202A" },
+    { id: "denim", name: "생지·데님", chip: "#3C5372", ring: "#2C3E58" },
+    { id: "lightdenim", name: "연청", chip: "#8FA6C0", ring: "#7690AC" }
   ];
 
   /* ---- 상의 종류 (6) --------------------------------------------------- */
@@ -1176,9 +1182,15 @@
   /* 하단 `룩북` 탭이 열릴 때마다 호출됩니다 (최초 1회에 탭 안으로 마운트). */
   function enter() {
     build();
-    selectedIds();          // 보석함에서 지워진 제품은 선택에서도 뺍니다
+    selectedIds();          // 보석함에서 지워진 제품은 선택에서도 뺩니다
     saveSettings();
     paintChips();
+    /* 색상표는 늘 첫 색부터 — 상의 색상과 하의 색상이 같은 자리에서 같은 순서로
+       보이게 합니다. (고른 색이 줄 끝에 있으면 paintChips 가 그 칩으로 밀어
+       버려서, 열자마자 두 줄의 시작 색이 달라 보이기 때문입니다.) */
+    [ui.el.topTones, ui.el.bottomTones].forEach((row) => {
+      if (row) { try { row.scrollLeft = 0; } catch (e) { /* 무시 */ } }
+    });
     paintItems();
     renderGrid();
     syncPinLink();
