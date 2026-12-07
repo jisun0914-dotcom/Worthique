@@ -1975,7 +1975,7 @@ body.sr-lb-open { overflow: hidden; }
   font: inherit;
   color: inherit;
   cursor: pointer;
-  background: linear-gradient(180deg, #F2E8D8 0%, #EADDC9 100%);
+  background: linear-gradient(180deg, #F5EDDF 0%, #EEE3D1 100%);
   box-shadow:
     inset 0 3px 8px rgba(94, 66, 28, 0.2),
     inset 0 -1px 0 rgba(255, 255, 255, 0.5);
@@ -2015,7 +2015,7 @@ body.sr-lb-open { overflow: hidden; }
 .jb-cell.is-photo:active img { transform: scale(1.05); }
 
 .jb-cell.is-void {
-  background: linear-gradient(180deg, #E9DCC6 0%, #DFCFB5 100%);
+  background: linear-gradient(180deg, #F0E7D7 0%, #E8DBC7 100%);
   box-shadow:
     inset 0 4px 11px rgba(94, 66, 28, 0.26),
     inset 0 -1px 0 rgba(255, 255, 255, 0.32);
@@ -2061,7 +2061,7 @@ body.sr-lb-open { overflow: hidden; }
 
 .jb-cell.is-blank {
   cursor: default;
-  background: linear-gradient(180deg, #EEE4D2 0%, #E3D5BD 100%);
+  background: linear-gradient(180deg, #F2EADC 0%, #EADECD 100%);
   box-shadow: inset 0 3px 7px rgba(94, 66, 28, 0.14);
 }
 
