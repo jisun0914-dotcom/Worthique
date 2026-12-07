@@ -1076,31 +1076,27 @@ html.theme-dark .wish-price-miss { color: var(--gold); }
 html.theme-dark .sr-head-title { color: var(--text); }
 html.theme-dark .sr-head-sub { color: var(--text-muted); }
 
-/* 색감 톤 · 상황 칩 */
-html.theme-dark .sr-chip-tone,
-html.theme-dark .sr-chip-occ {
+/* 색상·종류 칩 (한 줄) */
+html.theme-dark .sr-chip {
   background: var(--card-2);
   border-color: var(--hairline-soft);
 }
 html.theme-dark .sr-chip-sw {
   box-shadow: inset 0 0 0 1px var(--sw-ring), 0 1px 2px rgba(0, 0, 0, 0.5);
 }
-html.theme-dark .sr-chip-tone.active,
-html.theme-dark .sr-chip-occ.active {
+html.theme-dark .sr-chip.active {
   border-color: var(--gold);
   box-shadow: 0 0 0 1px var(--gold) inset;
 }
-html.theme-dark .sr-chip-tone.active .sr-chip-text,
-html.theme-dark .sr-chip-occ.active .sr-chip-text { color: var(--gold); }
+html.theme-dark .sr-chip.active .sr-chip-text { color: var(--gold); }
 
-/* 코디에 담을 제품 */
-html.theme-dark .sr-item { background: var(--card-2); border-color: var(--hairline-soft); }
-html.theme-dark .sr-more { background: var(--card-2); border-color: var(--hairline-soft); color: var(--text-sub); }
-html.theme-dark .sr-item.active { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
-html.theme-dark .sr-item-photo { background: #141417; border-bottom-color: var(--hairline-soft); }
+/* 코디에 담을 제품 (한 줄) */
+html.theme-dark .sr-item-photo { background: #141417; }
+html.theme-dark .sr-item.active .sr-item-photo {
+  box-shadow: inset 0 0 0 1.5px var(--gold), 0 0 0 3px rgba(197, 164, 109, 0.16);
+}
 html.theme-dark .sr-item-no { background: var(--gold); color: #16120C; }
 html.theme-dark .sr-item-mono { color: var(--gold); }
-html.theme-dark .sr-note,
 html.theme-dark .sr-empty { color: var(--text-muted); }
 
 /* 스트릿 룩북 9장 */
@@ -1115,3 +1111,118 @@ html.theme-dark .sr-pin {
 }
 html.theme-dark .sr-pin:hover { border-color: var(--gold); }
 html.theme-dark .sr-pin-ext { color: var(--gold); }
+
+/* ============================================================================
+   럭셔리 벨벳 보석함 트레이 — 다크 럭셔리 (2026-12-07)
+   ========================================================================== */
+html.theme-dark .jb-case {
+  background:
+    radial-gradient(130% 100% at 18% -10%, rgba(212, 181, 129, 0.10) 0%, rgba(212, 181, 129, 0) 55%),
+    linear-gradient(165deg, #1D1A1D 0%, #131114 55%, #09090B 100%);
+  border-color: rgba(212, 181, 129, 0.28);
+  box-shadow:
+    0 24px 42px -26px #000,
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.6);
+}
+html.theme-dark .jb-case::before { border-color: rgba(212, 181, 129, 0.2); }
+html.theme-dark .jb-crest-mark { color: var(--gold); opacity: 0.8; }
+html.theme-dark .jb-crest-orn {
+  background: linear-gradient(90deg, rgba(212, 181, 129, 0), rgba(212, 181, 129, 0.45));
+}
+
+html.theme-dark .jb-well {
+  background: radial-gradient(120% 80% at 30% 0%, #211D1A 0%, #151317 58%, #0B0A0D 100%);
+  box-shadow:
+    inset 0 3px 10px rgba(0, 0, 0, 0.72),
+    inset 0 -1px 0 rgba(212, 181, 129, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+html.theme-dark .jb-tray {
+  background: linear-gradient(135deg, rgba(212, 181, 129, 0.5) 0%, rgba(212, 181, 129, 0.18) 30%, rgba(212, 181, 129, 0.44) 64%, rgba(212, 181, 129, 0.16) 100%);
+  box-shadow: 0 0 0 1px rgba(212, 181, 129, 0.16);
+}
+
+html.theme-dark .jb-cell {
+  background: radial-gradient(120% 100% at 50% 0%, #1E1A1D 0%, #141216 58%, #0E0D10 100%);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.66),
+    inset 0 -1px 0 rgba(212, 181, 129, 0.08);
+}
+html.theme-dark .jb-cell.is-photo { background: #121114; }
+html.theme-dark .jb-cell.is-photo::before {
+  background: linear-gradient(160deg, rgba(255, 238, 208, 0.06) 0%, rgba(0, 0, 0, 0.3) 100%);
+}
+html.theme-dark .jb-cell.is-photo::after {
+  box-shadow:
+    inset 0 0 0 1px rgba(212, 181, 129, 0.35),
+    inset 0 -22px 26px -18px rgba(0, 0, 0, 0.6);
+}
+
+html.theme-dark .jb-cell.is-void {
+  background:
+    radial-gradient(90% 70% at 50% 16%, rgba(212, 181, 129, 0.10), rgba(212, 181, 129, 0) 62%),
+    linear-gradient(160deg, #1B1719 0%, #121116 55%, #0D0C0F 100%);
+}
+html.theme-dark .jb-gem { color: var(--gold); opacity: 0.34; }
+html.theme-dark .jb-initial {
+  color: rgba(212, 181, 129, 0.58);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55);
+}
+
+html.theme-dark .jb-cell.is-blank {
+  background: linear-gradient(160deg, #1A171A 0%, #100F12 100%);
+  box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.6);
+}
+
+html.theme-dark .jb-grain { opacity: 0.22; mix-blend-mode: overlay; }
+
+html.theme-dark .jb-cover {
+  background: radial-gradient(120% 90% at 50% -20%, #2A241C 0%, #19151B 58%, #0C0B0E 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(212, 181, 129, 0.3),
+    inset 0 -1px 0 rgba(212, 181, 129, 0.3);
+}
+html.theme-dark .jb-cover::after { border-color: rgba(212, 181, 129, 0.2); }
+html.theme-dark .jb-cover-mark { color: rgba(212, 181, 129, 0.6); }
+html.theme-dark .jb-plate-text { color: rgba(212, 181, 129, 0.58); }
+html.theme-dark .jb-plate-line {
+  background: linear-gradient(90deg, rgba(212, 181, 129, 0), rgba(212, 181, 129, 0.4));
+}
+
+html.theme-dark .view-toggle {
+  background: #141417;
+  border-color: var(--hairline-soft);
+}
+html.theme-dark .vt-btn { color: var(--text-muted); }
+html.theme-dark .vt-btn.active { background: rgba(212, 181, 129, 0.13); color: var(--gold); }
+
+/* 감정서 카드 */
+html.theme-dark .card.appraisal {
+  border-color: rgba(212, 181, 129, 0.3);
+  background:
+    radial-gradient(130% 120% at 0% 0%, #1C1815 0%, #141215 55%, #0D0C0F 100%);
+  box-shadow: 0 16px 34px -26px #000;
+}
+html.theme-dark .card.appraisal::before { border-color: rgba(212, 181, 129, 0.15); }
+html.theme-dark .ap-eyebrow { color: rgba(212, 181, 129, 0.82); }
+html.theme-dark .ap-seal {
+  border-color: rgba(212, 181, 129, 0.45);
+  color: var(--gold);
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.35);
+}
+html.theme-dark .ap-label { color: var(--text-sub); }
+html.theme-dark .ap-note { color: var(--text-muted); }
+html.theme-dark .ap-value { color: #F4ECDC; }
+html.theme-dark .ap-value .hero-won { color: var(--gold); }
+html.theme-dark .ap-diff-label { color: var(--text-muted); }
+html.theme-dark .ap-diff-value { color: var(--gold); }
+html.theme-dark .ap-rule {
+  background: linear-gradient(90deg, rgba(212, 181, 129, 0.45), rgba(212, 181, 129, 0.06));
+}
+html.theme-dark .ap-divider {
+  background: linear-gradient(180deg, rgba(212, 181, 129, 0), rgba(212, 181, 129, 0.3), rgba(212, 181, 129, 0));
+}
+html.theme-dark .ap-metrics .metric-label { color: var(--text-muted); }
+html.theme-dark .ap-metrics .metric-val { color: var(--text); }

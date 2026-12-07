@@ -29,8 +29,8 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="워티크" />
-  <link rel="stylesheet" href="styles.css?v=20261206-41" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261206-41" />
+  <link rel="stylesheet" href="styles.css?v=20261207-05" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261207-05" />
 <meta name="description" content="사진 찍으면 제품명·스펙·현시세까지 자동완성. 내가 산 가격과 지금 가격을 한눈에 비교하세요." />
 <link rel="canonical" href="https://jisun0914-dotcom.github.io/Worthique/app/" />
 <meta property="og:type" content="website" />
@@ -149,34 +149,77 @@
     </header>
 
     <main class="container">
-      <!-- 1. 나의 보석함 (자산현황 + 보석함 통합) -->
+      <!-- 1. 나의 보석함 (보석함 트레이 + 감정서 카드) -->
       <section id="tab-vault" class="tab-pane active">
-        <div class="card">
-          <div class="hero-label" id="heroBasisLabel">현재 공식 정가 합계</div>
-          <div class="hero-value num" id="heroTotal">0<span class="hero-won">원</span></div>
-          <div class="hero-diff flat-pill num" id="heroDiff">등록된 제품이 없습니다</div>
-          <div class="hero-metrics">
-            <div>
+        <div class="chips-scroll" id="brandFilterChips"></div>
+
+        <!-- 럭셔리 벨벳 보석함 트레이 — 첫 화면의 주인공.
+             칸에는 사진만 담깁니다. 칸을 누르면 기존 상세 모달이 열립니다. -->
+        <div class="jewel-box" id="jewelBox" aria-label="나의 보석함">
+          <div class="jb-case">
+            <div class="jb-crest" aria-hidden="true">
+              <span class="jb-crest-orn"></span>
+              <span class="jb-crest-mark">Worthique</span>
+              <span class="jb-crest-orn"></span>
+            </div>
+            <div class="jb-well">
+              <div class="jb-tray" id="jewelBoxTray"></div>
+              <div class="jb-grain" aria-hidden="true"></div>
+              <div class="jb-sheen" aria-hidden="true"></div>
+              <div class="jb-cover" aria-hidden="true"><span class="jb-cover-mark">W</span></div>
+            </div>
+            <div class="jb-plate" aria-hidden="true">
+              <span class="jb-plate-line"></span>
+              <span class="jb-plate-text">PRIVATE COLLECTION</span>
+              <span class="jb-plate-line"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="vault-bar">
+          <span class="card-sub num" id="vaultCountText">보유 제품 0점</span>
+          <div class="vault-tools">
+            <div class="view-toggle" id="vaultViewToggle" role="group" aria-label="보기 방식">
+              <button type="button" class="vt-btn active" data-vault-view="box" aria-label="보석함으로 보기" aria-pressed="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.8h16M4 14.6h16M9.4 4v16M14.6 4v16"/></svg>
+              </button>
+              <button type="button" class="vt-btn" data-vault-view="list" aria-label="리스트로 보기" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.8h16M4 12h16M4 17.2h10.5"/></svg>
+              </button>
+            </div>
+            <select class="form-select" id="vaultSort" style="width:auto; padding:6px 10px; font-size:12px;">
+              <option value="return">많이 오른순 (%)</option>
+              <option value="recent">최근 구매순</option>
+              <option value="price">현재가순</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="items-grid" id="vaultList"></div>
+
+        <!-- 감정서 카드 — 보석함 아래에서 총 자산을 조용히 보여 줍니다 -->
+        <div class="card appraisal" id="heroCard">
+          <div class="ap-head">
+            <span class="ap-eyebrow">APPRAISAL</span>
+            <span class="ap-seal" aria-hidden="true">W</span>
+          </div>
+          <div class="ap-label" id="heroBasisLabel">현재 공식 정가 합계</div>
+          <div class="ap-note" id="heroBasisNote" hidden></div>
+          <div class="ap-value num" id="heroTotal">0<span class="hero-won">원</span></div>
+          <div class="ap-diff num" id="heroDiff"><span class="ap-diff-label">등록된 제품이 없습니다</span></div>
+          <div class="ap-rule" aria-hidden="true"></div>
+          <div class="ap-metrics">
+            <div class="ap-metric">
               <span class="metric-label">총 구매금액</span>
               <span class="metric-val num" id="metricPurchase">0원</span>
             </div>
-            <div>
+            <span class="ap-divider" aria-hidden="true"></span>
+            <div class="ap-metric">
               <span class="metric-label">보유 제품</span>
               <span class="metric-val num" id="metricCount">0점</span>
             </div>
           </div>
         </div>
-
-        <div class="chips-scroll" id="brandFilterChips"></div>
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <span class="card-sub num" id="vaultCountText">보유 제품 0점</span>
-          <select class="form-select" id="vaultSort" style="width:auto; padding:6px 10px; font-size:12px;">
-            <option value="return">많이 오른순 (%)</option>
-            <option value="recent">최근 구매순</option>
-            <option value="price">현재가순</option>
-          </select>
-        </div>
-        <div class="items-grid" id="vaultList"></div>
       </section>
 
       <!-- 2. 룩북 — 코디 스타일링 룩북 (showroom.js가 이 자리에 그립니다) -->
@@ -696,9 +739,9 @@
 
   <script src="vendor/supabase.js"></script>
   <script src="config.js"></script>
-  <script src="brands.js?v=20261206-22"></script>
-  <script src="catalog.js?v=20261206-22"></script>
-  <script src="app.js?v=20261206-32"></script>
-  <script src="showroom.js?v=20261207-04"></script>
+  <script src="brands.js?v=20261207-05"></script>
+  <script src="catalog.js?v=20261207-05"></script>
+  <script src="app.js?v=20261207-05"></script>
+  <script src="showroom.js?v=20261207-05"></script>
 </body>
 </html>

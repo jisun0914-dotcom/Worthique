@@ -38,6 +38,7 @@
     tab: "vault",
     brandFilter: "전체",
     sortBy: "return",
+    vaultView: "box",      // 'box' = 벨벳 보석함 트레이(기본), 'list' = 기존 리스트
     formPhotoFile: null,
     formPhotoPath: "",     // 수정 모드에서 기존 경로
     formPhotoPreviewUrl: "",
@@ -1373,27 +1374,30 @@
       }
     });
 
-    $("heroBasisLabel").textContent = unconfirmed > 0
-      ? `현재 공식 정가 합계 (정가 미확인 ${unconfirmed}점은 구매가 기준)`
-      : "현재 공식 정가 합계";
+    $("heroBasisLabel").textContent = "현재 공식 정가 합계";
+    const basisNote = $("heroBasisNote");
+    if (basisNote) {
+      basisNote.hidden = unconfirmed === 0;
+      basisNote.textContent = unconfirmed > 0 ? `정가 미확인 ${unconfirmed}점은 구매가 기준` : "";
+    }
     renderHeroTotal(totalCurrent);
 
     const diff = totalCurrent - totalPurchase;
     const base = totalPurchase > 0 ? totalPurchase : 0;
     const pct = base > 0 ? ((diff / base) * 100).toFixed(1) : "0.0";
     const heroDiff = $("heroDiff");
+    /* 주식창 같은 빨강/파랑 등락 배지 대신, 감정서에 적히는 한 줄로 적습니다. */
     if (!items.length) {
-      heroDiff.className = "hero-diff flat-pill num";
-      heroDiff.textContent = "등록된 제품이 없습니다";
-    } else if (diff > 0) {
-      heroDiff.className = "hero-diff up-pill num";
-      heroDiff.textContent = `▲ ${fmtSignedKRW(diff)} (+${pct}%)`;
-    } else if (diff < 0) {
-      heroDiff.className = "hero-diff down-pill num";
-      heroDiff.textContent = `▼ ${fmtSignedKRW(diff)} (${pct}%)`;
+      heroDiff.className = "ap-diff";
+      heroDiff.innerHTML = `<span class="ap-diff-label">등록된 제품이 없습니다</span>`;
+    } else if (diff === 0) {
+      heroDiff.className = "ap-diff num";
+      heroDiff.innerHTML = `<span class="ap-diff-label">취득 대비</span><span class="ap-diff-value">변동 없음</span>`;
     } else {
-      heroDiff.className = "hero-diff flat-pill num";
-      heroDiff.textContent = "구매금액과 동일 (0.0%)";
+      const sign = diff > 0 ? "+" : "−";
+      heroDiff.className = "ap-diff num";
+      heroDiff.innerHTML = `<span class="ap-diff-label">취득 대비</span>` +
+        `<span class="ap-diff-value">${sign}${esc(Math.abs(diff).toLocaleString("ko-KR"))}원 · ${sign}${String(pct).replace("-", "")}%</span>`;
     }
 
     $("metricPurchase").textContent = fmtKRW(totalPurchase);
@@ -1506,6 +1510,49 @@
     }).join("");
   }
 
+  /* ---------------------------------------------------- 럭셔리 벨벳 보석함
+     사진이 있는 제품은 칸을 꽉 채우고, 사진이 없는 제품은 브랜드 모노그램과
+     보석 아이콘을 벨벳에 각인한 칸으로 채웁니다. 칸에는 글자·가격이 없습니다. */
+  const BOX_COLUMNS = 4;
+
+  function buildTrayCell(it, idx) {
+    const url = photoUrl(it.photo_path);
+    const label = `${it.brand || ""} ${it.name || ""}`.trim() || "제품";
+    const common = `type="button" class="jb-cell${url ? " is-photo" : " is-void"}" data-open-item="${esc(it.id)}" style="--i:${idx}" aria-label="${esc(label)} 상세 보기"`;
+    if (url) {
+      return `<button ${common}><img src="${esc(url)}" alt="" loading="lazy" decoding="async" /></button>`;
+    }
+    const info = getBrandInfo(it.brand);
+    const mono = String(info.en || it.brand || "W").replace(/\s+/g, "").slice(0, 2).toUpperCase();
+    return `<button ${common}>
+      <span class="jb-mark" aria-hidden="true">
+        <span class="jb-gem"><svg viewBox="0 0 24 24"><path d="M12 3.7 19 8.6 12 20.3 5 8.6z"/><path d="M5.2 8.6h13.6"/><path d="M12 8.6v11.5"/></svg></span>
+        <span class="jb-initial">${esc(mono)}</span>
+      </span>
+    </button>`;
+  }
+
+  function buildTrayHtml(list) {
+    /* 사진이 있는 제품을 먼저 — 보석함 첫인상은 실물이 맡습니다. */
+    const arranged = [...list].sort((a, b) => (photoUrl(b.photo_path) ? 1 : 0) - (photoUrl(a.photo_path) ? 1 : 0));
+    const cells = arranged.map(buildTrayCell);
+    /* 보석함은 언제나 두 줄 이상 — 브랜드 하나만 골라도 트레이 모양이 유지됩니다. */
+    const minCells = BOX_COLUMNS * 2;
+    const rest = cells.length % BOX_COLUMNS;
+    let pad = rest ? BOX_COLUMNS - rest : 0;
+    while (cells.length + pad < minCells) pad += BOX_COLUMNS;
+    for (let i = 0; i < pad; i += 1) cells.push(`<span class="jb-cell is-blank" aria-hidden="true"></span>`);
+    return cells.join("");
+  }
+
+  function playBoxReveal() {
+    const box = $("jewelBox");
+    if (!box) return;
+    box.classList.remove("is-revealed");
+    void box.offsetWidth; /* 애니메이션을 다시 처음부터 */
+    box.classList.add("is-revealed");
+  }
+
   function renderVault() {
     const items = state.items;
     const chipsWrap = $("brandFilterChips");
@@ -1527,8 +1574,19 @@
 
     $("vaultCountText").textContent = `보유 제품 ${filtered.length}점`;
     const wrap = $("vaultList");
+    const box = $("jewelBox");
+    const tray = $("jewelBoxTray");
+    const isBox = state.vaultView !== "list";
+
+    document.querySelectorAll("#vaultViewToggle .vt-btn").forEach((b) => {
+      const on = b.dataset.vaultView === (isBox ? "box" : "list");
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
 
     if (!filtered.length) {
+      if (box) box.hidden = true;
+      if (tray) tray.innerHTML = "";
       wrap.innerHTML = `
         <div class="card empty-state" style="grid-column:1/-1;">
           <div class="empty-icon" aria-hidden="true">
@@ -1540,7 +1598,17 @@
         </div>`;
       return;
     }
-    wrap.innerHTML = filtered.map(buildItemCardHtml).join("");
+
+    if (isBox) {
+      if (box) box.hidden = false;
+      if (tray) tray.innerHTML = buildTrayHtml(filtered);
+      wrap.innerHTML = "";
+      playBoxReveal();
+    } else {
+      if (box) box.hidden = true;
+      if (tray) tray.innerHTML = "";
+      wrap.innerHTML = filtered.map(buildItemCardHtml).join("");
+    }
   }
 
   function renderWishlist() {
@@ -3037,8 +3105,8 @@
     "input", "textarea", "select",
     "[contenteditable='true']", "[contenteditable='']",
     ".theme-switch", "[data-no-swipe]",
-    /* 룩북 — 톤·상황·제품을 고르는 판 위에서는 탭이 넘어가지 않게 */
-    ".sr-tone-row", ".sr-occ-row", ".sr-item-grid", ".sr-free-grid"
+    /* 룩북 — 색·종류·제품을 고르는 판 위에서는 탭이 넘어가지 않게 */
+    ".sr-row", ".sr-item-row", ".sr-free-grid"
   ].join(",");
 
   function bindTabSwipe() {
@@ -3184,6 +3252,8 @@
     if (tab === "showroom" && window.WorthiqueShowroom && window.WorthiqueShowroom.enter) {
       window.WorthiqueShowroom.enter();
     }
+    /* 보석함 탭에 들어올 때마다 뚜껑이 열리며 "짜잔" */
+    if (tab === "vault" && state.vaultView !== "list") playBoxReveal();
   }
 
   function bindUi() {
@@ -3347,6 +3417,12 @@
 
     // 정렬
     $("vaultSort").addEventListener("change", (e) => { state.sortBy = e.target.value; renderVault(); });
+    $("vaultViewToggle").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-vault-view]");
+      if (!btn) return;
+      state.vaultView = btn.dataset.vaultView === "list" ? "list" : "box";
+      renderVault();
+    });
 
     // 숫자 콤마
     ["fPurchasePrice", "fCurrentPrice", "pPurchasePrice"].forEach((id) => attachCommaFormatter($(id)));
