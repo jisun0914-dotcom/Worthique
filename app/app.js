@@ -1912,9 +1912,11 @@
     piece.classList.remove("is-ai-pending");
     if (res) {
       img.src = res.src;
+      piece.classList.remove("is-tile");
       piece.classList.add("is-cut");
       relayoutScene();
     } else {
+      piece.classList.remove("is-cut");
       piece.classList.add("is-tile");
     }
     return res;
@@ -2052,7 +2054,7 @@
     const usable = 100 - padX * 2;
     const gapX = 2.6;
     const gapY = 2.4;
-    const padTop = 3.4;
+    const padTop = n <= 2 ? 15 : 3.4;     /* 1~2점일 때는 위아래 사이 가운데로 */
     const padBottom = 27;                 /* 필기체 워터마크 자리 */
 
     const photoW = n === 1 ? 56 : n === 2 ? 44 : n <= 3 ? 40 : n <= 8 ? 37 : 34;
