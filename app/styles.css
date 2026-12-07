@@ -2943,3 +2943,47 @@ body.sr-lb-open { overflow: hidden; }
   transition: max-height 0.36s cubic-bezier(0.22, 0.7, 0.3, 1), opacity 0.24s ease;
 }
 .form-more.is-open { max-height: 1600px; opacity: 1; }
+
+/* ------------------------------------------------ 빈 보석함 — 실크 위의 첫 초대
+   제품이 하나도 없을 때도 실크 화보는 그대로 두고, 그 위에 조용히 문구와 버튼만. */
+.jb-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  padding: 0 13% 11%;
+  text-align: center;
+  pointer-events: none;
+}
+.jb-empty[hidden] { display: none; }
+.jb-empty-line {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.8;
+  letter-spacing: -0.01em;
+  color: rgba(62, 48, 31, 0.82);
+  text-shadow: 0 1px 0 rgba(255, 250, 238, 0.3);
+}
+.jb-empty-btn {
+  pointer-events: auto;
+  padding: 10px 19px;
+  border: 1px solid rgba(176, 141, 84, 0.55);
+  border-radius: 999px;
+  background: rgba(255, 252, 246, 0.52);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--gold-dark);
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+.jb-empty-btn:active { transform: scale(0.97); }

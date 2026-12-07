@@ -2366,6 +2366,17 @@
     return `<button type="button" class="jb-piece is-medal" data-open-item="${esc(it.id)}" style="${style}" aria-label="${esc(label)} 상세 보기"><span class="jb-medal" aria-hidden="true"><span class="jb-medal-mono">${esc(mono)}</span></span></button>`;
   }
 
+  /* 보석함이 비었을 때 — 실크 화보는 그대로 두고 그 위에 첫 초대를 띄웁니다. */
+  function setEmptyBox(on) {
+    const empty = $("jewelBoxEmpty");
+    const kase = $("jewelCase");
+    if (!empty) return;
+    empty.hidden = !on;
+    if (kase) kase.classList.toggle("is-empty", !!on);
+    const reopen = $("jewelBoxReopen");
+    if (reopen) reopen.style.display = on ? "none" : "";
+  }
+
   function paintScene(list) {
     const scene = $("jewelBoxScene");
     const kase = $("jewelCase");
@@ -2471,9 +2482,12 @@
     });
 
     if (!filtered.length) {
-      if (box) box.hidden = true;
-      if (scene) scene.innerHTML = "";
       state.vaultFiltered = [];
+      if (scene) scene.innerHTML = "";
+      setEmptyBox(!items.length && isBox);
+      /* 실크 카드가 비어 있는 첫 초대를 보여 줄 때는 아래 안내 박스를 겹쳐 두지 않습니다. */
+      if (!items.length && isBox) { if (box) box.hidden = false; wrap.innerHTML = ""; return; }
+      if (box) box.hidden = true;
       wrap.innerHTML = `
         <div class="card empty-state" style="grid-column:1/-1;">
           <div class="empty-icon" aria-hidden="true">
@@ -2485,6 +2499,7 @@
         </div>`;
       return;
     }
+    setEmptyBox(false);
 
     if (isBox) {
       if (box) box.hidden = false;
@@ -4362,6 +4377,8 @@
     ["fPurchasePrice", "fCurrentPrice", "pPurchasePrice"].forEach((id) => attachCommaFormatter($(id)));
 
     // 제품 폼 사진 — 새 사진을 골랐을 때만 AI 자동 인식 (bindPhotoAi)
+    const firstBtn = $("btnFirstItem");
+    if (firstBtn) firstBtn.addEventListener("click", () => switchTab("add"));
     $("btnPickPhoto").addEventListener("click", () => $("fPhotoInput").click());
     /* `사진 없이 직접 입력하기` — 누르면 아래 폼이 펼쳐지고 브랜드 칸으로 시선을 옮깁니다. */
     const moreBtn = $("btnFormMore");
