@@ -887,13 +887,13 @@
           </div>
 
           <div class="sr-filter-block">
-            <div class="sr-tone-label">상의 종류</div>
-            <div class="sr-row" id="srTopTypes" data-no-swipe></div>
+            <div class="sr-tone-label">하의 색상</div>
+            <div class="sr-row" id="srBottomTones" data-no-swipe></div>
           </div>
 
           <div class="sr-filter-block">
-            <div class="sr-tone-label">하의 색상</div>
-            <div class="sr-row" id="srBottomTones" data-no-swipe></div>
+            <div class="sr-tone-label">상의 종류</div>
+            <div class="sr-row" id="srTopTypes" data-no-swipe></div>
           </div>
 
           <div class="sr-filter-block">
