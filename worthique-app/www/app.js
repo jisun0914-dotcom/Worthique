@@ -2057,7 +2057,7 @@
     const padTop = n <= 2 ? 15 : 3.4;     /* 1~2점일 때는 위아래 사이 가운데로 */
     const padBottom = 27;                 /* 필기체 워터마크 자리 */
 
-    const photoW = n === 1 ? 56 : n === 2 ? 44 : n <= 3 ? 40 : n <= 8 ? 37 : 34;
+    const photoW = n === 1 ? 56 : n === 2 ? 44 : n <= 3 ? 40 : n <= 8 ? 37 : 35;
     /* 메달은 화면 폭이 넓어도 80px 을 넘지 않게 — 에르메스 2점만 남았을 때
        동전처럼 커지지 않도록. */
     const cardW = (document.getElementById("jewelCase") || {}).clientWidth || 358;
