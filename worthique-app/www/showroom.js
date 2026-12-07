@@ -1,23 +1,22 @@
 /**
  * Worthique (워티크) — 코디 룩북
  * ---------------------------------------------------------------------------
- * 하단 `룩북` 탭(2번째). 내 보석함의 명품에 어울리는 스트릿 코디 9장을
+ * 하단 `룩북` 탭(2번째). 내 보석함의 명품에 어울리는 스트릿 코디 3장을
  * 앱 안에서 무료로 보여 줍니다 — 서버 호출도, 로그인도, 비용도 0원.
  *
- *  화면 순서 (위 → 아래) — 조건은 모두 한 줄 가로 스와이프
- *    1. 상의 색상   (12가지)
- *    2. 하의 색상   (11가지)
- *    3. 상의 종류   (니트·스웨터 / 셔츠·블라우스 / 목폴라 / 가디건 / 자켓·코트 / 티셔츠)
- *    4. 하의 종류   (청바지 / 스키니 / 와이드 / 슬랙스 / 롱스커트 / 숏스커트)
- *    5. 코디에 담을 제품 (0~2점) — 보석함 제품, 한 줄
- *    6. 추천 스트릿 룩북 (9) — 3×3, 탭하면 크게 보기
- *    7. 🔍 구글에서 이 코디 찾아보기 — 새 탭
+ *  화면 순서 (위 → 아래) — 조건은 컴팩트하게 두 줄로
+ *    1. 상의 색상   (12가지) — 글자 없는 원형 컬러 스와치 한 줄, 고른 색 이름은 라벨 옆에
+ *    2. 하의 색상   (11가지) — 같은 방식
+ *    3. 상의·하의 종류 — 한 줄에 나란히 놓인 두 개의 셀렉트 박스
+ *    4. 코디에 담을 제품 (0~2점) — 보석함 제품, 한 줄
+ *    5. 추천 스트릿 룩북 (3) — 3열 한 줄, 탭하면 크게 보기
+ *    6. 🔍 구글에서 이 코디 찾아보기 — 새 탭
  *
  *  색상표 순서 — 상의 색상과 하의 색상은 같은 순서입니다(공통 색은 같은 자리).
  *
  *  정렬 — 100장 중에서 상의 색(100) · 하의 색(100) · 상의 종류(70) ·
- *  하의 종류(70)에 담은 제품의 아이템 종류·색(최대 120)을 더해 9장을 골라
- *  순서를 정합니다. 고른 조건에 가장 가까운 9장이 위로 올라옵니다.
+ *  하의 종류(70)에 담은 제품의 아이템 종류·색(최대 120)을 더해 3장을 골라
+ *  순서를 정합니다. 고른 조건에 가장 가까운 3장이 위로 올라옵니다.
  *
  *  사진은 AI로 미리 만들어 둔 저작권 걱정 없는 이미지(samples/lookbooks/)이고,
  *  화면에서는 순서만 바뀝니다. 외국인 스트릿 사진을 긁어오지 않습니다.
@@ -42,11 +41,11 @@
   })();
 
   const LOOK_DIR = "samples/lookbooks/";
-  const SLOTS = 9;          // 3×3 으로 보여 줄 장수
+  const SLOTS = 3;          // 3열 한 줄로 보여 줄 장수
   const MAX_ITEMS = 2;      // 코디에 담을 수 있는 제품 수
 
   /* ---- 무료 스트릿 룩북 100장 -------------------------------------------
-     AI로 미리 만들어 둔 이미지. 고른 조건과 가까운 9장을 골라 씁니다.
+     AI로 미리 만들어 둔 이미지. 고른 조건과 가까운 3장을 골라 씁니다.
        top / bottom  : 상의·하의 색 (TOP_TONES · BOTTOM_TONES 의 id)
        topType / bottomType : 옷 종류 (TOP_TYPES · BOTTOM_TYPES 의 id)
        bag · shoe · metal   : 사진 속 가방·신발 색, 금속(웜/쿨) 톤 — 보고 적은 값 */
@@ -1150,24 +1149,29 @@
 
       <div class="sr-body" id="srBody">
         <section class="sr-sec" id="srSecTone">
-          <div class="sr-filter-block">
-            <div class="sr-tone-label">상의 색상</div>
-            <div class="sr-row" id="srTopTones" data-no-swipe></div>
+          <div class="sr-filter-block sr-filter-tone">
+            <div class="sr-tone-label">상의 색상<em class="sr-tone-current" id="srTopToneName"></em></div>
+            <div class="sr-row sr-swatch-row" id="srTopTones" data-no-swipe></div>
           </div>
 
-          <div class="sr-filter-block">
-            <div class="sr-tone-label">하의 색상</div>
-            <div class="sr-row" id="srBottomTones" data-no-swipe></div>
+          <div class="sr-filter-block sr-filter-tone">
+            <div class="sr-tone-label">하의 색상<em class="sr-tone-current" id="srBottomToneName"></em></div>
+            <div class="sr-row sr-swatch-row" id="srBottomTones" data-no-swipe></div>
           </div>
 
-          <div class="sr-filter-block">
-            <div class="sr-tone-label">상의 종류</div>
-            <div class="sr-row" id="srTopTypes" data-no-swipe></div>
-          </div>
-
-          <div class="sr-filter-block">
-            <div class="sr-tone-label">하의 종류</div>
-            <div class="sr-row" id="srBottomTypes" data-no-swipe></div>
+          <div class="sr-filter-block sr-filter-types">
+            <label class="sr-select-wrap">
+              <span class="sr-select-label">상의</span>
+              <span class="sr-select-box">
+                <select class="sr-select" id="srTopType" aria-label="상의 종류"></select>
+              </span>
+            </label>
+            <label class="sr-select-wrap">
+              <span class="sr-select-label">하의</span>
+              <span class="sr-select-box">
+                <select class="sr-select" id="srBottomType" aria-label="하의 종류"></select>
+              </span>
+            </label>
           </div>
         </section>
 
@@ -1181,7 +1185,7 @@
 
         <section class="sr-sec sr-sec-free" id="srSecFree">
           <div class="sr-sec-head">
-            <span class="sr-sec-title">추천 스트릿 룩북 <em id="srFreeCount">(9)</em></span>
+            <span class="sr-sec-title">추천 스트릿 룩북 <em id="srFreeCount">(3)</em></span>
           </div>
           <p class="sr-free-tags" id="srFreeTags"></p>
           <div class="sr-free-grid" id="srFreeGrid" data-no-swipe></div>
@@ -1223,9 +1227,9 @@
     ui.el.root = host;
     ui.el.body = document.getElementById("srBody");
     ui.el.topTones = document.getElementById("srTopTones");
-    ui.el.topTypes = document.getElementById("srTopTypes");
+    ui.el.topTypes = document.getElementById("srTopType");
     ui.el.bottomTones = document.getElementById("srBottomTones");
-    ui.el.bottomTypes = document.getElementById("srBottomTypes");
+    ui.el.bottomTypes = document.getElementById("srBottomType");
     ui.el.items = document.getElementById("srItems");
     ui.el.count = document.getElementById("srCount");
     ui.el.noItems = document.getElementById("srNoItems");
@@ -1239,25 +1243,24 @@
     ui.el.lbCap = document.getElementById("srLbCap");
     ui.el.lbClose = document.getElementById("srLbClose");
 
-    /* ---- 조건 칩 — 모두 한 줄 가로 스와이프 */
-    ui.el.topTones.innerHTML = TOP_TONES.map((t) => `
-      <button type="button" class="sr-chip sr-chip-tone" data-top="${t.id}" aria-pressed="false">
-        <span class="sr-chip-sw" style="--sw:${t.chip};--sw-ring:${t.ring}" aria-hidden="true"></span>
-        <span class="sr-chip-text">${escHtml(t.name)}</span>
-      </button>`).join("");
-    ui.el.bottomTones.innerHTML = BOTTOM_TONES.map((t) => `
-      <button type="button" class="sr-chip sr-chip-tone" data-bottom="${t.id}" aria-pressed="false">
-        <span class="sr-chip-sw" style="--sw:${t.chip};--sw-ring:${t.ring}" aria-hidden="true"></span>
-        <span class="sr-chip-text">${escHtml(t.name)}</span>
-      </button>`).join("");
-    ui.el.topTypes.innerHTML = [{ id: "all", name: "전체" }].concat(TOP_TYPES).map((t) => `
-      <button type="button" class="sr-chip sr-chip-type" data-top-type="${t.id}" aria-pressed="false">
-        <span class="sr-chip-text">${escHtml(t.name)}</span>
-      </button>`).join("");
-    ui.el.bottomTypes.innerHTML = [{ id: "all", name: "전체" }].concat(BOTTOM_TYPES).map((t) => `
-      <button type="button" class="sr-chip sr-chip-type" data-bottom-type="${t.id}" aria-pressed="false">
-        <span class="sr-chip-text">${escHtml(t.name)}</span>
-      </button>`).join("");
+    ui.el.topToneName = document.getElementById("srTopToneName");
+    ui.el.bottomToneName = document.getElementById("srBottomToneName");
+
+    /* ---- 색상 — 글자 없는 원형 컬러 스와치 한 줄.
+       고른 색은 금색 링으로 표시하고, 이름은 왼쪽 라벨 옆에 작게 적습니다. */
+    const swatch = (t, attr) => `
+      <button type="button" class="sr-sw" ${attr}="${t.id}" aria-pressed="false"
+        aria-label="${escHtml(t.name)}" title="${escHtml(t.name)}">
+        <span class="sr-sw-dot" style="--sw:${t.chip};--sw-ring:${t.ring}" aria-hidden="true"></span>
+      </button>`;
+    ui.el.topTones.innerHTML = TOP_TONES.map((t) => swatch(t, "data-top")).join("");
+    ui.el.bottomTones.innerHTML = BOTTOM_TONES.map((t) => swatch(t, "data-bottom")).join("");
+
+    /* ---- 종류 — 한 줄에 나란히 놓인 두 개의 셀렉트 박스 */
+    const options = (list) => [{ id: "all", name: "전체" }].concat(list)
+      .map((t) => `<option value="${t.id}">${escHtml(t.name)}</option>`).join("");
+    ui.el.topTypes.innerHTML = options(TOP_TYPES);
+    ui.el.bottomTypes.innerHTML = options(BOTTOM_TYPES);
 
     ui.el.topTones.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-top]");
@@ -1273,22 +1276,14 @@
       saveSettings();
       afterChange();
     });
-    /* 종류 칩은 한 번 더 누르면 '전체'로 돌아갑니다. */
-    ui.el.topTypes.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-top-type]");
-      if (!btn) return;
-      const next = btn.dataset.topType === settings.topType ? "all" : btn.dataset.topType;
-      if (settings.topType === next) return;
-      settings.topType = next;
+    /* 종류 셀렉트 — 고르면 바로 화보가 다시 그려집니다. */
+    ui.el.topTypes.addEventListener("change", () => {
+      settings.topType = ui.el.topTypes.value || "all";
       saveSettings();
       afterChange();
     });
-    ui.el.bottomTypes.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-bottom-type]");
-      if (!btn) return;
-      const next = btn.dataset.bottomType === settings.bottomType ? "all" : btn.dataset.bottomType;
-      if (settings.bottomType === next) return;
-      settings.bottomType = next;
+    ui.el.bottomTypes.addEventListener("change", () => {
+      settings.bottomType = ui.el.bottomTypes.value || "all";
       saveSettings();
       afterChange();
     });
@@ -1341,15 +1336,18 @@
     if (!ui.el.topTones) return;
     ui.el.topTones.querySelectorAll("[data-top]").forEach((b) => setActive(b, b.dataset.top === settings.topTone));
     ui.el.bottomTones.querySelectorAll("[data-bottom]").forEach((b) => setActive(b, b.dataset.bottom === settings.bottomTone));
-    ui.el.topTypes.querySelectorAll("[data-top-type]").forEach((b) => {
-      setActive(b, b.dataset.topType === settings.topType);
-    });
-    ui.el.bottomTypes.querySelectorAll("[data-bottom-type]").forEach((b) => {
-      setActive(b, b.dataset.bottomType === settings.bottomType);
-    });
-    /* 고른 칩이 화면 밖에 있으면 그 칩이 보이게 옆으로 살짝 밀어 줍니다. */
-    [ui.el.topTones, ui.el.bottomTones, ui.el.topTypes, ui.el.bottomTypes].forEach((row) => {
-      const on = row && row.querySelector(".sr-chip.active");
+    if (ui.el.topTypes) ui.el.topTypes.value = settings.topType || "all";
+    if (ui.el.bottomTypes) ui.el.bottomTypes.value = settings.bottomType || "all";
+
+    /* 라벨 옆에 고른 색 이름을 작게 — "상의 색상 · 아이보리·화이트" */
+    const top = TOP_TONES.find((t) => t.id === settings.topTone);
+    const bottom = BOTTOM_TONES.find((t) => t.id === settings.bottomTone);
+    if (ui.el.topToneName) ui.el.topToneName.textContent = top ? " · " + top.name : "";
+    if (ui.el.bottomToneName) ui.el.bottomToneName.textContent = bottom ? " · " + bottom.name : "";
+
+    /* 고른 스와치가 화면 밖에 있으면 보이게 옆으로 살짝 밀어 줍니다. */
+    [ui.el.topTones, ui.el.bottomTones].forEach((row) => {
+      const on = row && row.querySelector(".sr-sw.active");
       if (!on) return;
       const r = row.getBoundingClientRect();
       const b = on.getBoundingClientRect();
@@ -1414,7 +1412,7 @@
       </button>`).join("");
   }
 
-  /* 조건·제품이 바뀌면 9장을 다시 그리고, 검색 링크도 함께 맞춥니다. */
+  /* 조건·제품이 바뀌면 3장을 다시 그리고, 검색 링크도 함께 맞춥니다. */
   function afterChange() {
     paintChips();
     paintItems();

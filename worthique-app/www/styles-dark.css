@@ -291,15 +291,18 @@ html.theme-dark .chips-scroll {
 
 /* ---------------------------------------------------------------- 제품 카드 */
 html.theme-dark .item-card {
-  background-image: linear-gradient(180deg, #17171A 0%, #131316 100%);
-  border: 1px solid var(--hairline-soft);
-  box-shadow: var(--shadow);
+  background-image: radial-gradient(130% 120% at 0% 0%, #1C1815 0%, #141215 55%, #0D0C0F 100%);
+  border: 1px solid rgba(212, 181, 129, 0.3);
+  box-shadow: 0 16px 34px -26px #000;
 }
-html.theme-dark .item-card:active { background-image: linear-gradient(180deg, #1B1B1F 0%, #16161A 100%); }
+html.theme-dark .item-card::before { border-color: rgba(212, 181, 129, 0.15); }
+html.theme-dark .item-card:active {
+  background-image: radial-gradient(130% 120% at 0% 0%, #221D19 0%, #191619 55%, #100E11 100%);
+}
 
 html.theme-dark .item-thumb {
-  background: #0F0F12;
-  border: 1px solid var(--hairline);
+  background: #120F0D;
+  border: 1px solid rgba(212, 181, 129, 0.22);
   border-radius: 14px;
   color: var(--gold);
   font-family: var(--font-serif);
@@ -309,34 +312,48 @@ html.theme-dark .item-thumb img {
 }
 
 html.theme-dark .item-brand {
+  font-family: var(--font-serif);
   font-size: 9.5px;
-  font-weight: 500;
-  letter-spacing: 0.13em;
-  color: #B8955E;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: rgba(212, 181, 129, 0.82);
 }
 html.theme-dark .item-name {
-  font-size: 14.5px;
-  font-weight: 600;
+  font-family: "Worthique Serif KR", var(--font-serif);
+  font-size: 15.5px;
+  font-weight: 400;
   letter-spacing: 0.005em;
   color: var(--text);
 }
 html.theme-dark .item-sub { color: var(--text-muted); font-size: 11.5px; }
 
 html.theme-dark .item-bottom-row {
-  border-top: 1px solid var(--hairline-soft);
+  border-top: 1px solid rgba(212, 181, 129, 0.2);
   padding-top: 10px;
 }
-html.theme-dark .item-purchase-fixed { color: var(--text-muted); font-size: 11.5px; }
-html.theme-dark .item-purchase-fixed strong { color: var(--text-sub); font-weight: 600; }
+html.theme-dark .item-purchase-fixed { color: var(--text-muted); font-size: 10.5px; }
+html.theme-dark .item-purchase-fixed strong {
+  font-family: "Worthique Serif KR", var(--font-serif);
+  font-weight: 400;
+  color: var(--text-sub);
+}
 html.theme-dark .item-price {
-  font-family: var(--font-sans);
-  font-size: 14.5px;
-  font-weight: 600;
+  font-family: "Worthique Serif KR", var(--font-serif);
+  font-size: 17px;
+  font-weight: 400;
   letter-spacing: 0.005em;
   font-variant-numeric: tabular-nums;
   color: #F3EBDB;
 }
-html.theme-dark .item-return { font-size: 11.5px; font-weight: 500; }
+html.theme-dark .item-return {
+  font-family: "Worthique Serif KR", var(--font-serif);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--gold);
+}
+html.theme-dark .item-return .up,
+html.theme-dark .item-return .down,
+html.theme-dark .item-return .flat { color: inherit; }
 html.theme-dark .up { color: var(--up); }
 html.theme-dark .down { color: var(--down); }
 html.theme-dark .flat { color: var(--text-muted); }

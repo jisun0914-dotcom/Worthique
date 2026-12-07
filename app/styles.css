@@ -485,17 +485,29 @@ html, body {
   color: var(--gold-dark);
 }
 
-/* Simple Jewelry Card */
+/* Simple Jewelry Card — 감정서(APPRAISAL) 카드와 같은 아이보리 결.
+   쨍한 흰 박스 대신 따뜻한 크림 바탕 + 얇은 샴페인 골드 헤어라인,
+   제품명과 가격은 얇은 세리프, 상승률도 은은한 골드로 맞춥니다. */
 .item-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 14px;
-  box-shadow: var(--shadow);
+  position: relative;
+  background: radial-gradient(120% 120% at 0% 0%, #FFFDF8 0%, #FCF7EC 42%, #F6EDDD 100%);
+  border: 1px solid rgba(197, 164, 109, 0.5);
+  border-radius: 16px;
+  padding: 16px 18px 15px;
+  box-shadow: 0 12px 28px -22px rgba(120, 88, 38, 0.5);
   cursor: pointer;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  overflow: hidden;
+}
+.item-card::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(197, 164, 109, 0.22);
+  pointer-events: none;
 }
 .item-card:active { transform: scale(0.99); }
 
@@ -503,14 +515,16 @@ html, body {
   display: flex;
   align-items: center;
   gap: 12px;
+  position: relative;
+  z-index: 1;
 }
 
 .item-thumb {
   width: 56px;
   height: 56px;
   border-radius: 13px;
-  border: 1px solid var(--border);
-  background: var(--bg-soft);
+  border: 1px solid rgba(197, 164, 109, 0.35);
+  background: #FBF5E9;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -535,22 +549,27 @@ html, body {
 }
 
 .item-brand {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--gold-dark);
+  font-family: var(--font-serif);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: rgba(158, 126, 71, 0.92);
 }
 
 .item-name {
-  font-size: 15px;
-  font-weight: 700;
+  font-family: "Worthique Serif KR", var(--font-serif);
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0.005em;
   color: var(--text);
-  margin: 2px 0;
-  line-height: 1.3;
+  margin: 3px 0 2px;
+  line-height: 1.34;
   word-break: keep-all;
 }
 
 .item-sub {
-  font-size: 12px;
+  font-size: 11.5px;
+  letter-spacing: 0.01em;
   color: var(--text-muted);
 }
 
@@ -560,13 +579,23 @@ html, body {
   justify-content: space-between;
   gap: 8px;
   padding-top: 9px;
-  border-top: 1px solid var(--bg-soft);
+  border-top: 1px solid rgba(197, 164, 109, 0.26);
+  position: relative;
+  z-index: 1;
 }
 
 .item-purchase-fixed {
-  font-size: 12px;
-  color: var(--text-sub);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
   white-space: nowrap;
+}
+.item-purchase-fixed strong {
+  font-family: "Worthique Serif KR", var(--font-serif);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: var(--text-sub);
 }
 
 .item-right {
@@ -574,19 +603,28 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 2px;
+  gap: 3px;
 }
 
 .item-price {
-  font-size: 15px;
-  font-weight: 800;
+  font-family: "Worthique Serif KR", var(--font-serif);
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0.005em;
   color: var(--text);
 }
 
 .item-return {
-  font-size: 12px;
-  font-weight: 700;
+  font-family: "Worthique Serif KR", var(--font-serif);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--gold-dark);
 }
+/* 리스트 카드 안에서는 상승·하락도 감정서처럼 은은한 샴페인 골드로 */
+.item-return .up,
+.item-return .down,
+.item-return .flat { color: inherit; }
 
 /* Forms */
 .form-group { margin-bottom: 13px; }
@@ -1641,6 +1679,111 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 }
 .sr-chip.active .sr-chip-text { color: var(--gold-dark); }
 
+/* ------------------------------------------- 색상 — 원형 컬러 스와치 한 줄
+   긴 글자 알약 대신 동그란 색만 나란히. 고른 색은 금색 링으로 표시하고
+   이름은 왼쪽 라벨 옆에 작게 적습니다(예: 상의 색상 · 아이보리·화이트). */
+.sr-filter-tone { margin-top: 11px; }
+.sr-tone-label { display: flex; align-items: baseline; gap: 2px; flex-wrap: wrap; }
+.sr-tone-current {
+  font-style: normal;
+  font-family: "Worthique Serif KR", var(--font-serif);
+  font-size: 11.5px;
+  letter-spacing: 0.01em;
+  color: var(--gold-dark);
+}
+.sr-swatch-row {
+  gap: 4px;
+  padding: 3px 1px 4px;
+}
+.sr-sw {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sr-sw-dot {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--sw);
+  box-shadow:
+    inset 0 0 0 1px var(--sw-ring),
+    0 1px 2px rgba(20, 18, 14, 0.14);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.sr-sw.active .sr-sw-dot {
+  box-shadow:
+    inset 0 0 0 1px var(--sw-ring),
+    0 0 0 2px var(--card),
+    0 0 0 3px var(--gold),
+    0 2px 4px rgba(120, 88, 38, 0.22);
+  transform: scale(1.04);
+}
+.sr-sw:focus-visible { outline: 2px solid var(--gold-dark); outline-offset: 3px; }
+
+/* ---------------------------------- 종류 — 한 줄에 나란히 놓인 셀렉트 박스 둘 */
+.sr-filter-types {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.sr-select-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px 7px 13px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+}
+.sr-select-label {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+}
+.sr-select-box { position: relative; flex: 1; min-width: 0; }
+.sr-select {
+  width: 100%;
+  padding: 0 15px 0 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--gold-dark);
+  text-align: left;
+  text-align-last: left;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+.sr-select:focus { outline: none; }
+.sr-select-wrap:focus-within { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold-tint); }
+.sr-select-box::after {
+  content: "";
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  width: 5.5px;
+  height: 5.5px;
+  border-right: 1.2px solid var(--gold-dark);
+  border-bottom: 1.2px solid var(--gold-dark);
+  transform: translateY(-72%) rotate(45deg);
+  pointer-events: none;
+}
+
 /* ------------------------------------- 코디에 담을 제품 — 한 줄 가로 스와이프 */
 .sr-item-row {
   display: flex;
@@ -1981,13 +2124,39 @@ body.sr-lb-open { overflow: hidden; }
   transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
-/* 누끼가 아직 준비되지 않은 사진은 잠깐 숨겨 둡니다(흰 배경이 스치는 일 없이). */
-.jb-piece.is-photo:not(.is-cut):not(.is-tile) img { opacity: 0; }
+/* 누끼가 아직 준비되지 않은 사진 — 사라지지 않고 은은하게 비쳐 있습니다
+   (AI 가 누끼를 만드는 동안 '사진이 없어진' 것처럼 보이지 않도록). */
+.jb-piece.is-photo:not(.is-cut):not(.is-tile) img {
+  opacity: 0.42;
+  filter: saturate(0.82) contrast(0.96) blur(0.4px);
+  transition: opacity 0.5s ease, filter 0.5s ease;
+}
 
 /* 배경이 복잡해 누끼를 딸 수 없을 때 — 모서리만 부드럽게 눕혀 실크에 어울리게 */
 .jb-piece.is-tile img {
   border-radius: 11%;
   box-shadow: inset 0 0 0 1px rgba(255, 250, 240, 0.14);
+}
+
+/* AI 가 실물 사진에서 누끼를 만드는 동안 — 실크 위에 은은한 빛이 천천히 흐릅니다. */
+.jb-piece.is-ai-pending::after {
+  content: "";
+  position: absolute;
+  inset: 4% 2%;
+  border-radius: 16%;
+  pointer-events: none;
+  background: linear-gradient(100deg,
+    rgba(255, 252, 244, 0) 18%,
+    rgba(255, 248, 230, 0.42) 48%,
+    rgba(255, 252, 244, 0) 78%);
+  background-size: 240% 100%;
+  animation: jb-photo-shimmer 1.7s linear infinite;
+  filter: blur(3px);
+}
+
+@keyframes jb-photo-shimmer {
+  from { background-position: 140% 0; }
+  to   { background-position: -60% 0; }
 }
 
 /* 메달은 종이 태그처럼 얇게 — 그림자도 가볍게 */
@@ -2064,9 +2233,11 @@ body.sr-lb-open { overflow: hidden; }
 
 .jb-mark-script {
   display: block;
-  font-family: "Great Vibes", cursive;
-  font-size: 11.6cqw;
-  font-weight: 400;
+  /* 상단 헤더의 Worthique 와 같은 세리프(Cormorant Garamond) — 필기체 대신 깔끔하게 */
+  font-family: "Cormorant Garamond", "Noto Serif KR", Georgia, serif;
+  font-size: 10.6cqw;
+  font-weight: 600;
+  letter-spacing: 0.045em;
   line-height: 1;
   color: rgba(38, 30, 22, 0.88);
   text-shadow: 0 1px 0 rgba(255, 250, 238, 0.45);
@@ -2321,7 +2492,7 @@ body.sr-lb-open { overflow: hidden; }
 .vault-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 10px;
   margin: 2px 2px 10px;
 }
