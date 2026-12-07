@@ -1238,7 +1238,7 @@
                 <path d="M20 20l-3.9-3.9" />
               </svg>
             </span>
-            <span class="sr-pin-text">더 많은 스타일 만나보기</span>
+            <span class="sr-pin-text">이 조합으로 더 많은 스타일 만나보기</span>
             <span class="sr-pin-ext" aria-hidden="true">↗</span>
           </a>
         </section>

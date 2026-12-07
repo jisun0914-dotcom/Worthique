@@ -2523,7 +2523,8 @@
       y: s.y,
       scale: s.scale || 1,
       rot: s.rotate != null ? s.rotate : p.rot,
-      z: s.z ? Math.max(p.z, s.z) : p.z
+      /* 저장된 앞뒤 순서를 그대로 — 맨 뒤로 내린 값이 기본 순서보다 작아도 따라야 합니다. */
+      z: s.z ? s.z : p.z
     });
   }
 
@@ -2562,6 +2563,122 @@
     jbPlaces[id] = Object.assign({}, cur, patch);
     applyJbPieceStyle(id);
     scheduleJbHandles();
+  }
+
+  /* ================================================ 되돌리기 · 취소 (편집 안에서만)
+     편집에 들어올 때 배치 전체를 원본으로 기억해 두고, 취소하면 그대로 되돌립니다.
+     위치·크기·각도·앞뒤 순서를 바꿀 때마다 '바꾸기 직전' 배치를 한 단계씩 쌓아,
+     되돌리기는 그 한 단계를 풀어 놓습니다. (히스토리는 편집을 나가면 비웁니다) */
+  const JB_HISTORY_MAX = 80;
+  let jbHistory = [];
+  let jbEntry = null;        // { places, raw } — 편집에 들어올 때의 원본 배치
+  let jbChangeSnap = null;   // 지금 제스처가 시작되기 전의 배치
+  let jbChangePushed = false;
+
+  function jbClonePlaces(o) {
+    try { return JSON.parse(JSON.stringify(o || {})); } catch (e) { return {}; }
+  }
+
+  function jbPushHistory(snap) {
+    jbHistory.push(snap || jbClonePlaces(jbPlaces));
+    if (jbHistory.length > JB_HISTORY_MAX) jbHistory.shift();
+  }
+
+  /* 제스처(끌기·두 손가락)가 시작될 때 — 아직 아무것도 바뀌지 않은 배치를 잡아 둡니다. */
+  function jbBeginGesture() {
+    jbChangeSnap = jbClonePlaces(jbPlaces);
+    jbChangePushed = false;
+  }
+
+  /* 제스처로 처음 자리가 바뀌는 순간 한 번만 기록 — 탭·선택만으로는 쌓지 않습니다. */
+  function jbNoteChange() {
+    if (jbChangePushed) return;
+    jbChangePushed = true;
+    jbPushHistory(jbChangeSnap || jbClonePlaces(jbPlaces));
+    paintJbTools();
+  }
+
+  /* 지금 화면의 제품 순서 — 아래(z 작은 것) → 위 */
+  function jbOrder() {
+    const scene = $("jewelBoxScene");
+    if (!scene) return [];
+    return [...scene.querySelectorAll(".jb-piece")].map((el, i) => ({
+      id: el.dataset.openItem,
+      z: parseFloat(el.style.getPropertyValue("--z")) || 0,
+      i: i
+    })).sort((a, b) => (a.z - b.z) || (a.i - b.i)).map((x) => x.id);
+  }
+
+  /* 앞뒤 순서를 10·20·30… 으로 다시 매깁니다 — 여러 번 올리고 내려도
+     z 값이 한쪽으로 기울지 않게(음수로 떨어져 실크 뒤로 숨지 않게). */
+  function jbReindexZ(order) {
+    order.forEach((id, i) => {
+      const cur = currentPlace(id);
+      if (!cur) return;
+      jbPlaces[id] = Object.assign({}, cur, { z: (i + 1) * 10 });
+    });
+  }
+
+  /* 지금 배치를 화면 전체에 다시 입힙니다 (되돌리기·취소 공용 — 새로 그리지 않아 애니메이션 없음). */
+  function jbApplyAll() {
+    const list = photoOnly(state.vaultFiltered || state.items);
+    if (!list.length) return;
+    const built = sceneLayout(list);
+    const kase = $("jewelCase");
+    if (kase) kase.style.setProperty("--ar", (built.height / 100).toFixed(4));
+    built.pieces.map(withPlacement).forEach((p) => {
+      const el = pieceFor(p.it.id);
+      if (!el) return;
+      el.style.setProperty("--x", `${p.x.toFixed(2)}%`);
+      el.style.setProperty("--y", `${p.y.toFixed(2)}%`);
+      el.style.setProperty("--w", `${p.w.toFixed(2)}%`);
+      el.style.setProperty("--rot", `${p.rot.toFixed(2)}deg`);
+      el.style.setProperty("--s", String(p.scale || 1));
+      el.style.setProperty("--z", String(p.z));
+    });
+    scheduleJbHandles();
+  }
+
+  /* top=true → 맨 앞으로, false → 맨 뒤로. 선택한 제품만 순서를 옮깁니다. */
+  function jbMoveOrder(top) {
+    if (!jbEditing || !jbSelId) return;
+    const order = jbOrder();
+    const i = order.indexOf(jbSelId);
+    if (i < 0) return;
+    if (top ? i === order.length - 1 : i === 0) return;   /* 이미 그 자리에 있습니다 */
+    jbPushHistory();
+    order.splice(i, 1);
+    if (top) order.push(jbSelId); else order.unshift(jbSelId);
+    jbReindexZ(order);
+    jbApplyAll();
+    paintJbTools();
+  }
+
+  function undoJbChange() {
+    if (!jbEditing || !jbHistory.length) return;
+    jbPlaces = jbHistory.pop() || {};
+    jbApplyAll();
+    saveJbPlaces();
+    paintJbTools();
+  }
+
+  /* 취소 — 편집에 들어올 때의 배치로 되돌리고, 저장하지 않은 채 나갑니다. */
+  function cancelJbEditing() {
+    if (!jbEditing) return;
+    if (jbEntry) {
+      jbPlaces = jbClonePlaces(jbEntry.places);
+      try {
+        if (jbEntry.raw == null) localStorage.removeItem(JB_PLACE_KEY);
+        else localStorage.setItem(JB_PLACE_KEY, jbEntry.raw);
+      } catch (e) { /* 저장소를 못 써도 화면은 원래대로 */ }
+    }
+    jbHistory = [];
+    jbEntry = null;
+    jbChangeSnap = null;
+    jbChangePushed = false;
+    selectJbPiece(null);
+    jbApplyAll();
+    setJbEditing(false);
   }
 
   /* 끌거나 키우는 동안엔 손잡이 위치를 프레임마다 한 번만 계산합니다
@@ -2616,7 +2733,9 @@
       btn.setAttribute("aria-label", on ? "보석함 편집 마치기" : "보석함 편집");
     }
     if (tools) {
-      tools.querySelectorAll('[data-jb-tool="front"]').forEach((b) => { b.disabled = !jbSelId; });
+      tools.querySelectorAll('[data-jb-tool="front"], [data-jb-tool="back"]').forEach((b) => { b.disabled = !jbSelId; });
+      const undo = tools.querySelector('[data-jb-tool="undo"]');
+      if (undo) undo.disabled = !jbHistory.length;
     }
     updateJbHandles();
   }
@@ -2633,6 +2752,16 @@
 
   function setJbEditing(on) {
     const next = !!on && (state.vaultFiltered || []).length > 0;
+    if (next && !jbEditing) {
+      /* 편집 시작 — 지금 배치를 원본으로 기억해 두고 히스토리를 비웁니다. */
+      jbEntry = {
+        places: jbClonePlaces(jbPlaces),
+        raw: (() => { try { return localStorage.getItem(JB_PLACE_KEY); } catch (e) { return null; } })()
+      };
+      jbHistory = [];
+      jbChangeSnap = null;
+      jbChangePushed = false;
+    }
     if (!next) selectJbPiece(null);
     jbEditing = next;
     const kase = $("jewelCase");
@@ -2646,21 +2775,11 @@
   function finishJbEditing() {
     saveJbPlaces();
     pushJbPlacesToUser();      /* 계정에도 백그라운드 저장 — 실패해도 화면은 그대로 */
+    jbHistory = [];
+    jbEntry = null;
+    jbChangeSnap = null;
+    jbChangePushed = false;
     setJbEditing(false);
-  }
-
-  function bringJbFront() {
-    if (!jbSelId) return;
-    const cur = currentPlace(jbSelId) || { x: 50, y: 50, scale: 1, z: 10 };
-    const top = Math.max(60, ...Object.values(jbPlaces).map((p) => Number(p.z) || 0));
-    setJbPlace(jbSelId, Object.assign({}, cur, { z: top + 10 }));
-  }
-
-  function resetJbLayout() {
-    const list = state.vaultFiltered || state.items;
-    (list || []).forEach((it) => { delete jbPlaces[String(it.id)]; });
-    selectJbPiece(null);
-    paintScene(photoOnly(list || []));
   }
 
   function bindJewelEdit() {
@@ -2684,8 +2803,10 @@
       e.preventDefault();
       e.stopPropagation();
       const act = b.dataset.jbTool;
-      if (act === "front") bringJbFront();
-      else if (act === "reset") resetJbLayout();
+      if (act === "front") jbMoveOrder(true);
+      else if (act === "back") jbMoveOrder(false);
+      else if (act === "undo") undoJbChange();
+      else if (act === "cancel") cancelJbEditing();
       else if (act === "done") finishJbEditing();
     });
 
@@ -2708,6 +2829,7 @@
       /* 두 번째 손가락 — 선택을 바꾸지 않고 아래 두 손가락(touch) 경로가 맡습니다. */
       if (e.isPrimary === false && jbSelId) return;
       const id = el.dataset.openItem;
+      jbBeginGesture();
       jbPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
       grabOn();
@@ -2766,6 +2888,7 @@
       if (g.kind === "drag") {
         const dx = e.clientX - g.sx;
         const dy = e.clientY - g.sy;
+        jbNoteChange();
         setJbPlace(g.id, {
           x: Math.max(2, Math.min(98, round2(g.px + (dx / g.rect.width) * 100))),
           y: Math.max(2, Math.min(98, round2(g.py + (dy / g.rect.height) * 100)))
@@ -2776,6 +2899,7 @@
         const a = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) * 180 / Math.PI;
         const scale = Math.max(JB_SCALE_MIN, Math.min(JB_SCALE_MAX, round2(g.s0 * (d / g.d0))));
         const rotate = normDeg(g.r0 + (a - g.a0));
+        jbNoteChange();
         setJbPlace(g.id, { scale, rotate });
       }
       e.preventDefault();
@@ -2821,6 +2945,7 @@
       if (!jbEditing || !jbSelId || !e.touches || e.touches.length < 2) return false;
       const cur = currentPlace(jbSelId);
       if (!cur) return false;
+      jbBeginGesture();
       jbPlaces[jbSelId] = cur;
       const a = e.touches[0];
       const b = e.touches[1];
@@ -2852,6 +2977,7 @@
         const a = e.touches[0];
         const b = e.touches[1];
         const next = jbTouch.s0 * (pairGap(a, b) / jbTouch.d0);
+        jbNoteChange();
         setJbPlace(jbTouch.id, {
           scale: Math.max(JB_SCALE_MIN, Math.min(JB_SCALE_MAX, round2(next))),
           rotate: normDeg(jbTouch.r0 + (pairAngle(a, b) - jbTouch.a0))

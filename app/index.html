@@ -29,8 +29,8 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="워티크" />
-  <link rel="stylesheet" href="styles.css?v=20261207-17" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261207-17" />
+  <link rel="stylesheet" href="styles.css?v=20261207-18" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261207-18" />
 <meta name="description" content="사진 찍으면 제품명·스펙·현시세까지 자동완성. 내가 산 가격과 지금 가격을 한눈에 비교하세요." />
 <link rel="canonical" href="https://jisun0914-dotcom.github.io/Worthique/app/" />
 <meta property="og:type" content="website" />
@@ -186,7 +186,12 @@
               </button>
               <div class="jb-tools" id="jewelBoxTools" role="toolbar" aria-label="보석함 편집 도구" hidden>
                 <button type="button" class="jb-tool jb-tool-txt" data-jb-tool="front" disabled>맨 앞으로</button>
-                <button type="button" class="jb-tool jb-tool-txt" data-jb-tool="reset">자동 배치</button>
+                <button type="button" class="jb-tool jb-tool-txt" data-jb-tool="back" disabled>맨 뒤로</button>
+                <button type="button" class="jb-tool jb-tool-txt jb-tool-undo" data-jb-tool="undo" disabled aria-label="되돌리기" title="되돌리기">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.3 9.4h8.6a4.5 4.5 0 0 1 0 9H9.2"/><path d="M8.7 5.6 4.6 9.4l4.1 3.8"/></svg><span>되돌리기</span>
+                </button>
+                <span class="jb-tool-sep" aria-hidden="true"></span>
+                <button type="button" class="jb-tool jb-tool-txt" data-jb-tool="cancel">취소</button>
                 <button type="button" class="jb-tool jb-tool-done" data-jb-tool="done">완료</button>
               </div>
               <button class="jb-reopen" id="jewelBoxReopen" type="button" aria-label="보석함 다시 열기" title="다시 열기">
@@ -769,9 +774,9 @@
 
   <script src="vendor/supabase.js"></script>
   <script src="config.js"></script>
-  <script src="brands.js?v=20261207-17"></script>
-  <script src="catalog.js?v=20261207-17"></script>
-  <script src="app.js?v=20261207-17"></script>
-  <script src="showroom.js?v=20261207-17"></script>
+  <script src="brands.js?v=20261207-18"></script>
+  <script src="catalog.js?v=20261207-18"></script>
+  <script src="app.js?v=20261207-18"></script>
+  <script src="showroom.js?v=20261207-18"></script>
 </body>
 </html>

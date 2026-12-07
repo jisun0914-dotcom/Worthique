@@ -2475,7 +2475,9 @@ body.sr-lb-open { overflow: hidden; }
   color: #FBF5E9;
 }
 
-/* 편집 도구 — 하단 미니 컨트롤 바 */
+/* 편집 도구 — 하단 미니 컨트롤 바
+   `맨 앞으로 · 맨 뒤로 · ↶ 되돌리기 | 취소 · 완료` 한 줄로, 360px 폭에서도
+   버튼이 찌그러지지 않게 글자를 한 줄로 고정합니다. */
 .jb-tools {
   position: absolute;
   z-index: 99;
@@ -2485,8 +2487,8 @@ body.sr-lb-open { overflow: hidden; }
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 6px 6px;
+  gap: 1px;
+  padding: 5px 8px;
   border-radius: 999px;
   border: 1px solid rgba(176, 141, 84, 0.42);
   background: rgba(255, 252, 246, 0.9);
@@ -2498,33 +2500,64 @@ body.sr-lb-open { overflow: hidden; }
 
 .jb-tool {
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   min-width: 24px;
-  height: 24px;
-  padding: 0 4px;
+  height: 27px;
+  padding: 0 6px;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--text-sub);
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 400;
-  line-height: 24px;
-  letter-spacing: -0.01em;
+  line-height: 27px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
-.jb-tool-txt { padding: 0 7px; font-size: 10.5px; letter-spacing: -0.01em; }
+.jb-tool-txt { padding: 0 8px; font-size: 10.5px; letter-spacing: -0.02em; }
+.jb-tool svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.jb-tool-sep {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 11px;
+  margin: 0 4px;
+  background: rgba(176, 141, 84, 0.3);
+}
 .jb-tool:disabled { opacity: 0.38; cursor: default; }
 .jb-tool:not(:disabled):active { background: rgba(176, 141, 84, 0.16); }
 .jb-tool:focus-visible { outline: 2px solid var(--gold-dark); outline-offset: -2px; }
 .jb-tool-done {
-  padding: 0 11px;
+  padding: 0 12px;
   font-size: 11px;
   color: #FBF5E9;
   background: var(--gold-dark);
 }
 .jb-tool-done:active { background: #8A6B39; }
+
+/* 아주 좁은 화면(320px) — 되돌리기는 ↶ 아이콘만 남겨 한 줄을 지킵니다. */
+@media (max-width: 344px) {
+  .jb-tools { left: 8px; right: 8px; gap: 0; padding: 4px 6px; }
+  .jb-tool-txt { padding: 0 5px; font-size: 10px; }
+  .jb-tool-undo span { display: none; }
+  .jb-tool-sep { margin: 0 3px; }
+  .jb-tool-done { padding: 0 9px; font-size: 10.5px; }
+}
 
 /* 편집 중 — 제품은 손가락을 그대로 따라오고, 고른 것은 얇은 금테를 두릅니다 */
 .jewel-box.is-editing .jb-piece {
@@ -2534,12 +2567,13 @@ body.sr-lb-open { overflow: hidden; }
 }
 .jewel-box.is-editing .jb-piece:active { cursor: grabbing; }
 .jewel-box.is-editing .jb-piece.is-sel {
-  z-index: 90;
   filter:
     drop-shadow(0 0 0.1px rgba(197, 164, 109, 0.9))
     drop-shadow(0 3cqw 3.2cqw var(--jb-sh))
     drop-shadow(0.35cqw 0.9cqw 1.1cqw var(--jb-sh2));
 }
+/* 끌고 있는 동안만 손끝 위로 — 맨 뒤로 내려 둔 제품도 그 자리에 그대로 보입니다. */
+.jewel-box.is-grab .jb-piece.is-sel { z-index: 90; }
 
 /* 선택 테두리 — 얇은 금색 점선만 남깁니다 (돌리기·크기 손잡이는 두 손가락 제스처) */
 .jb-handles {
