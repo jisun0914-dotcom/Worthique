@@ -3,24 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Worthique (워티크) — 나의 명품 자산 기록</title>
+<title>워티크 (Worthique) — 명품을 넘어, 자산으로</title>
 <link rel="canonical" href="https://jisun0914-dotcom.github.io/Worthique/" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Worthique 워티크" />
-<meta property="og:title" content="Worthique 워티크 — 명품을 넘어, 자산으로" />
-<meta property="og:description" content="사진 찍으면 제품명·스펙·현시세까지 자동완성. 내가 산 가격과 지금 가격을 한눈에 비교하세요." />
+<meta property="og:title" content="워티크 (Worthique) — 명품을 넘어, 자산으로" />
+<meta property="og:description" content="실물 사진 한 장으로 내 명품을 실크 보석함에 담고, 공식 정가와 상승률을 한눈에. 134종 공통 정가 카탈로그와 100가지 스트릿 룩북." />
 <meta property="og:url" content="https://jisun0914-dotcom.github.io/Worthique/" />
 <meta property="og:image" content="https://jisun0914-dotcom.github.io/Worthique/og-image.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="워티크 링크 미리보기 — 명품을 넘어, 자산으로." />
+<meta property="og:image:alt" content="워티크 링크 미리보기 — 명품을 넘어, 자산으로" />
 <meta property="og:locale" content="ko_KR" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Worthique 워티크 — 명품을 넘어, 자산으로" />
-<meta name="twitter:description" content="사진 찍으면 제품명·스펙·현시세까지 자동완성. 내가 산 가격과 지금 가격을 한눈에 비교하세요." />
+<meta name="twitter:title" content="워티크 (Worthique) — 명품을 넘어, 자산으로" />
+<meta name="twitter:description" content="실물 사진 한 장으로 내 명품을 실크 보석함에 담고, 공식 정가와 상승률을 한눈에." />
 <meta name="twitter:image" content="https://jisun0914-dotcom.github.io/Worthique/og-image.png" />
-<meta name="description" content="워티크(Worthique)는 내가 가진 명품의 가치를 기록하는 앱입니다. 보유 품목, 구매 기록, 시세를 한곳에 남기고 시간에 따라 달라지는 가치를 확인하세요.">
+<meta name="description" content="워티크(Worthique)는 내가 가진 명품의 가치를 공식 정가로 기록하는 앱입니다. AI가 오린 실물을 실크 보석함에 담고, 구매가 대비 현재 정가와 상승률을 한눈에 확인하세요.">
 <link rel="icon" href="logo.png" type="image/png">
 <link rel="apple-touch-icon" href="logo.png">
 <style>
@@ -47,20 +47,17 @@
     display: flex; flex-direction: column; align-items: center;
     padding: 0 22px;
   }
-  .page { width: 100%; max-width: 560px; padding: 9vh 0 56px; text-align: center; }
+  .page { width: 100%; max-width: 620px; padding: 8vh 0 40px; text-align: center; }
 
-  .mark { width: 96px; height: 96px; border-radius: 24px; display: block; margin: 0 auto 26px;
+  .mark { width: 92px; height: 92px; border-radius: 23px; display: block; margin: 0 auto 24px;
           box-shadow: 0 10px 30px rgba(20,20,20,.14), 0 0 0 1px var(--line); }
 
   .word {
     font-family: "Worthique Serif", "Cormorant Garamond", Didot, "Times New Roman", serif;
-    font-weight: 500; font-size: 44px; letter-spacing: .16em; text-indent: .16em;
+    font-weight: 500; font-size: 42px; letter-spacing: .16em; text-indent: .16em;
     margin: 0; color: #11100F; line-height: 1.1;
   }
-  .ko-sub {
-    margin: 10px 0 0; font-size: 11.5px; letter-spacing: .18em;
-    color: #6E675C; font-weight: 600;
-  }
+  .ko-sub { margin: 10px 0 0; font-size: 11.5px; letter-spacing: .18em; color: #6E675C; font-weight: 600; }
   .tagline {
     margin: 8px 0 0; font-size: 15px; letter-spacing: .04em;
     font-family: "Worthique Serif", "Cormorant Garamond", Didot, "Times New Roman", serif;
@@ -68,11 +65,42 @@
   }
   .rule { width: 46px; height: 1px; background: var(--gold); margin: 26px auto 0; }
 
-  h1.ko { margin: 26px 0 0; font-size: 21px; font-weight: 600; letter-spacing: -0.01em; }
+  h1.ko { margin: 24px 0 0; font-size: 27px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.42; }
   .lead { margin: 12px 0 0; font-size: 15.5px; color: var(--sub); }
   .lead strong { color: #2A2A28; font-weight: 600; }
 
-  .links { margin: 38px 0 0; display: grid; gap: 10px; text-align: left; }
+  .cta {
+    display: inline-flex; align-items: center; gap: 10px; margin-top: 28px;
+    background: #171512; color: #F7F1E7; text-decoration: none;
+    padding: 14px 28px; border-radius: 999px; font-size: 14.5px; font-weight: 600; letter-spacing: .04em;
+    box-shadow: 0 10px 24px rgba(23,21,18,.18);
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .cta:hover, .cta:focus-visible { transform: translateY(-1px); box-shadow: 0 14px 30px rgba(23,21,18,.24); outline: none; }
+  .cta .arw { font-size: 13px; color: var(--gold); }
+
+  /* 보석함 갤러리 */
+  .gallery {
+    margin: 40px -22px 0; padding: 4px 22px 14px;
+    display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  .gallery::-webkit-scrollbar { display: none; }
+  .gallery img {
+    flex: none; width: 232px; border-radius: 16px; display: block;
+    scroll-snap-align: center; border: 1px solid var(--line);
+    box-shadow: 0 8px 22px rgba(50,38,20,.10);
+  }
+  .gallery-note { margin: 6px 0 0; font-size: 12px; color: #8B8479; letter-spacing: .01em; }
+
+  .features { margin: 44px 0 0; text-align: left; display: grid; gap: 0; }
+  .feature { padding: 22px 2px; border-top: 1px solid var(--line); }
+  .feature:first-child { border-top: 0; padding-top: 4px; }
+  .feature .k { font-size: 11px; letter-spacing: .22em; color: var(--gold-deep); font-weight: 600; }
+  .feature .t { margin: 8px 0 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .feature .d { margin: 6px 0 0; font-size: 14.5px; color: var(--sub); line-height: 1.72; }
+
+  .links { margin: 40px 0 0; display: grid; gap: 10px; text-align: left; }
   .links a {
     display: flex; align-items: center; justify-content: space-between; gap: 14px;
     background: var(--card); border: 1px solid var(--line); border-radius: 16px;
@@ -92,29 +120,71 @@
   .contact a { color: var(--gold-deep); text-decoration: none; border-bottom: 1px solid rgba(158,126,71,.35); }
   .contact a:hover { border-bottom-color: var(--gold-deep); }
 
+  .fine { margin: 30px 0 0; font-size: 12px; color: #8B8479; line-height: 1.7; }
+
   footer { margin-top: auto; padding: 26px 0 30px; font-size: 12.5px; color: #8B8479; text-align: center; }
   footer .sep { margin: 0 6px; color: var(--line); }
 
   @media (max-width: 420px) {
-    .page { padding-top: 7vh; }
-    .mark { width: 84px; height: 84px; border-radius: 21px; }
+    .page { padding-top: 6vh; }
+    .mark { width: 80px; height: 80px; border-radius: 20px; }
     .word { font-size: 34px; }
-    h1.ko { font-size: 19px; }
+    h1.ko { font-size: 23px; }
+    .gallery img { width: 198px; }
     .links a { padding: 15px 17px; }
   }
 </style>
 </head>
 <body>
   <div class="page">
-    <img class="mark" src="logo.png" alt="Worthique W logo" width="96" height="96">
+    <img class="mark" src="logo.png" alt="Worthique W logo" width="92" height="92">
     <p class="word">WORTHIQUE</p>
     <p class="ko-sub">워티크</p>
     <p class="tagline">Beyond Luxury, Into Assets.</p>
     <div class="rule"></div>
 
-    <h1 class="ko">나의 명품 자산 기록</h1>
-    <p class="lead">내가 가진 것의 가치를, 조용히 기록합니다.<br>
-      <strong>워티크</strong>는 보유 품목과 구매 기록, 그리고 시간에 따라 달라지는 가치를 한곳에 남기는 앱입니다.</p>
+    <h1 class="ko">명품을 넘어, 자산으로</h1>
+    <p class="lead">실물 사진 한 장으로 내 명품을 <strong>실크 보석함</strong>에 담고,<br>
+      구매가와 현재 공식 정가, 그 사이의 상승률을 한눈에.</p>
+
+    <a class="cta" href="app/">앱 열기 <span class="arw" aria-hidden="true">→</span></a>
+
+    <div class="gallery" aria-label="워티크 화면 미리보기">
+      <img src="assets/screenshots/01.png" alt="아이보리 실크 보석함 화면" loading="lazy">
+      <img src="assets/screenshots/02.png" alt="다크 럭셔리 자산 현황 화면" loading="lazy">
+      <img src="assets/screenshots/03.png" alt="Style Lookbook 화면" loading="lazy">
+      <img src="assets/screenshots/04.png" alt="제품 등록 화면" loading="lazy">
+      <img src="assets/screenshots/05.png" alt="위시리스트 화면" loading="lazy">
+    </div>
+    <p class="gallery-note">옆으로 넘겨 보세요 · 실제 앱 화면</p>
+
+    <div class="features">
+      <div class="feature">
+        <div class="k">JEWEL BOX</div>
+        <div class="t">실크 보석함</div>
+        <div class="d">실물 사진을 올리면 AI가 배경을 지우고 제품만 샴페인 실크 위에 올려 둡니다. 손가락으로 옮기고, 두 손가락으로 크기와 각도를 바꿔 보세요. 아이보리 부티크와 다크 럭셔리, 두 가지 보석함.</div>
+      </div>
+      <div class="feature">
+        <div class="k">APPRAISAL</div>
+        <div class="t">정가로 보는 자산</div>
+        <div class="d">총 구매 금액과 현재 공식 정가 합계, 그 사이의 상승률. 가장 많이 오른 제품과 제품별 금액을 한 화면에 정리합니다.</div>
+      </div>
+      <div class="feature">
+        <div class="k">CATALOG</div>
+        <div class="t">134종 공통 정가 카탈로그</div>
+        <div class="d">12개 브랜드, 134개 모델의 한국 공식 판매가. 브랜드와 모델을 고르면 스펙과 현재 정가가 채워지고, 확인한 날짜와 출처가 함께 남습니다.</div>
+      </div>
+      <div class="feature">
+        <div class="k">STYLE LOOKBOOK</div>
+        <div class="t">명품에 어울리는 스트릿 코디</div>
+        <div class="d">13가지 색과 옷의 종류에 맞춘 100가지 스트릿 코디. 코디에 담을 제품을 골라 두면 그 제품에 어울리는 룩을 추천합니다.</div>
+      </div>
+      <div class="feature">
+        <div class="k">WISHLIST</div>
+        <div class="t">위시리스트와 서류 보관함</div>
+        <div class="d">갖고 싶은 제품의 현재 공식 정가와 확인 날짜를 함께 기억합니다. 영수증과 보증서 사진은 제품 사진과 따로 보관해 필요할 때 바로 꺼내 볼 수 있습니다.</div>
+      </div>
+    </div>
 
     <nav class="links" aria-label="정책 및 안내">
       <a href="privacy-policy.html">
@@ -141,6 +211,9 @@
     </nav>
 
     <p class="contact">문의 <a href="mailto:jisun0914@naver.com">jisun0914@naver.com</a></p>
+
+    <p class="fine">워티크는 개인의 소장품을 기록하는 참고 도구입니다. 투자 자문·공식 감정·보험 심사·매매 중개를 제공하지 않으며,
+      표시되는 가격은 각 브랜드 공식 홈페이지에서 확인한 판매가로 실제 판매가와 다를 수 있습니다.</p>
   </div>
 
   <footer>
