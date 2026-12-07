@@ -1242,14 +1242,6 @@ html.theme-dark .jb-tool:not(:disabled):active { background: rgba(212, 181, 129,
 html.theme-dark .jb-tool-done { color: #16120C; background: var(--gold); }
 html.theme-dark .jewel-box.is-editing .jb-piece.is-sel::before { border-color: rgba(212, 181, 129, 0.95); }
 html.theme-dark .jb-handles { border-color: rgba(212, 181, 129, 0.92); }
-html.theme-dark .jb-h {
-  border-color: rgba(212, 181, 129, 0.6);
-  background: rgba(24, 20, 18, 0.92);
-  color: var(--gold);
-}
-html.theme-dark .jb-h-size { background: var(--gold); border-color: rgba(24, 20, 18, 0.8); }
-html.theme-dark .jb-h-size::before,
-html.theme-dark .jb-h-size::after { background: #16120C; }
 
 html.theme-dark .jb-reopen:active { background: rgba(36, 30, 26, 0.85); }
 

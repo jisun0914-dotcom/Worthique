@@ -1126,27 +1126,28 @@
   }
 
   /* ------------------------------------------------------------ 보여 줄 장수
-     억지로 3장을 채우지 않습니다. 고른 상의·하의 색이 정말 맞는 사진만 1~3장.
-       · 색 둘 다 정확                 → 보여 줌
-       · 한쪽 정확 + 다른 쪽 근접 계열  → 보여 줌
-       · 둘 다 근접 계열 + 옷 종류 일치 → 보여 줌
-     하나도 없을 때만 가장 가까운 한 장을 대표로. */
-  function fitsCondition(lk, m) {
-    const topExact = lk.top.indexOf(settings.topTone) >= 0;
-    const bottomExact = lk.bottom.indexOf(settings.bottomTone) >= 0;
-    const topNear = lk.top.some((t) => nearFamily(TOP_FAMILY[t], TOP_FAMILY[settings.topTone]));
-    const bottomNear = lk.bottom.some((b) => nearFamily(BOTTOM_FAMILY[b], BOTTOM_FAMILY[settings.bottomTone]));
-    if (topExact && bottomExact) return true;
-    if (topExact && bottomNear) return true;
-    if (bottomExact && topNear) return true;
-    if (topNear && bottomNear && (m.hits.topType || m.hits.bottomType)) return true;
-    return false;
-  }
-
+     억지로 3장을 채우지 않습니다. 색이 정확히 맞는 사진을 먼저 보고,
+     정확한 사진이 한 장이라도 있으면 근접 계열로 나머지 칸을 채우지 않습니다.
+       1) 색 둘 다 정확                     → 그 사진만 (1~3장, 딱 맞는 것만)
+       2) 1)이 한 장도 없을 때 — 한쪽 정확 + 다른 쪽 근접 계열 (최대 2장)
+       3) 2)도 없을 때 — 가장 가까운 한 장을 대표로
+     예) 그레이 + 스카이블루 → 둘 다 맞는 1장만, 그레이+네이비·블랙+스카이블루는 붙이지 않음. */
   function shownLookbooks() {
     const ranked = rankedLookbooks();
-    const fitted = ranked.filter((lk) => fitsCondition(lk, matchOf(lk)));
-    if (fitted.length) return fitted.slice(0, SLOTS);
+
+    const exact = ranked.filter((lk) =>
+      lk.top.indexOf(settings.topTone) >= 0 && lk.bottom.indexOf(settings.bottomTone) >= 0);
+    if (exact.length) return exact.slice(0, SLOTS);
+
+    const halfExact = ranked.filter((lk) => {
+      const topExact = lk.top.indexOf(settings.topTone) >= 0;
+      const bottomExact = lk.bottom.indexOf(settings.bottomTone) >= 0;
+      if (topExact) return lk.bottom.some((b) => nearFamily(BOTTOM_FAMILY[b], BOTTOM_FAMILY[settings.bottomTone]));
+      if (bottomExact) return lk.top.some((t) => nearFamily(TOP_FAMILY[t], TOP_FAMILY[settings.topTone]));
+      return false;
+    });
+    if (halfExact.length) return halfExact.slice(0, 2);
+
     return ranked.slice(0, 1);
   }
 

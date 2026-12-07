@@ -2547,7 +2547,7 @@ body.sr-lb-open { overflow: hidden; }
     drop-shadow(0.35cqw 0.9cqw 1.1cqw var(--jb-sh2));
 }
 
-/* 선택 테두리 + 손잡이 — 한 손으로도 돌리고 키울 수 있게 */
+/* 선택 테두리 — 얇은 금색 점선만 남깁니다 (돌리기·크기 손잡이는 두 손가락 제스처) */
 .jb-handles {
   position: absolute;
   z-index: 97;
@@ -2556,34 +2556,27 @@ body.sr-lb-open { overflow: hidden; }
   pointer-events: none;
 }
 .jb-handles[hidden] { display: none; }
-.jb-h {
+
+/* 편집 중 — 두 손가락 확대·회전과 한 손가락 끌기가 브라우저 확대·스크롤에
+   먹히지 않도록 무대 전체의 터치 동작을 직접 다룹니다. */
+.jewel-box.is-editing .jb-stage { touch-action: none; }
+
+/* 끌거나 키우는 동안엔 0.4초 전환을 끄고 손끝을 그대로 따라오게 */
+.jewel-box.is-grab .jb-piece { transition: none; }
+
+/* 작은 반지·메달도 손끝으로 집을 수 있게 — 편집 중에만 44px 히트영역 */
+.jb-hit { display: none; }
+.jewel-box.is-editing .jb-hit {
+  display: block;
   position: absolute;
-  pointer-events: auto;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 1px solid rgba(176, 141, 84, 0.7);
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: rgba(255, 252, 246, 0.94);
-  color: var(--gold-dark);
-  box-shadow: 0 2px 6px -3px rgba(92, 64, 26, 0.6);
-  cursor: grab;
-  touch-action: none;
-  -webkit-tap-highlight-color: transparent;
+  pointer-events: auto;
 }
-.jb-h:active { cursor: grabbing; }
-.jb-h svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.jb-h-rot { left: 50%; top: -26px; transform: translateX(-50%); }
-.jb-h-size {
-  right: -8px;
-  bottom: -8px;
-  background: var(--gold-dark);
-  border-color: rgba(255, 252, 246, 0.8);
-  color: #FBF5E9;
-}
-.jb-h-size svg { width: 12px; height: 12px; }
 
 .jewel-box.is-editing .jb-mark { opacity: 0.28; }
 .jewel-box.is-editing .jb-reopen { display: none; }
