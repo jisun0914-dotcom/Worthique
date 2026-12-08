@@ -1210,6 +1210,122 @@
     } catch (e) { return null; }
   }
 
+  /* ============================================================ 🔔 정가 인상 푸시 (FCM)
+     안드로이드 설치 앱에서만 켭니다 (웹에서는 조용히 지나갑니다 — 브라우저 알림은 쓰지 않아요).
+     · 로그인한 뒤 → 알림 권한 → PushNotifications.register() → 받은 FCM 토큰을
+       Supabase public.push_tokens 에 적습니다 (user_id · token · platform).
+     · 정가 인상이 확인되면 Edge Function send-price-alert 가 이 토큰으로
+       `[워티크] 샤넬 클래식 플랩백 5.0% 인상` 같은 알림을 보냅니다.
+     · 앱이 켜져 있을 때 알림이 오면 토스트로 알려 주고 정가 인상 배너를 새로 받아옵니다.
+     푸시가 실패해도 앱의 나머지 기능(보석함·룩북·정가 배너)은 그대로 동작합니다. */
+  const PUSH_CHANNEL = "worthique_price_alerts";
+  let pushToken = "";        // 이 기기의 FCM 토큰
+  let pushStarted = false;   // 리스너는 한 번만 붙입니다
+  let pushSaving = false;
+  const pushListeners = [];
+
+  function pushPlugin() {
+    if (!isNative()) return null;
+    const P = plugin("PushNotifications");
+    return (P && P.addListener) ? P : null;
+  }
+
+  async function startPush() {
+    const P = pushPlugin();
+    if (!P || !sb || !state.user) return;
+    if (pushStarted) { savePushToken(); return; }   // 다른 계정으로 로그인하면 토큰만 다시 적습니다
+    pushStarted = true;
+    try {
+      if (P.createChannel) {
+        await P.createChannel({
+          id: PUSH_CHANNEL,
+          name: "정가 인상 알림",
+          description: "명품 공식 정가가 오를 때 알려 드려요.",
+          importance: 4,
+          visibility: 1,
+          vibration: true
+        });
+      }
+      pushListeners.push(await P.addListener("registration", (t) => {
+        const v = (t && t.value) || "";
+        if (!v) return;
+        pushToken = v;
+        savePushToken();
+      }));
+      pushListeners.push(await P.addListener("registrationError", (e) => {
+        console.warn("[worthique] 정가 알림 등록 실패", (e && e.error) || e);
+      }));
+      pushListeners.push(await P.addListener("pushNotificationReceived", (n) => {
+        onPushReceived(n);
+      }));
+      pushListeners.push(await P.addListener("pushNotificationActionPerformed", (a) => {
+        onPushTapped(a);
+      }));
+      let perm = await P.checkPermissions();
+      if (!perm || perm.receive === "prompt" || perm.receive === "prompt-with-rationale") {
+        perm = await P.requestPermissions();
+      }
+      if (!perm || perm.receive !== "granted") return;   // 알림을 끈 분은 조용히 지나갑니다
+      await P.register();
+    } catch (e) {
+      console.warn("[worthique] 정가 알림 시작 실패", e && (e.message || e));
+    }
+  }
+
+  async function savePushToken() {
+    if (!pushToken || !sb || !state.user || pushSaving) return;
+    pushSaving = true;
+    try {
+      await sb.from("push_tokens").upsert({
+        user_id: state.user.id,
+        token: pushToken,
+        platform: "android",
+        updated_at: new Date().toISOString()
+      }, { onConflict: "user_id,token" });
+    } catch (e) {
+      /* 표가 아직 없거나 잠깐 끊겨도 앱은 그대로 — 다음에 다시 적습니다 */
+    } finally {
+      pushSaving = false;
+    }
+  }
+
+  async function clearPushToken() {
+    if (!pushToken || !sb) return;
+    try { await sb.from("push_tokens").delete().eq("token", pushToken); } catch (e) {}
+    pushToken = "";
+  }
+
+  function pushTextOf(n) {
+    const t = (n && (n.title || (n.notification && n.notification.title))) || "";
+    const b = (n && (n.body || (n.notification && n.notification.body))) || "";
+    return b || t;
+  }
+
+  function onPushReceived(n) {
+    const msg = pushTextOf(n);
+    if (msg) showToast(msg);
+    // 알림이 왔다는 것은 정가 인상 소식이 갱신됐다는 뜻 — 배너를 새로 받아옵니다.
+    try { refreshPriceAlerts(); } catch (e) {}
+  }
+
+  function onPushTapped(a) {
+    const n = (a && a.notification) || {};
+    const data = n.data || {};
+    try {
+      if (data.type === "price_alert") {
+        switchTab("vault");
+        refreshPriceAlerts().then(() => {
+          const banner = $("priceAlertBanner");
+          if (banner && !banner.hidden) {
+            banner.scrollIntoView({ block: "start", behavior: "smooth" });
+          }
+        }).catch(() => {});
+      }
+    } catch (e) {
+      console.warn("[worthique] 알림 이동 실패", e && (e.message || e));
+    }
+  }
+
   function authRedirectUrl() {
     if (isNative()) return CFG.NATIVE_REDIRECT_URL || "kr.worthique.app://login-callback";
     // index.html 로 열든 폴더 주소로 열든 같은 리디렉션 주소가 되게 합니다.
@@ -1296,6 +1412,7 @@
     await refreshAdminState();
     await checkWishlistPriceSupport();
     renderAll();
+    startPush();   /* 🔔 안드로이드 앱: 알림 권한 → FCM 토큰을 내 계정에 적기 (웹은 지나갑니다) */
     if (synced) showToast(`공식 정가 ${synced}건을 최신 값으로 맞췄어요.`);
   }
 
@@ -1409,6 +1526,7 @@
   }
 
   async function signOut() {
+    await clearPushToken();          /* 이 기기의 알림 토큰을 내 계정에서 떼어 냅니다 */
     try { await sb.auth.signOut(); } catch (e) {}
     state.user = null;
     state.profile = null;
@@ -4794,6 +4912,7 @@
       onOk: async () => {
         const { error } = await sb.rpc("delete_my_account");
         if (error) throw error;
+        await clearPushToken();
         try { await sb.auth.signOut(); } catch (e) {}
         state.user = null;
         state.profile = null;

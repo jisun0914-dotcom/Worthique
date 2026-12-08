@@ -4,4 +4,6 @@
     <string name="title_activity_main">워티크</string>
     <string name="package_name">kr.worthique.app</string>
     <string name="custom_url_scheme">kr.worthique.app</string>
+    <!-- 🔔 푸시 알림 채널 id — 앱(app.js)이 같은 id 로 채널을 만듭니다 -->
+    <string name="default_notification_channel_id">worthique_price_alerts</string>
 </resources>

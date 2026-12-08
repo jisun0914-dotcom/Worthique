@@ -6,4 +6,6 @@
     <color name="colorAccent">#C5A46D</color>
     <color name="worthiqueIvory">#FAF7F2</color>
     <color name="worthiqueObsidian">#0B0B0D</color>
+    <!-- 🔔 푸시 알림 아이콘 색 (샴페인 골드) -->
+    <color name="push_accent">#C5A46D</color>
 </resources>
