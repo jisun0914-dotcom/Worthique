@@ -27,8 +27,9 @@
 2. 이 폴더의 `schema.sql` 전체를 붙여 넣고 **Run**
 3. (선택) `catalog_items.sql` 을 한 번 더 실행하면 인기 모델 정가 카탈로그가 서버 표로도 생깁니다.
    앱은 이 표 없이도 `www/catalog.js` 로 바로 동작합니다. 나중에 가격을 중앙에서 갱신할 때만 쓰세요.
-4. 확인: **Table Editor** 에 `profiles`, `items`, `item_documents`, `wishlist`, `price_history`, `alerts` 가 보이고,
+4. 확인: **Table Editor** 에 `profiles`, `items`, `item_documents`, `wishlist`, `price_history`, `alerts`, `push_tokens` 가 보이고,
    **Storage** 에 `worthique-photos` 버킷이 **Private** 으로 생겼는지 봅니다.
+   (`push_tokens` 는 `push_tokens.sql` 이 만듭니다 — 폰 알림 토큰 표입니다. 아래 7장 참고)
 
 `schema.sql` 은 여러 번 실행해도 안전합니다. 정책을 고칠 때도 파일을 고쳐 다시 Run 하면 됩니다.
 (모든 표는 `create table if not exists`, 모든 정책은 `drop policy if exists` 뒤 `create policy`,
@@ -97,5 +98,19 @@ order by tablename;
 
 - **가격 자동 확인**: 지금은 `PRICE_LOOKUP_URL` 이 비어 있으면 앱이 “직접 입력”으로 안내합니다.
   기획서 4.2의 `서버 함수(가격 확인)` 를 Edge Function으로 만들고 그 주소를 `www/config.js` 에 넣으면 됩니다.
-- **푸시 알림**: 기기 토큰 표(`devices`)와 Edge Function + FCM 은 2차 작업입니다. 지금 알림은 앱 내 알림함(`alerts`)까지입니다.
 - **구독(Plus)**: RevenueCat/Play 결제는 2차 작업입니다.
+
+## 7. 정가 인상 폰 알림 (FCM) — 2026-12-09 붙임
+
+폰 상태바 알림은 아래 세 가지로 동작합니다. (자세한 사용법은 `functions/send-price-alert/README.md`)
+
+| 조각 | 파일 | 하는 일 |
+|---|---|---|
+| 토큰 표 | `push_tokens.sql` | 앱이 로그인 뒤 FCM 토큰을 적는 표 + RLS(내 토큰만) |
+| 앱 | `www/app.js` (`startPush`) | 알림 권한 → `PushNotifications.register()` → 토큰 upsert (웹은 no-op) |
+| 서버 | `functions/send-price-alert` | 서비스 계정 → FCM HTTP v1 로 정가 인상 알림 발송 |
+
+- Firebase 프로젝트는 찾아줘와 같은 `findme-b42f7` 이고, 앱 등록은 `kr.worthique.app` 입니다
+  (`android/app/google-services.json`).
+- 시크릿 두 개가 필요합니다: `FIREBASE_SERVICE_ACCOUNT_JSON`, `PUSH_ALERT_CRON_KEY`(자동 점검용).
+- 알림 채널은 `worthique_price_alerts` — `AndroidManifest.xml` 의 `default_notification_channel_id` 와 같습니다.
