@@ -612,6 +612,37 @@ html.theme-dark .news-tag { background: rgba(212, 181, 129, 0.14); color: var(--
 html.theme-dark .news-tag.new { background: var(--gold); color: #141417; }
 html.theme-dark .news-item { border-bottom-color: var(--hairline); }
 
+/* 정가 인상 알림 — 다크에서는 얇은 금색 유리에 가까운 한 줄 */
+html.theme-dark .pa-banner {
+  background: linear-gradient(118deg, rgba(212, 181, 129, 0.11) 0%, rgba(212, 181, 129, 0.05) 62%, rgba(212, 181, 129, 0.02) 100%);
+  border-color: var(--hairline-strong);
+  box-shadow: none;
+}
+html.theme-dark .pa-banner:hover { border-color: var(--gold); }
+html.theme-dark .pa-spark {
+  background: radial-gradient(circle at 32% 26%, rgba(233, 214, 176, 0.22) 0%, rgba(212, 181, 129, 0.12) 60%, rgba(212, 181, 129, 0.05) 100%);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+html.theme-dark .pa-kicker,
+html.theme-dark .pa-chevron,
+html.theme-dark .pa-arrow { color: var(--gold); }
+html.theme-dark .pa-spark svg,
+html.theme-dark .pa-modal-diamond svg,
+html.theme-dark .pa-news-diamond svg {
+  fill: rgba(212, 181, 129, 0.14);
+  stroke: var(--gold);
+}
+html.theme-dark .pa-brand { border-color: var(--hairline); color: var(--gold); }
+html.theme-dark .pa-rate { background: var(--up-bg); color: var(--up); }
+html.theme-dark .pa-old { text-decoration-color: rgba(211, 204, 190, 0.45); }
+html.theme-dark .pa-item { border-bottom-color: var(--hairline-soft); }
+html.theme-dark .pa-foot { border-top-color: var(--hairline-soft); }
+html.theme-dark .pa-news-entry {
+  background: rgba(212, 181, 129, 0.08);
+  border-color: var(--hairline);
+}
+html.theme-dark .pa-news-entry-text b { color: var(--gold); }
+
 /* --------------------------------------------------- 부팅 · 로그인 화면 */
 html.theme-dark .boot-screen { background: var(--bg); }
 html.theme-dark .boot-mark { box-shadow: 0 12px 34px rgba(0, 0, 0, 0.7); }

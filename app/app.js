@@ -34,6 +34,8 @@
     docs: [],
     history: [],
     notices: [],           // 명품 소식 (notices.json — 원격 갱신, 번들 대체)
+    priceAlerts: [],       // 정가 인상 품목 (price-alerts.json — 인상만, 비어 있으면 배너 없음)
+    priceAlertsUpdatedAt: "",
     urls: {},              // storage path → signed URL
     cutouts: {},           // AI 누끼 storage path → signed URL (없으면 빈 문자열)
     tab: "vault",
@@ -317,7 +319,14 @@
       return;
     }
     const seen = newsSeenOnOpen != null ? newsSeenOnOpen : readStored(NEWS_SEEN_KEY);
-    list.innerHTML = state.notices.map((n) => {
+    const priceEntry = state.priceAlerts.length
+      ? `<button class="pa-news-entry" type="button" data-open-price-alerts>
+           <span class="pa-news-diamond" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.9 4.7 9.4 12 21.1 19.3 9.4Z"/><path d="M4.7 9.4h14.6M9.1 9.4 12 2.9l2.9 6.5"/></svg></span>
+           <span class="pa-news-entry-text">정가 인상 소식 <b>${state.priceAlerts.length}건</b></span>
+           <span class="pa-chevron" aria-hidden="true">›</span>
+         </button>`
+      : "";
+    list.innerHTML = priceEntry + state.notices.map((n) => {
       const isNew = !seen || n.id > seen;
       return `
         <article class="news-item">
@@ -340,6 +349,195 @@
     markNoticesSeen();
     renderNewsBadge();
     refreshNotices();
+  }
+
+  /* ------------------------------------------------------------ 정가 인상 알림
+     브랜드가 공식 정가를 '올린' 품목만 모아 홈 위쪽에 얇게 한 줄 띄웁니다.
+     데이터는 GitHub Pages 의 price-alerts.json — 매주 월요일 9시 점검이 갱신하며,
+     앱 업데이트 없이 다음 실행부터 모든 기기에 반영됩니다.
+     · alerts 가 비어 있으면 배너를 아예 그리지 않습니다(빈 배너 없음).
+     · 배너의 ✕ 는 그 알림 묶음에 대해서만 숨기고, 새 인상이 들어오면 다시 뜨립니다. */
+  const PRICE_ALERTS_REMOTE_URL = "https://jisun0914-dotcom.github.io/Worthique/app/price-alerts.json";
+  const PRICE_ALERTS_CACHE_KEY = "worthique_price_alerts_cache";
+  const PRICE_ALERTS_HIDE_KEY = "worthique_price_alerts_hidden";
+
+  function numOrNull(v) {
+    if (v === null || v === undefined || v === "") return null;
+    const n = Number(String(v).replace(/[^\d.-]/g, ""));
+    return isNaN(n) ? null : n;
+  }
+
+  function normalisePriceAlerts(payload) {
+    const raw = payload && Array.isArray(payload.alerts)
+      ? payload.alerts
+      : (Array.isArray(payload) ? payload : []);
+    const list = [];
+    raw.forEach((a, i) => {
+      if (!a) return;
+      const brand = String(a.brand || "").trim();
+      const item = String(a.item || a.name || "").trim();
+      const oldP = numOrNull(a.old_price != null ? a.old_price : a.oldPrice);
+      const newP = numOrNull(a.new_price != null ? a.new_price : a.newPrice);
+      /* 인상만 — 가격이 같거나 내린 줄은 이 배너에 올리지 않습니다. */
+      if (!brand || !item || oldP == null || newP == null || newP <= oldP) return;
+      let rate = numOrNull(a.rate != null ? a.rate : (a.pct != null ? a.pct : null));
+      if (rate == null) rate = Math.round(((newP - oldP) / oldP) * 1000) / 10;
+      const date = String(a.date || a.effective_date || "").trim();
+      const sourceUrl = String(a.source_url || a.sourceUrl || "").trim();
+      list.push({
+        id: String(a.id || `${brand}-${item}-${date}` || i),
+        date,
+        brand,
+        item,
+        oldPrice: oldP,
+        newPrice: newP,
+        rate: Math.abs(rate),
+        source: a.source ? String(a.source).trim() : "",
+        sourceUrl: /^https?:\/\//i.test(sourceUrl) ? sourceUrl : "",
+        note: a.note ? String(a.note).trim() : ""
+      });
+    });
+    list.sort((x, y) => (y.date || "").localeCompare(x.date || "")
+      || x.brand.localeCompare(y.brand) || x.item.localeCompare(y.item));
+    return list;
+  }
+
+  function applyPriceAlerts(payload) {
+    state.priceAlerts = normalisePriceAlerts(payload);
+    state.priceAlertsUpdatedAt = String((payload && payload.updated_at) || "");
+    return state.priceAlerts;
+  }
+
+  function readPriceAlertsCache() {
+    const raw = readStored(PRICE_ALERTS_CACHE_KEY);
+    if (!raw) return null;
+    try {
+      const obj = JSON.parse(raw);
+      return obj && obj.payload ? obj.payload : null;
+    } catch (e) { return null; }
+  }
+
+  function writePriceAlertsCache(payload) {
+    writeStored(PRICE_ALERTS_CACHE_KEY, JSON.stringify({ fetched_at: new Date().toISOString(), payload }));
+  }
+
+  function priceAlertSignature() {
+    if (!state.priceAlerts.length) return "";
+    return `${state.priceAlertsUpdatedAt || state.priceAlerts[0].id}#${state.priceAlerts.length}`;
+  }
+
+  function fmtAlertDate(v) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
+    return m ? `${m[1]}. ${m[2]}. ${m[3]}.` : String(v || "");
+  }
+
+  function fmtRate(rate) {
+    const n = Number(rate || 0);
+    return `+${(Math.round(n * 10) / 10).toFixed(1)}%`;
+  }
+
+  function renderPriceAlertBanner() {
+    const wrap = $("priceAlertBanner");
+    if (!wrap) return;
+    const list = state.priceAlerts || [];
+    const sig = priceAlertSignature();
+    const hiddenByUser = !!sig && readStored(PRICE_ALERTS_HIDE_KEY) === sig;
+    if (!list.length || hiddenByUser) {
+      wrap.hidden = true;
+      wrap.classList.remove("in");
+      return;
+    }
+    const brands = [];
+    list.forEach((a) => { if (brands.indexOf(a.brand) < 0) brands.push(a.brand); });
+    const brandText = brands.slice(0, 2).join(" · ") + (brands.length > 2 ? ` 외 ${brands.length - 2}곳` : "");
+    const maxRate = list.reduce((m, a) => Math.max(m, a.rate || 0), 0);
+    const text = $("priceAlertBannerText");
+    if (text) {
+      text.textContent = `${brandText} · ${list.length}개 품목${maxRate > 0 ? ` · 최대 ${fmtRate(maxRate).replace("+", "")}` : ""}`;
+    }
+    wrap.setAttribute("aria-label", `정가 인상 소식 ${list.length}건 보기`);
+    wrap.hidden = false;
+    requestAnimationFrame(() => wrap.classList.add("in"));
+  }
+
+  function renderPriceAlertList() {
+    const listEl = $("priceAlertList");
+    if (!listEl) return;
+    const list = state.priceAlerts || [];
+    if (!list.length) {
+      listEl.innerHTML = `<div class="empty-state"><div class="empty-desc">지금은 정가가 오른 품목이 없어요.</div></div>`;
+      return;
+    }
+    listEl.innerHTML = list.map((a) => {
+      const meta = [fmtAlertDate(a.date)].filter(Boolean);
+      const src = a.source
+        ? (a.sourceUrl
+          ? `<a href="${esc(a.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(a.source)}</a>`
+          : esc(a.source))
+        : "";
+      if (src) meta.push(src);
+      return `
+        <article class="pa-item">
+          <div class="pa-item-top">
+            <span class="pa-brand">${esc(a.brand)}</span>
+            <span class="pa-rate">${esc(fmtRate(a.rate))}</span>
+          </div>
+          <div class="pa-item-name">${esc(a.item)}</div>
+          <div class="pa-price">
+            <span class="pa-old num">${withUnits(esc(fmtKRW(a.oldPrice)))}</span>
+            <span class="pa-arrow" aria-hidden="true">→</span>
+            <span class="pa-new num">${withUnits(esc(fmtKRW(a.newPrice)))}</span>
+          </div>
+          ${a.note ? `<div class="pa-note">${esc(a.note)}</div>` : ""}
+          ${meta.length ? `<div class="pa-meta">${meta.join(" · ")}</div>` : ""}
+        </article>`;
+    }).join("");
+  }
+
+  function renderPriceAlertFoot() {
+    const foot = $("priceAlertFoot");
+    if (!foot) return;
+    const when = state.priceAlertsUpdatedAt ? `${fmtAlertDate(state.priceAlertsUpdatedAt)} 기준 · ` : "";
+    foot.textContent = `${when}매주 월요일 오전 9시에 공식 정가를 확인해 반영합니다.`;
+  }
+
+  function openPriceAlertModal() {
+    renderPriceAlertList();
+    renderPriceAlertFoot();
+    openModal("priceAlertModal");
+    refreshPriceAlerts();
+  }
+
+  function hidePriceAlertBanner() {
+    const sig = priceAlertSignature();
+    if (sig) writeStored(PRICE_ALERTS_HIDE_KEY, sig);
+    renderPriceAlertBanner();
+  }
+
+  let priceAlertsFetching = null;
+  function refreshPriceAlerts() {
+    if (priceAlertsFetching) return priceAlertsFetching;
+    priceAlertsFetching = (async () => {
+      let payload = null;
+      try {
+        payload = await fetchJson(PRICE_ALERTS_REMOTE_URL + "?t=" + Date.now());
+      } catch (e) {
+        payload = readPriceAlertsCache();
+        if (!payload) {
+          try { payload = await fetchJson("price-alerts.json?t=" + Date.now()); } catch (e2) { payload = null; }
+        }
+      }
+      if (payload) {
+        applyPriceAlerts(payload);
+        if (payload && Array.isArray(payload.alerts)) writePriceAlertsCache(payload);
+      }
+      renderPriceAlertBanner();
+      renderPriceAlertFoot();
+      const modal = $("priceAlertModal");
+      if (modal && modal.classList.contains("open")) renderPriceAlertList();
+      return state.priceAlerts;
+    })();
+    return priceAlertsFetching.finally(() => { priceAlertsFetching = null; });
   }
 
   /* ------------------------------------------------------------ 날짜 달력
@@ -1051,6 +1249,7 @@
     registerDeepLink();
     renderNewsBadge();
     refreshNotices();
+    refreshPriceAlerts();
 
     const fromLink = await consumeAuthCallback(window.location.href);
     const { data } = await sb.auth.getSession();
@@ -1396,6 +1595,7 @@
     renderWishlist();
     renderSettings();
     renderNewsBadge();
+    renderPriceAlertBanner();
   }
 
   function renderAccount() {
@@ -4897,6 +5097,35 @@
     $("btnCloseConfirm").addEventListener("click", () => closeModal("confirmModal"));
     $("btnAlerts").addEventListener("click", openNewsModal);
     $("btnCloseNewsModal").addEventListener("click", () => { newsSeenOnOpen = null; closeModal("newsModal"); });
+
+    /* 정가 인상 알림 — 얇은 배너(탭/엔터) → 상세 모달 */
+    const paBanner = $("priceAlertBanner");
+    if (paBanner) {
+      paBanner.addEventListener("click", (e) => {
+        if (e.target && e.target.closest && e.target.closest("#btnPriceAlertHide")) return;
+        openPriceAlertModal();
+      });
+      paBanner.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
+        e.preventDefault();
+        openPriceAlertModal();
+      });
+    }
+    $("btnPriceAlertHide") && $("btnPriceAlertHide").addEventListener("click", (e) => {
+      e.stopPropagation();
+      hidePriceAlertBanner();
+    });
+    $("btnClosePriceAlert") && $("btnClosePriceAlert").addEventListener("click", () => closeModal("priceAlertModal"));
+    /* 명품 소식 모달 맨 위의 '정가 인상 소식' 줄 → 인상 모달 */
+    const newsListEl = $("newsList");
+    if (newsListEl) {
+      newsListEl.addEventListener("click", (e) => {
+        if (!e.target || !e.target.closest || !e.target.closest("[data-open-price-alerts]")) return;
+        newsSeenOnOpen = null;
+        closeModal("newsModal");
+        openPriceAlertModal();
+      });
+    }
     $("btnConfirmCancel").addEventListener("click", () => closeModal("confirmModal"));
     $("btnCloseDocPreview").addEventListener("click", () => closeModal("docPreviewModal"));
     $("btnCloseExport").addEventListener("click", () => closeModal("exportModal"));
