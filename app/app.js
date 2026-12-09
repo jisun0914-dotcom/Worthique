@@ -1952,11 +1952,13 @@
     /* 크로마키 초록은 제품 색과 거리가 멀어 지우는 반경을 넉넉히 잡아도 제품을 먹지 않습니다. */
     const chroma = keyed && bgs.some((c) => c[1] > 140 && c[1] - Math.max(c[0], c[2]) > 74);
     const killDist = chroma ? 96 : 26;   /* 배경색과 이만큼 가까운 테두리 = 배경이 남은 픽셀 */
-    const spill = chroma ? 0.85 : 0;     /* 초록이 번진 만큼 G 를 R·B 쪽으로 당기는 세기(1px 기준) */
+    const spill = chroma ? 1 : 0;        /* 초록이 번진 만큼 G 를 R·B 쪽으로 당기는 세기(1px 은 완전히) */
+    /* 테두리에서 안쪽으로 갈수록 약하게 — 1px 100%, 6px 35% */
+    const SPILL_DEPTH = [1, 0.9, 0.8, 0.65, 0.5, 0.35];
     const a0 = new Uint8Array(total);
     for (let p = 0; p < total; p += 1) a0[p] = d[p * 4 + 3];
 
-    /* 투명한 곳에서 안쪽으로 몇 픽셀인지(depth). 초록 번짐은 1px 이 아니라 2~3px 깊이까지 남습니다. */
+    /* 투명한 곳에서 안쪽으로 몇 픽셀인지(depth). Gemini 가 그린 초록 번짐은 2~4px 깊이까지 남습니다. */
     let depth = null;
     if (keyed) {
       depth = new Uint8Array(total).fill(255);      /* 255 = 아직 모름, 0 = 투명 */
@@ -1966,7 +1968,7 @@
       while (qs < qe) {
         const p = queue[qs++];
         const dd = depth[p];
-        if (dd >= 3) continue;
+        if (dd >= 6) continue;
         const x = p % w, y = (p - x) / w;
         if (x > 0 && depth[p - 1] === 255) { depth[p - 1] = dd + 1; queue[qe++] = p - 1; }
         if (x < w - 1 && depth[p + 1] === 255) { depth[p + 1] = dd + 1; queue[qe++] = p + 1; }
@@ -1992,10 +1994,10 @@
             }
             if (near) { kill[p] = 1; continue; }
           }
-          if (spill && dd <= 3) {                       /* 초록 번짐(green spill) 걷어 내기 */
-            const str = spill * (dd === 1 ? 1 : dd === 2 ? 0.62 : 0.3);
+          if (spill && dd <= 6) {                       /* 초록 번짐(green spill) 걷어 내기 */
+            const str = spill * SPILL_DEPTH[dd - 1];
             const mx = Math.max(d[i], d[i + 2]);
-            if (d[i + 1] > mx + 4) d[i + 1] = Math.round(mx + (d[i + 1] - mx) * (1 - str));
+            if (d[i + 1] > mx + 3) d[i + 1] = Math.round(mx + (d[i + 1] - mx) * (1 - str));
           }
           if (a0[p] < 150) d[i + 3] = Math.round(a0[p] * 0.82);
         } else {
