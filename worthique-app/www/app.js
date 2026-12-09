@@ -1937,37 +1937,84 @@
   /* 사진 한 장에서 '이어진 단색 배경'만 투명하게 지웁니다.
      모서리 네 곳의 색이 비슷할 때만 배경으로 인정하고(복잡한 배경은 손대지 않음),
      테두리에서 플러드필로 이어진 영역만 지워 제품 안쪽의 흰 부분은 남깁니다.
-     경계는 부드럽게 페더링하고, 흰 배경이 섞인 테두리는 역으로 풀어 냅니다
-     (un-premultiply) — 실크 위에 얹었을 때 흰 테두리가 남지 않도록. */
-  /* 이미 투명한 누끼의 흰 테두리(헤일로) 다듬기.
-     다크 실크 위에서 체인·손잡이 주변에 1px 흰 선이 남지 않도록,
-     투명한 곳에 닿은 밝고 색기 없는 픽셀은 지우고(kill) 반투명 가장자리는 알파를 조금 더 깎습니다.
+     경계는 부드럽게 페더링하고, 배경색(흰색이든 크로마키 초록이든)이 섞인 테두리는
+     역으로 풀어 냅니다(un-premultiply) — 실크 위에 얹었을 때 배경색 테두리가 남지 않도록. */
+  /* 이미 투명한 누끼의 테두리(헤일로) 다듬기.
+     · bgs 를 넘기면(키잉에 쓴 배경색 배열): 그 배경색과 거리가 가까운 테두리 픽셀만 지웁니다.
+       크로마키 초록이면 번진 초록(G)을 R·B 쪽으로 당겨(green spill 제거) 없앱니다.
+       밝은 흰 가방·크림 캔버스처럼 '밝다'는 이유만으로 제품 테두리가 깎이지 않습니다.
+     · bgs 없이 부르면(이미 투명한 옛 누끼 PNG 를 다듬는 경로): 예전 그대로
+       '밝고 색기 없는' 테두리 픽셀을 지웁니다 — 예전 저장분이 깨지지 않게.
      흰 가방·진주처럼 안쪽의 흰색은 그대로 남습니다. */
-  function defringeFrame(d, w, h) {
+  function defringeFrame(d, w, h, bgs) {
     const total = w * h;
+    const keyed = !!(bgs && bgs.length);
+    /* 크로마키 초록은 제품 색과 거리가 멀어 지우는 반경을 넉넉히 잡아도 제품을 먹지 않습니다. */
+    const chroma = keyed && bgs.some((c) => c[1] > 140 && c[1] - Math.max(c[0], c[2]) > 74);
+    const killDist = chroma ? 96 : 26;   /* 배경색과 이만큼 가까운 테두리 = 배경이 남은 픽셀 */
+    const spill = chroma ? 0.85 : 0;     /* 초록이 번진 만큼 G 를 R·B 쪽으로 당기는 세기(1px 기준) */
     const a0 = new Uint8Array(total);
     for (let p = 0; p < total; p += 1) a0[p] = d[p * 4 + 3];
+
+    /* 투명한 곳에서 안쪽으로 몇 픽셀인지(depth). 초록 번짐은 1px 이 아니라 2~3px 깊이까지 남습니다. */
+    let depth = null;
+    if (keyed) {
+      depth = new Uint8Array(total).fill(255);      /* 255 = 아직 모름, 0 = 투명 */
+      const queue = new Int32Array(total);
+      let qs = 0, qe = 0;
+      for (let p = 0; p < total; p += 1) if (!a0[p]) { depth[p] = 0; queue[qe++] = p; }
+      while (qs < qe) {
+        const p = queue[qs++];
+        const dd = depth[p];
+        if (dd >= 3) continue;
+        const x = p % w, y = (p - x) / w;
+        if (x > 0 && depth[p - 1] === 255) { depth[p - 1] = dd + 1; queue[qe++] = p - 1; }
+        if (x < w - 1 && depth[p + 1] === 255) { depth[p + 1] = dd + 1; queue[qe++] = p + 1; }
+        if (y > 0 && depth[p - w] === 255) { depth[p - w] = dd + 1; queue[qe++] = p - w; }
+        if (y < h - 1 && depth[p + w] === 255) { depth[p + w] = dd + 1; queue[qe++] = p + w; }
+      }
+    }
+
     const kill = new Uint8Array(total);
     for (let y = 0; y < h; y += 1) {
       for (let x = 0; x < w; x += 1) {
         const p = y * w + x;
         if (!a0[p]) continue;
-        let edge = false;
-        for (let dy = -1; dy <= 1 && !edge; dy += 1) {
-          const yy = y + dy;
-          if (yy < 0 || yy >= h) continue;
-          for (let dx = -1; dx <= 1; dx += 1) {
-            const xx = x + dx;
-            if (xx < 0 || xx >= w) continue;
-            if (!a0[yy * w + xx]) { edge = true; break; }
-          }
-        }
-        if (!edge) continue;
         const i = p * 4;
-        const mn = Math.min(d[i], d[i + 1], d[i + 2]);
-        const sat = Math.max(d[i], d[i + 1], d[i + 2]) - mn;
-        if (mn > 172 && sat < 26) kill[p] = 1;          /* 흰 배경이 남은 테두리 */
-        else if (a0[p] < 150) d[i + 3] = Math.round(a0[p] * 0.82);
+        if (keyed) {
+          const dd = depth[p];
+          /* 키잉한 배경색에 아직 가까운 바깥 테두리만 지웁니다 — 밝기를 기준으로 지우지 않습니다. */
+          if (dd === 1) {
+            let near = false;
+            for (let k = 0; k < bgs.length && !near; k += 1) {
+              const dr = d[i] - bgs[k][0], dg = d[i + 1] - bgs[k][1], db = d[i + 2] - bgs[k][2];
+              if (dr * dr + dg * dg + db * db < killDist * killDist) near = true;
+            }
+            if (near) { kill[p] = 1; continue; }
+          }
+          if (spill && dd <= 3) {                       /* 초록 번짐(green spill) 걷어 내기 */
+            const str = spill * (dd === 1 ? 1 : dd === 2 ? 0.62 : 0.3);
+            const mx = Math.max(d[i], d[i + 2]);
+            if (d[i + 1] > mx + 4) d[i + 1] = Math.round(mx + (d[i + 1] - mx) * (1 - str));
+          }
+          if (a0[p] < 150) d[i + 3] = Math.round(a0[p] * 0.82);
+        } else {
+          let edge = false;
+          for (let dy = -1; dy <= 1 && !edge; dy += 1) {
+            const yy = y + dy;
+            if (yy < 0 || yy >= h) continue;
+            for (let dx = -1; dx <= 1; dx += 1) {
+              const xx = x + dx;
+              if (xx < 0 || xx >= w) continue;
+              if (!a0[yy * w + xx]) { edge = true; break; }
+            }
+          }
+          if (!edge) continue;
+          const mn = Math.min(d[i], d[i + 1], d[i + 2]);
+          const sat = Math.max(d[i], d[i + 1], d[i + 2]) - mn;
+          if (mn > 172 && sat < 26) kill[p] = 1;          /* 흰 배경이 남은 테두리 */
+          else if (a0[p] < 150) d[i + 3] = Math.round(a0[p] * 0.82);
+        }
       }
     }
     /* 지운 픽셀에 닿은 반투명 픽셀도 한 번 더 — 1~1.5px 부드러운 침식 */
@@ -2076,8 +2123,13 @@
       bgOf[p] = bi;
     }
 
-    const tol = 24;            /* 이 거리까지는 배경 */
-    const soft = 13;           /* 그 너머 이 폭만큼 부드럽게 */
+    /* 배경색이 크로마키 초록이면 경계의 안티에일리어싱 폭이 넓어 톨러런스를 조금 넓힙니다.
+       초록은 제품 색과 거리가 멀어 넓혀도 제품을 먹지 않습니다 — 흰 배경＋크림 제품처럼
+       배경과 제품 색이 가까운 경우에만 톨러런스가 위험했습니다.
+       모델이 지시를 어기고 흰 배경을 돌려준 경우에는 예전 값(24/13) 그대로 동작합니다. */
+    const keyGreen = bgColors.some((c) => c[1] > 140 && c[1] - Math.max(c[0], c[2]) > 74);
+    const tol = keyGreen ? 38 : 24;            /* 이 거리까지는 배경 */
+    const soft = keyGreen ? 16 : 13;           /* 그 너머 이 폭만큼 부드럽게 */
     const lim = tol + soft;
     const mask = new Uint8Array(total);
     const stack = new Int32Array(total);
@@ -2108,6 +2160,9 @@
     for (let p = 0; p < total; p += 1) if (mask[p]) seen[p] = 1;
     const stack2 = new Int32Array(total);
     const members = new Int32Array(total);
+    /* 크로마키는 경계가 넓게 번져 '순수 그린' 판정을 조금 느슨하게 둡니다(제품 색과는 거리가 멀어 안전). */
+    const solidLim = keyGreen ? Math.max(8, tol * 0.34) : 8;
+    const meanLim = keyGreen ? Math.max(7, tol * 0.4) : 7;
     for (let p0 = 0; p0 < total; p0 += 1) {
       if (seen[p0] || dist[p0] >= tol) continue;
       let sp2 = 0;
@@ -2120,7 +2175,7 @@
         const q = stack2[--sp2];
         members[mc++] = q;
         sum += dist[q];
-        if (dist[q] < 8) solid += 1;
+        if (dist[q] < solidLim) solid += 1;
         const qx = q % w;
         const qy = (q - qx) / w;
         const push = (qq) => {
@@ -2131,7 +2186,7 @@
         if (qy > 0) push(q - w);
         if (qy < h - 1) push(q + w);
       }
-      if (mc >= total * 0.004 && solid >= mc * 0.82 && sum / mc < 7) {
+      if (mc >= total * 0.004 && solid >= mc * 0.82 && sum / mc < meanLim) {
         for (let k = 0; k < mc; k += 1) mask[members[k]] = 1;
       }
     }
@@ -2222,7 +2277,7 @@
         od[o + 3] = Math.round(Math.min(1, a) * 255);
       }
     }
-    defringeFrame(od, bw, bh);
+    defringeFrame(od, bw, bh, bgColors);
     octx.putImageData(outFrame, 0, 0);
     try {
       return { src: out.toDataURL("image/png"), ratio: bh / bw };
@@ -2246,10 +2301,10 @@
     return job;
   }
 
-  /* ---------------------------------------------- AI 실물 사진 누끼 (한 번만)
+  /* ---------------------------------------------- AI 상품 사진 누끼 (한 번만)
      손·마룻바닥·배경이 함께 찍힌 실물 사진을 cutout-item 함수로 보내
-     순백(#FFFFFF) 배경 위 제품 단독 컷을 받고, 브라우저에서 그 흰 배경을
-     투명하게 만들어 Storage 에 저장합니다.
+     크로마키 초록(#00FF00) 배경 위 제품 단독 컷을 받고, 브라우저에서 그 초록 배경을
+     투명하게 만들어 Storage 에 저장합니다. (흰 배경 컷이 와도 그대로 처리합니다.)
      · 저장된 누끼가 있으면 AI 를 부르지 않습니다 (다시 열어도 과금 0).
      · 실패하면 예전의 로컬 누끼(모서리 단색 배경)나 모서리 눕히기로 조용히 넘어갑니다. */
 
@@ -2393,8 +2448,8 @@
         if (!data || !data.ok || !data.image) throw new Error((data && data.error) || "cutout failed");
 
         const cutImg = await loadDataUrl(data.image);
-        const cut = cutPhoto(cutImg, AI_CUT_MAX);   /* 순백 배경 → 투명 */
-        if (!cut) throw new Error("white background removal failed");
+        const cut = cutPhoto(cutImg, AI_CUT_MAX);   /* 크로마키 초록(옛 흰 배경도) → 투명 */
+        if (!cut) throw new Error("background removal failed");
 
         const path = cutoutPath(it.id);
         try {

@@ -3,7 +3,7 @@
  * ============================================================================
  * Edge Function 이름: cutout-item
  *
- * [나의 보석함] 의 실크 화보에 올릴 제품 사진을, AI로 **제품만 남긴 순백(#FFFFFF)
+ * [나의 보석함] 의 실크 화보에 올릴 제품 사진을, AI로 **제품만 남긴 크로마키 초록(#00FF00)
  * 배경 컷**으로 다시 그려 주는 함수입니다.
  *
  * 지선님의 실제 보석함 사진은 마룻바닥·손·주변 물건이 함께 찍힌 실물 사진이라
@@ -11,9 +11,16 @@
  * 그래서 사진을 AI(제미나이 이미지 모델)에 보내
  *   · 손·팔·바닥·배경·상자·영수증·다른 물건을 모두 지우고
  *   · 제품(가방/반지/팔찌/목걸이/시계)의 형태·소재·금속색·비율은 사진 그대로 살려
- *   · 순수한 흰 배경(#FFFFFF) 가운데에 정갈하게 놓인 컷
- * 으로 변환해 돌려줍니다. 앱은 이 흰 배경을 <canvas>로 투명하게 만들어
+ *   · 완전히 균일한 순수 크로마키 초록(#00FF00) 가운데에 정갈하게 놓인 컷
+ * 으로 변환해 돌려줍니다. 앱은 이 초록 배경을 <canvas>로 투명하게 만들어
  * 샴페인 실크 위에 얹습니다.
+ *
+ * 왜 흰 배경이 아니라 크로마키 초록인가 (2026-12-09)
+ *   크림색 샤넬 캔버스 토트처럼 흰·크림색 제품은 순백 배경과 색 거리가 가까워
+ *   앱의 배경 제거가 가장자리를 깎아 냈습니다(톨러런스 안에 제품 색이 걸림).
+ *   초록은 어떤 제품 색과도 거리가 멀어, 앱이 배경만 정확히 지우고 제품 테두리는
+ *   그대로 남길 수 있습니다. 앱은 배경색을 테두리에서 자동 감지하므로
+ *   혹시 흰 배경이 돌아와도 예전 사진과 똑같이 처리합니다.
  *
  * 요청 (POST, Authorization: Bearer <사용자 access token>)
  *   {
@@ -148,15 +155,18 @@ function buildPrompt(brand: string, name: string, aspect: Aspect): string {
     "Completely remove from the picture: the hand, fingers, wrist or arm that is holding or wearing it; all skin and body parts; any other ring, bracelet, watch, necklace or accessory that is not the subject; the floor, table, desk, tray or any surface; the room, walls and background; boxes, packaging, shopping bags, cards, receipts, tags and barcodes; every other object and every reflection of the surroundings. Nothing of the original scene may remain.",
     "",
     "[New setting]",
-    "Place the product alone, centred, on a perfectly plain, pure white background (#FFFFFF) — a clean studio e-commerce cut-out. No surface, no horizon line, no gradient, no vignette, no texture, no shadow of any kind, no reflection, no props, no second object. Light it with soft, even, neutral studio light that reveals the material, the metal and the stones naturally, with gentle highlights and no harsh glare.",
+    "Replace the whole background with one flat, pure chroma-key green: exactly #00FF00 (RGB 0, 255, 0), the identical value in every single pixel, edge to edge, filling the entire frame. It must read as a flat digital colour fill, not a lit surface — no gradient, no vignette, no falloff, no texture, no floor, no horizon line, no shadow of any kind, no reflection, no props, no second object. This green is a technical background to be removed afterwards, nothing else.",
+    "",
+    "[The product's own colour must stay true]",
+    "The green belongs to the background only. Do not let any green reflect on, glow onto or bleed into the product: no green rim or outline along its edges, no green cast in its shadows, gloss, translucency, stitching or highlights. A cream, ivory or white bag must stay cream, ivory or white; a black bag must stay black; metal and stones keep their own tone. Light the product with soft, even, neutral studio light that reveals the material, the metal and the stones naturally, with gentle highlights and no harsh glare.",
     "",
     "[Framing]",
-    "The product fills most of the frame, with a small, even white margin around it. The entire product is inside the frame — nothing is cropped or cut off. Sharp focus, high detail, natural, true-to-life colour.",
+    "The product fills most of the frame, with a small, even green margin around it. The entire product is inside the frame — nothing is cropped or cut off. Sharp focus, high detail, natural, true-to-life colour.",
     "",
-    `${aspect} composition, the white background extending edge to edge.`,
+    `${aspect} composition, the flat #00FF00 background extending edge to edge.`,
     "",
     "[Strictly avoid]",
-    "Any text, letters, numbers, logo overlay, watermark, signature, border, frame, card or label added to the picture. Any human hand, finger or skin. Any extra jewellery or object. Any background texture, colour or gradient. Any drop shadow or reflection. Any collage, split screen or multiple panels.",
+    "Any text, letters, numbers, logo overlay, watermark, signature, border, frame, card or label added to the picture. Any human hand, finger or skin. Any extra jewellery or object. Any background other than the flat pure #00FF00 — no white, grey or studio-sweep background, no background texture, colour shift or gradient. Any green glow, green reflection or green edge on the product itself. Any drop shadow or reflection. Any collage, split screen or multiple panels.",
   ].join("\n");
 }
 
