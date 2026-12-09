@@ -139,13 +139,13 @@ async function fetchImage(url: string): Promise<{ mime: string; data: string } |
 
 /* ---------------------------------------------------------------- 프롬프트 */
 
-function buildPrompt(brand: string, name: string, aspect: Aspect): string {
+function buildPrompt(brand: string, name: string, aspect: Aspect, chroma: boolean): string {
   const label = `${brand} ${name}`.replace(/\s+/g, " ").trim();
   const subject = label
     ? `the ${label} — the luxury piece that appears in the attached photograph`
     : "the single luxury piece (bag, watch, ring, bracelet or necklace) that appears in the attached photograph";
 
-  return [
+  const head = [
     "Create ONE clean studio product cut-out from the attached real photograph, for a luxury catalogue.",
     "",
     "[The product]",
@@ -154,20 +154,42 @@ function buildPrompt(brand: string, name: string, aspect: Aspect): string {
     "[Remove everything else]",
     "Completely remove from the picture: the hand, fingers, wrist or arm that is holding or wearing it; all skin and body parts; any other ring, bracelet, watch, necklace or accessory that is not the subject; the floor, table, desk, tray or any surface; the room, walls and background; boxes, packaging, shopping bags, cards, receipts, tags and barcodes; every other object and every reflection of the surroundings. Nothing of the original scene may remain.",
     "",
+  ];
+
+  /* 크로마키 모드(신규 클라이언트) — 초록 배경. 흰·크림 제품의 테두리가 배경과
+     구분되지 않아 깎이던 문제를 없애기 위한 방식. */
+  if (chroma) {
+    return head.concat([
+      "[New setting]",
+      "Replace the whole background with one flat, pure chroma-key green: exactly #00FF00 (RGB 0, 255, 0), the identical value in every single pixel, edge to edge, filling the entire frame. It must read as a flat digital colour fill, not a lit surface — no gradient, no vignette, no falloff, no texture, no floor, no horizon line, no shadow of any kind, no reflection, no props, no second object. This green is a technical background to be removed afterwards, nothing else.",
+      "",
+      "[The product's own colour must stay true]",
+      "The green belongs to the background only. Do not let any green reflect on, glow onto or bleed into the product: no green rim or outline along its edges, no green cast in its shadows, gloss, translucency, stitching or highlights. A cream, ivory or white bag must stay cream, ivory or white; a black bag must stay black; metal and stones keep their own tone. Light the product with soft, even, neutral studio light that reveals the material, the metal and the stones naturally, with gentle highlights and no harsh glare.",
+      "",
+      "[Framing]",
+      "The product fills most of the frame, with a small, even green margin around it. The entire product is inside the frame — nothing is cropped or cut off. Sharp focus, high detail, natural, true-to-life colour.",
+      "",
+      `${aspect} composition, the flat #00FF00 background extending edge to edge.`,
+      "",
+      "[Strictly avoid]",
+      "Any text, letters, numbers, logo overlay, watermark, signature, border, frame, card or label added to the picture. Any human hand, finger or skin. Any extra jewellery or object. Any background other than the flat pure #00FF00 — no white, grey or studio-sweep background, no background texture, colour shift or gradient. Any green glow, green reflection or green edge on the product itself. Any drop shadow or reflection. Any collage, split screen or multiple panels.",
+    ]).join("\n");
+  }
+
+  /* 기본(구버전 클라이언트) — 기존과 똑같은 순백 배경. 앱이 아직 예전 키잉
+     코드를 들고 있어도 결과가 달라지지 않도록 그대로 둡니다. */
+  return head.concat([
     "[New setting]",
-    "Replace the whole background with one flat, pure chroma-key green: exactly #00FF00 (RGB 0, 255, 0), the identical value in every single pixel, edge to edge, filling the entire frame. It must read as a flat digital colour fill, not a lit surface — no gradient, no vignette, no falloff, no texture, no floor, no horizon line, no shadow of any kind, no reflection, no props, no second object. This green is a technical background to be removed afterwards, nothing else.",
-    "",
-    "[The product's own colour must stay true]",
-    "The green belongs to the background only. Do not let any green reflect on, glow onto or bleed into the product: no green rim or outline along its edges, no green cast in its shadows, gloss, translucency, stitching or highlights. A cream, ivory or white bag must stay cream, ivory or white; a black bag must stay black; metal and stones keep their own tone. Light the product with soft, even, neutral studio light that reveals the material, the metal and the stones naturally, with gentle highlights and no harsh glare.",
+    "Place the product alone, centred, on a perfectly plain, pure white background (#FFFFFF) — a clean studio e-commerce cut-out. No surface, no horizon line, no gradient, no vignette, no texture, no shadow of any kind, no reflection, no props, no second object. Light it with soft, even, neutral studio light that reveals the material, the metal and the stones naturally, with gentle highlights and no harsh glare.",
     "",
     "[Framing]",
-    "The product fills most of the frame, with a small, even green margin around it. The entire product is inside the frame — nothing is cropped or cut off. Sharp focus, high detail, natural, true-to-life colour.",
+    "The product fills most of the frame, with a small, even white margin around it. The entire product is inside the frame — nothing is cropped or cut off. Sharp focus, high detail, natural, true-to-life colour.",
     "",
-    `${aspect} composition, the flat #00FF00 background extending edge to edge.`,
+    `${aspect} composition, the white background extending edge to edge.`,
     "",
     "[Strictly avoid]",
-    "Any text, letters, numbers, logo overlay, watermark, signature, border, frame, card or label added to the picture. Any human hand, finger or skin. Any extra jewellery or object. Any background other than the flat pure #00FF00 — no white, grey or studio-sweep background, no background texture, colour shift or gradient. Any green glow, green reflection or green edge on the product itself. Any drop shadow or reflection. Any collage, split screen or multiple panels.",
-  ].join("\n");
+    "Any text, letters, numbers, logo overlay, watermark, signature, border, frame, card or label added to the picture. Any human hand, finger or skin. Any extra jewellery or object. Any background texture, colour or gradient. Any drop shadow or reflection. Any collage, split screen or multiple panels.",
+  ]).join("\n");
 }
 
 /* ------------------------------------------------------------- 모델 호출 */
@@ -384,6 +406,9 @@ Deno.serve(async (req: Request) => {
   const name = clip(body.name, 80);
   const asked = String(body.aspect || "1:1");
   const aspect: Aspect = (ASPECTS as readonly string[]).includes(asked) ? (asked as Aspect) : "1:1";
+  /* 배경 키 방식 — 신규 클라이언트만 "green"(크로마키)을 보냅니다.
+     값이 없으면 예전 클라이언트이므로 순백 배경으로 똑같이 응답합니다. */
+  const chroma = String(body.key || body.background || "").toLowerCase() === "green";
 
   /* 3) 비용 보호 */
   if (overLimit(userId)) {
@@ -398,7 +423,7 @@ Deno.serve(async (req: Request) => {
   }
 
   /* 5) 생성 */
-  const prompt = buildPrompt(brand, name, aspect);
+  const prompt = buildPrompt(brand, name, aspect, chroma);
   const deadline = startedAt + TOTAL_BUDGET_MS;
 
   let lastError = "";
