@@ -20,7 +20,7 @@ window.WORTHIQUE_CONFIG = {
   PRICE_LOOKUP_URL: "",
 
   // 앱 정보
-  APP_VERSION: "0.1.11",
+  APP_VERSION: "0.1.12",
   APP_ID: "kr.worthique.app",
   // 안드로이드 구글 로그인 결과를 돌려받는 딥링크
   // Supabase > Authentication > URL Configuration 의 Redirect URLs 에도 같은 값을 넣습니다.
