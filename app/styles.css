@@ -3560,3 +3560,456 @@ body.sr-lb-open { overflow: hidden; }
   font-weight: 300;
   color: var(--text);
 }
+
+/* ============================================================================
+   보석함 구경 (Showcase)
+   ----------------------------------------------------------------------------
+   다른 소장가가 '자랑하기'를 켠 보석함을 익명으로 구경하는 피드입니다.
+   · 공개되는 것: 익명 닉네임 · 보석함 배치 모습 · 브랜드 이름 · 좋아요 수
+   · 공개되지 않는 것: 금액 · 구매가 · 상승률 · 이름 · 이메일
+   · 하단 다섯 탭은 그대로 두고, '나의 보석함' 안에서만 조용히 갈아 끼웁니다.
+   ========================================================================== */
+
+/* ------------------------------------------------ 내 보석함 | 보석함 구경 */
+.vault-seg {
+  display: flex;
+  justify-content: center;
+  gap: 30px;
+  padding: 2px 0 12px;
+}
+
+.vault-seg-btn {
+  position: relative;
+  border: 0;
+  background: none;
+  padding: 6px 2px 9px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.22s ease;
+}
+
+.vault-seg-btn.active { color: var(--text); }
+
+.vault-seg-btn.active::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 18px;
+  height: 1px;
+  transform: translateX(-50%);
+  background: var(--gold);
+}
+
+/* -------------------------------------------------- 내 보석함 자랑하기 카드 */
+.sc-head { padding-top: 2px; }
+
+.sc-mine {
+  padding: 15px 16px 13px;
+  margin-bottom: 12px;
+}
+
+.sc-mine-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sc-mine-l { flex: 1 1 auto; min-width: 0; }
+
+.sc-mine-title {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.sc-mine-sub {
+  margin-top: 4px;
+  font-size: 10.5px;
+  font-weight: 300;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.sc-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 46px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-soft);
+  cursor: pointer;
+  transition: background 0.22s ease, border-color 0.22s ease;
+}
+
+.sc-switch-knob {
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 1px 3px rgba(40, 30, 12, 0.22);
+  transform: translateY(-50%);
+  transition: left 0.22s cubic-bezier(0.2, 0.7, 0.3, 1), background 0.22s ease;
+}
+
+.sc-switch[aria-checked="true"] {
+  background: var(--gold-tint);
+  border-color: var(--gold);
+}
+
+.sc-switch[aria-checked="true"] .sc-switch-knob {
+  left: 25px;
+  background: var(--gold);
+}
+
+.sc-switch[disabled] { opacity: 0.55; cursor: default; }
+
+.sc-mine-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--border);
+}
+
+.sc-mine-foot-l {
+  font-size: 10.5px;
+  font-weight: 300;
+  color: var(--text-muted);
+}
+
+.sc-nick {
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--gold-dark);
+}
+
+.sc-mine-refresh {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  padding: 0;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 300;
+  color: var(--text-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--border-strong);
+  cursor: pointer;
+}
+
+.sc-note {
+  margin: 0 2px 10px;
+  font-size: 10.5px;
+  font-weight: 300;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* ------------------------------------------------------------ 피드 그리드 */
+.sc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  padding-bottom: 10px;
+}
+
+.sc-card {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sc-card:active .sc-frame { transform: scale(0.985); }
+
+/* 실크 미니 보석함 — 카드 폭을 기준으로 제품 크기를 잡습니다(container query) */
+.sc-frame {
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+  aspect-ratio: 1 / 1.16;
+  border-radius: 14px;
+  border: 1px solid rgba(176, 141, 84, 0.42);
+  box-shadow: 0 16px 26px -22px rgba(120, 88, 38, 0.62);
+  transition: transform 0.24s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.sc-silk {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: #EFE3CF url("assets/silk-bg-ivory.jpg") 50% 50% / cover no-repeat;
+}
+
+.sc-silk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 62% at 50% -6%, rgba(255, 251, 240, 0.34), rgba(255, 251, 240, 0) 62%),
+    radial-gradient(110% 50% at 50% 106%, rgba(122, 88, 42, 0.16), rgba(122, 88, 42, 0) 66%),
+    radial-gradient(96% 84% at 50% 40%, rgba(255, 252, 244, 0) 52%, rgba(104, 74, 34, 0.13) 100%);
+}
+
+.sc-frame[data-theme="dark"] { border-color: rgba(176, 141, 84, 0.34); }
+.sc-frame[data-theme="dark"] .sc-silk {
+  background-color: #141316;
+  background-image: url("assets/silk-bg-dark.jpg");
+}
+
+.sc-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+/* 미니 뷰에서는 펼침 애니메이션 없이 바로 보이게 */
+.sc-scene .jb-piece {
+  opacity: 1;
+  cursor: inherit;
+  animation: none;
+}
+
+.sc-scene .jb-piece img {
+  filter: drop-shadow(0 5px 7px rgba(74, 49, 16, 0.22));
+}
+
+.sc-frame[data-theme="dark"] .sc-scene .jb-piece img {
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
+}
+
+/* 예시 보석함의 금빛 라인 아트 */
+.sc-art-piece { opacity: 1; }
+
+.sc-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: none;
+  /* 금속처럼 — 위에서 아래로 밝고 어두운 금 그라데이션 */
+  stroke: url("#scGold");
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: #8E6E36;
+  filter: drop-shadow(0 2px 3px rgba(104, 72, 28, 0.22))
+          drop-shadow(0 -1px 0 rgba(255, 252, 240, 0.42));
+}
+
+.sc-frame[data-theme="dark"] .sc-art {
+  stroke: url("#scGoldDark");
+  color: #E2C99C;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55))
+          drop-shadow(0 -1px 0 rgba(255, 248, 232, 0.16));
+}
+
+/* 보석 부분만 아주 옅게 채워, 실크 위에서 유리처럼 빛나 보이게 */
+.sc-art .gem { fill: rgba(216, 190, 146, 0.26); }
+.sc-frame[data-theme="dark"] .sc-art .gem { fill: rgba(233, 214, 176, 0.18); }
+
+.sc-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 5;
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(176, 141, 84, 0.48);
+  background: rgba(255, 253, 247, 0.84);
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  color: #8C6B37;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.sc-badge.is-mine {
+  background: rgba(246, 239, 226, 0.92);
+  border-color: rgba(158, 126, 71, 0.6);
+  color: #7A5C2E;
+}
+
+.sc-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.sc-card-nick {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--text-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sc-brands {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 300;
+  letter-spacing: 0;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sc-like {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.sc-like svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: fill 0.2s ease, transform 0.2s ease;
+}
+
+.sc-like[aria-pressed="true"] { color: var(--gold-dark); }
+.sc-like[aria-pressed="true"] svg { fill: currentColor; }
+.sc-like:active svg { transform: scale(1.16); }
+
+.sc-like.is-static {
+  pointer-events: none;
+  opacity: 0.45;
+}
+
+/* ------------------------------------------------------- 빈 피드 · 불러오는 중 */
+.sc-empty {
+  grid-column: 1 / -1;
+  padding: 30px 18px 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  text-align: center;
+}
+
+.sc-empty-title {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.sc-empty-desc {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 300;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.sc-loading {
+  grid-column: 1 / -1;
+  padding: 34px 0 40px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 300;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+
+/* ------------------------------------------------------------- 상세 (모달) */
+.sc-sheet { padding-top: 18px; }
+
+.sc-sheet-nick {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.sc-sheet-sub {
+  margin-top: 3px;
+  font-size: 10.5px;
+  font-weight: 300;
+  color: var(--text-muted);
+}
+
+.sc-frame-lg {
+  aspect-ratio: 1 / 1.08;
+  border-radius: 18px;
+  margin-bottom: 14px;
+}
+
+.sc-sheet-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sc-sheet-note {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 300;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.sc-sheet-foot .sc-like {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 11.5px;
+}
+
+.sc-sheet-foot .sc-like svg { width: 13px; height: 13px; }
+
+.sc-sheet-foot .sc-like[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: var(--gold-tint);
+}
+
+/* 미니 카드에서는 이니셜 메달이 작아 글자가 흐려지므로 조금 키웁니다 */
+.sc-scene .jb-medal-mono {
+  font-size: 6.2cqw;
+  letter-spacing: 0.1em;
+  text-indent: 0.1em;
+}
+
+/* 사진을 못 불러온 제품은 메달로 대체 */
+.sc-scene .sc-fb { display: none; }
+.sc-scene .jb-piece.is-fb .sc-fb { display: grid; }
+.sc-scene .jb-piece.is-fb img { display: none; }
+
+.sc-frame[data-theme="dark"] .sc-scene .jb-medal-mono { color: #E6D0A4; }

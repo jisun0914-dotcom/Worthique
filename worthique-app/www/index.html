@@ -29,8 +29,8 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="워티크" />
-  <link rel="stylesheet" href="styles.css?v=20261209-1" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261209-1" />
+  <link rel="stylesheet" href="styles.css?v=20261210-1" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261210-1" />
 <meta name="description" content="사진 찍으면 제품명·스펙·현시세까지 자동완성. 내가 산 가격과 지금 가격을 한눈에 비교하세요." />
 <link rel="canonical" href="https://jisun0914-dotcom.github.io/Worthique/app/" />
 <meta property="og:type" content="website" />
@@ -151,6 +151,13 @@
     <main class="container">
       <!-- 1. 나의 보석함 (보석함 트레이 + 감정서 카드) -->
       <section id="tab-vault" class="tab-pane active">
+        <!-- 내 보석함 / 보석함 구경 — 하단 다섯 탭은 그대로 두고, 보석함 안에서만 조용히 갈아 끼웁니다. -->
+        <div class="vault-seg" id="vaultSeg" role="tablist" aria-label="보석함 보기">
+          <button type="button" class="vault-seg-btn active" data-vault-pane="mine" role="tab" aria-selected="true">내 보석함</button>
+          <button type="button" class="vault-seg-btn" data-vault-pane="showcase" role="tab" aria-selected="false">보석함 구경</button>
+        </div>
+
+        <div class="vault-pane" id="vaultMinePane">
         <!-- 💎 정가 인상 알림 — 브랜드가 공식 정가를 올린 품목이 있을 때만 조용히 나타납니다.
              데이터: price-alerts.json (GitHub Pages · 매주 월요일 9시 점검이 갱신) -->
         <div class="pa-banner" id="priceAlertBanner" role="button" tabindex="0" aria-label="정가 인상 소식 보기" hidden>
@@ -262,6 +269,55 @@
           </div>
         </div>
         <div class="items-grid" id="vaultList"></div>
+        </div><!-- /vaultMinePane -->
+
+        <!-- 보석함 구경 — 다른 소장가들이 익명으로 공개한 보석함 피드. 기본은 비공개(자랑하기를 켠 사람만) -->
+        <div class="vault-pane" id="vaultShowcasePane" hidden>
+          <div class="sr-head sc-head">
+            <div class="sr-head-l">
+              <h2 class="sr-head-title sr-head-title-en">Showcase</h2>
+              <p class="sr-head-sub">다른 소장가들의 보석함을 조용히 구경해 보세요.</p>
+            </div>
+          </div>
+
+          <div class="card sc-mine" id="scMineCard">
+            <div class="sc-mine-row">
+              <div class="sc-mine-l">
+                <div class="sc-mine-title">내 보석함 자랑하기</div>
+                <div class="sc-mine-sub">익명 닉네임과 보석함 모습만 올라가요 · 금액과 실명은 공개되지 않습니다</div>
+              </div>
+              <button type="button" class="sc-switch" id="scToggle" role="switch" aria-checked="false" aria-label="내 보석함 자랑하기">
+                <span class="sc-switch-knob" aria-hidden="true"></span>
+              </button>
+            </div>
+            <div class="sc-mine-foot" id="scMineFoot" hidden>
+              <span class="sc-mine-foot-l">익명 닉네임</span>
+              <strong class="sc-nick" id="scMineNick">—</strong>
+              <button type="button" class="sc-mine-refresh" id="scMineRefresh">지금 모습으로 올리기</button>
+            </div>
+          </div>
+
+          <p class="sc-note" id="scNote" hidden></p>
+          <div class="sc-grid" id="showcaseFeed" aria-live="polite"></div>
+
+          <!-- 예시 보석함의 금빛 라인 아트가 금속처럼 보이도록, 두 테마의 금 그라데이션을 한 번만 정의해 둡니다 -->
+          <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute; pointer-events:none;">
+            <defs>
+              <linearGradient id="scGold" x1="0.15" y1="0" x2="0.75" y2="1">
+                <stop offset="0" stop-color="#D8B87C" />
+                <stop offset="0.42" stop-color="#A9834A" />
+                <stop offset="0.72" stop-color="#8A6A34" />
+                <stop offset="1" stop-color="#B69559" />
+              </linearGradient>
+              <linearGradient id="scGoldDark" x1="0.15" y1="0" x2="0.75" y2="1">
+                <stop offset="0" stop-color="#F2DFB6" />
+                <stop offset="0.42" stop-color="#DCC192" />
+                <stop offset="0.72" stop-color="#B08C4F" />
+                <stop offset="1" stop-color="#E6D0A4" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
 
       </section>
 
@@ -566,6 +622,11 @@
     <div class="modal-sheet" id="detailModalBody"></div>
   </div>
 
+  <!-- 보석함 구경 — 카드를 누르면 이 안에서 조금 더 크게 보여 줍니다 -->
+  <div class="modal-backdrop" id="showcaseModal">
+    <div class="modal-sheet sc-sheet" id="showcaseModalBody"></div>
+  </div>
+
   <div class="modal-backdrop" id="wishModal">
     <div class="modal-sheet">
       <div class="modal-head">
@@ -815,7 +876,7 @@
   <script src="config.js"></script>
   <script src="brands.js?v=20261207-21"></script>
   <script src="catalog.js?v=20261207-21"></script>
-  <script src="app.js?v=20261209-5"></script>
+  <script src="app.js?v=20261210-1"></script>
   <script src="showroom.js?v=20261207-21"></script>
 </body>
 </html>

@@ -1439,3 +1439,57 @@ html.theme-dark .hero-value.num .hero-won {
   font-feature-settings: normal;
   letter-spacing: -0.01em;
 }
+
+/* ============================================================================
+   보석함 구경 (Showcase) — 다크 럭셔리 보정
+   ========================================================================== */
+html.theme-dark .vault-seg-btn { color: var(--text-muted); }
+html.theme-dark .vault-seg-btn.active { color: var(--text); }
+
+html.theme-dark .sc-switch {
+  background: #1C1C20;
+  border-color: var(--hairline-strong);
+}
+html.theme-dark .sc-switch-knob { background: #6E675B; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+html.theme-dark .sc-switch[aria-checked="true"] {
+  background: rgba(212, 181, 129, 0.16);
+  border-color: var(--gold);
+}
+html.theme-dark .sc-switch[aria-checked="true"] .sc-switch-knob {
+  background: var(--gold);
+  box-shadow: 0 1px 4px rgba(212, 181, 129, 0.45);
+}
+
+html.theme-dark .sc-mine-foot { border-top-color: var(--hairline-soft); }
+html.theme-dark .sc-nick { color: var(--gold-light); }
+html.theme-dark .sc-mine-refresh { text-decoration-color: var(--hairline-strong); }
+
+html.theme-dark .sc-frame {
+  border-color: rgba(212, 181, 129, 0.26);
+  box-shadow: 0 18px 30px -24px rgba(0, 0, 0, 0.9);
+}
+html.theme-dark .sc-frame[data-theme="dark"] { border-color: rgba(212, 181, 129, 0.3); }
+
+html.theme-dark .sc-badge {
+  background: rgba(20, 20, 23, 0.78);
+  border-color: rgba(212, 181, 129, 0.42);
+  color: var(--gold-light);
+}
+html.theme-dark .sc-badge.is-mine {
+  background: rgba(212, 181, 129, 0.14);
+  border-color: rgba(212, 181, 129, 0.55);
+  color: var(--gold-light);
+}
+
+html.theme-dark .sc-empty {
+  background-image: linear-gradient(180deg, #17171A 0%, #141417 78%);
+  border-color: var(--hairline-soft);
+}
+
+html.theme-dark .sc-sheet-foot .sc-like {
+  border-color: var(--hairline-strong);
+}
+html.theme-dark .sc-sheet-foot .sc-like[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: rgba(212, 181, 129, 0.14);
+}

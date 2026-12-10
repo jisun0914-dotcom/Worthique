@@ -5257,8 +5257,11 @@
     if (tab === "showroom" && window.WorthiqueShowroom && window.WorthiqueShowroom.enter) {
       window.WorthiqueShowroom.enter();
     }
-    /* 보석함 탭에 들어올 때마다 황금빛 스파클이 펑 터집니다 */
-    if (tab === "vault" && state.vaultView !== "list") playBoxReveal();
+    /* 보석함 탭에 들어올 때마다 황금빛 스파클이 펑 터집니다 — 구경 중이면 피드만 새로 */
+    if (tab === "vault") {
+      if (sc.pane === "showcase") { renderShowcase(); scLoad(false); }
+      else if (state.vaultView !== "list") playBoxReveal();
+    }
   }
 
   function bindUi() {
@@ -5348,6 +5351,19 @@
       if (openItem) {
         if (jbEditing) return;          /* 편집 중에는 끌기만 — 감정서는 열지 않습니다 */
         openItemDetail(openItem.dataset.openItem);
+        return;
+      }
+
+      /* 보석함 구경 — 좋아요를 먼저, 그 밖을 누르면 카드가 열립니다 */
+      const scLikeBtn = e.target.closest("[data-sc-like]");
+      if (scLikeBtn) {
+        e.stopPropagation();
+        scToggleLike(scLikeBtn.dataset.scLike);
+        return;
+      }
+      const scCard = e.target.closest("[data-sc-open]");
+      if (scCard) {
+        scOpen(scCard.dataset.scOpen);
         return;
       }
 
@@ -5473,6 +5489,31 @@
       state.vaultView = btn.dataset.vaultView === "list" ? "list" : "box";
       renderVault();
     });
+
+    /* 보석함 안의 두 화면 — 내 보석함 | 보석함 구경 */
+    const seg = $("vaultSeg");
+    if (seg) {
+      seg.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-vault-pane]");
+        if (!btn) return;
+        if (jbEditing) finishJbEditing();
+        scSetPane(btn.dataset.vaultPane);
+      });
+    }
+
+    /* 내 보석함 자랑하기 — 켜면 지금 배치를 익명으로 올리고, 끄면 피드에서 내립니다. */
+    const scToggleBtn = $("scToggle");
+    if (scToggleBtn) {
+      scToggleBtn.addEventListener("click", () => {
+        if (sc.busy) return;
+        const on = scToggleBtn.getAttribute("aria-checked") === "true";
+        if (on) scUnpublish(); else scPublish();
+      });
+    }
+    const scRefreshBtn = $("scMineRefresh");
+    if (scRefreshBtn) {
+      scRefreshBtn.addEventListener("click", () => { if (!sc.busy) scPublish(); });
+    }
 
     // 숫자 콤마
     ["fPurchasePrice", "fCurrentPrice", "pPurchasePrice"].forEach((id) => attachCommaFormatter($(id)));
@@ -5639,6 +5680,591 @@
         loadAll().then(renderAll).catch(() => {});
       }
     });
+  }
+
+  /* ======================================================== 보석함 구경 (Showcase)
+     다른 소장가가 '자랑하기'를 켠 보석함을 익명으로 구경하는 피드입니다.
+
+     · 공개되는 것  : 익명 닉네임 · 보석함 배치 모습 · 브랜드 이름 · 좋아요 수
+     · 공개 안 되는 것: 금액 · 구매가 · 상승률 · 이름 · 이메일
+       — 올릴 때 제품의 브랜드와 실크 위 자리, 누끼 사진만 담습니다. 가격 필드는
+         애초에 payload 에 들어가지 않습니다.
+     · 기본은 비공개: 사용자가 '내 보석함 자랑하기'를 켠 경우에만 피드에 올라갑니다.
+     · Supabase jewelry_showcases / showcase_likes 테이블이 아직 없어도 화면이
+       비지 않도록, 워티크 톤의 예시 쇼케이스(예시 배지)로 채웁니다. */
+  const SC_TABLE = "jewelry_showcases";
+  const SC_LIKE_TABLE = "showcase_likes";
+  const SC_BUCKET = "showcase-photos";          /* 공개 버킷 — 자랑하기를 켠 사진만 */
+  const SC_LIKED_KEY = "worthique_showcase_liked_v1";
+  const SC_CACHE_KEY = "worthique_showcase_cache_v1";
+  const SC_NICK_KEY = "worthique_showcase_nick_v1";
+  const SC_MAX_PIECES = 12;                     /* 피드 카드에 올리는 최대 제품 수 */
+
+  const SC_NICK_WORDS = ["샴페인 골드", "블랙 오닉스", "로즈 쿼츠", "펄 화이트", "미드나잇 사파이어",
+    "아이보리 실크", "바닐라 캐시미어", "앰버 브라운", "스노우 마블", "세이지 그레이"];
+
+  /* 예시 보석함의 금빛 라인 아트 — 사진이 아닌 그림이라 개인정보가 섞이지 않습니다. */
+  /* 그림(100x100)이 상자 안에서 작아 보이지 않도록, 그림마다 알맞게 확대합니다. */
+  const SC_ART_SCALE = { ring: 1.5, necklace: 1.18, earring: 1.6, watch: 1.12, bracelet: 1.85, bag: 1.42, pendant: 1.3 };
+
+  const SC_ART = {
+    /* 솔리테어 링 — 밴드 위에 다이아몬드 */
+    ring: '<circle cx="50" cy="66" r="16"/>'
+      + '<path class="gem" d="M50 27.5 58.5 37 50 46.5 41.5 37Z"/>'
+      + '<path d="M41.5 37h17M50 27.5V46.5M44 46 41 54M56 46 59 54"/>',
+    /* 네크리스 — 가는 체인과 페어 드롭 펜던트 */
+    necklace: '<path d="M23 12c1.5 23 13 41 27 41s25.5-18 27-41"/>'
+      + '<circle cx="30" cy="22" r="1.8"/><circle cx="36" cy="35" r="1.8"/>'
+      + '<circle cx="64" cy="35" r="1.8"/><circle cx="70" cy="22" r="1.8"/>'
+      + '<path d="M50 53v6"/>'
+      + '<path class="gem" d="M50 59c5.6 0 9.8 5 9.8 11S55.6 82 50 82s-9.8-6-9.8-12S44.4 59 50 59Z"/>'
+      + '<path d="M50 59v23"/>',
+    /* 이어링 — 두 짝 후프와 드롭 */
+    earring: '<circle cx="34" cy="30" r="9.5"/><path d="M34 39.5v5"/>'
+      + '<path class="gem" d="M34 44.5c3.8 0 6.6 3.2 6.6 7.2S37.8 59 34 59s-6.6-3.3-6.6-7.3 2.8-7.2 6.6-7.2Z"/>'
+      + '<circle cx="66" cy="30" r="9.5"/><path d="M66 39.5v5"/>'
+      + '<path class="gem" d="M66 44.5c3.8 0 6.6 3.2 6.6 7.2S69.8 59 66 59s-6.6-3.3-6.6-7.3 2.8-7.2 6.6-7.2Z"/>',
+    /* 워치 — 케이스·다이얼·크라운 */
+    watch: '<path d="M42.5 31V15.5c0-1.4 1.1-2.5 2.5-2.5h10c1.4 0 2.5 1.1 2.5 2.5V31"/>'
+      + '<path d="M42.5 69v15.5c0 1.4 1.1 2.5 2.5 2.5h10c1.4 0 2.5-1.1 2.5-2.5V69"/>'
+      + '<rect x="36" y="31" width="28" height="38" rx="10"/>'
+      + '<path d="M64 42.5h4.2v7H64"/>'
+      + '<circle cx="50" cy="50" r="10.2"/>'
+      + '<path d="M50 41.6v2.6M50 55.8v2.6M41.6 50h2.6M55.8 50h2.6"/>'
+      + '<path d="M50 50v-6.2M50 50l4.6 2.6"/>',
+    /* 브레이슬릿 — 링크가 이어지는 테니스 브레이슬릿 */
+    bracelet: '<ellipse cx="50" cy="55" rx="23" ry="12.6"/>'
+      + '<circle cx="29.5" cy="48.5" r="3"/><circle cx="36.5" cy="41.8" r="3"/>'
+      + '<circle cx="45" cy="38.5" r="3"/><circle cx="55" cy="38.5" r="3"/>'
+      + '<circle cx="63.5" cy="41.8" r="3"/><circle cx="70.5" cy="48.5" r="3"/>'
+      + '<circle cx="50" cy="66.6" r="2.6"/><path d="M50 63.2v-2.4"/>',
+    /* 백 — 플랩과 클라스프 */
+    bag: '<path d="M27 41h46l-4.4 41H31.4Z"/>'
+      + '<path d="M27 41h46l-2 11H29Z"/>'
+      + '<path d="M38.5 41c0-12.4 5-19 11.5-19s11.5 6.6 11.5 19"/>'
+      + '<rect x="46" y="46.6" width="8" height="6" rx="1.6"/>'
+      + '<path d="M35.5 72h29" stroke-dasharray="2 3.4"/>',
+    /* 펜던트 — 네 잎 클로버 */
+    pendant: '<path d="M50 38V17"/><path d="M45.5 17h9"/>'
+      + '<circle cx="50" cy="45.4" r="5.4"/><circle cx="50" cy="56" r="5.4"/>'
+      + '<circle cx="44.7" cy="50.7" r="5.4"/><circle cx="55.3" cy="50.7" r="5.4"/>'
+      + '<circle cx="50" cy="50.7" r="2.2"/>'
+  };
+
+  /* 예시 쇼케이스 — 실제 데이터가 하나도 없을 때만 보입니다(예시 배지). */
+  const SC_EXAMPLES = [
+    {
+      id: "ex-champagne", example: true, theme: "ivory", nickname: "샴페인 골드 #012",
+      brands: ["샤넬", "까르띠에", "티파니"], item_count: 4,
+      items: [
+        { brand: "샤넬", art: "bag", x: 32, y: 34, w: 38, r: -5, z: 3 },
+        { brand: "까르띠에", art: "necklace", x: 70, y: 32, w: 34, r: 8, z: 2 },
+        { brand: "티파니", art: "ring", x: 28, y: 74, w: 22, r: 9, z: 5 },
+        { brand: "까르띠에", art: "bracelet", x: 68, y: 72, w: 30, r: -8, z: 4 }
+      ]
+    },
+    {
+      id: "ex-midnight", example: true, theme: "dark", nickname: "미드나잇 사파이어 #027",
+      brands: ["롤렉스", "불가리", "반클리프 아펠"], item_count: 3,
+      items: [
+        { brand: "롤렉스", art: "watch", x: 32, y: 38, w: 31, r: -7, z: 3 },
+        { brand: "반클리프 아펠", art: "pendant", x: 71, y: 34, w: 26, r: 8, z: 4 },
+        { brand: "불가리", art: "ring", x: 56, y: 74, w: 21, r: -6, z: 5 }
+      ]
+    },
+    {
+      id: "ex-ivory", example: true, theme: "ivory", nickname: "아이보리 실크 #058",
+      brands: ["에르메스", "루이 비통", "티파니"], item_count: 3,
+      items: [
+        { brand: "에르메스", art: "bag", x: 47, y: 42, w: 42, r: -3, z: 3 },
+        { brand: "티파니", art: "earring", x: 25, y: 29, w: 22, r: -9, z: 4 },
+        { brand: "루이 비통", art: "ring", x: 76, y: 70, w: 21, r: 8, z: 5 }
+      ]
+    },
+    {
+      id: "ex-rose", example: true, theme: "dark", nickname: "로즈 쿼츠 #031",
+      brands: ["까르띠에", "쇼메", "피아제"], item_count: 3,
+      items: [
+        { brand: "까르띠에", art: "necklace", x: 50, y: 28, w: 36, r: 0, z: 3 },
+        { brand: "쇼메", art: "pendant", x: 26, y: 71, w: 25, r: -7, z: 5 },
+        { brand: "피아제", art: "watch", x: 73, y: 68, w: 28, r: 7, z: 4 }
+      ]
+    }
+  ];
+
+  function scReadLiked() {
+    try {
+      const raw = localStorage.getItem(SC_LIKED_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return new Set((Array.isArray(arr) ? arr : []).map(String));
+    } catch (e) { return new Set(); }
+  }
+
+  const sc = {
+    pane: "mine",
+    loaded: false,
+    loading: false,
+    busy: false,
+    rows: [],
+    mine: null,
+    nick: "",
+    pending: new Set(),
+    liked: scReadLiked()
+  };
+
+  function scNum(v, d) {
+    const n = Number(v);
+    return isFinite(n) ? n : d;
+  }
+
+  function scRound(v, digits) {
+    const p = Math.pow(10, digits || 0);
+    return Math.round(scNum(v, 0) * p) / p;
+  }
+
+  function scHash(str) {
+    let h = 2166136261;
+    const s = String(str || "");
+    for (let i = 0; i < s.length; i += 1) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return Math.abs(h);
+  }
+
+  /* 익명 닉네임 — 계정마다 한 번 정해지면 늘 같은 이름으로 남습니다. */
+  function scNickname() {
+    if (sc.nick) return sc.nick;
+    let nick = "";
+    try { nick = localStorage.getItem(SC_NICK_KEY) || ""; } catch (e) { nick = ""; }
+    if (!nick) {
+      const meta = (state.user && state.user.user_metadata) || {};
+      nick = String(meta.showcase_nickname || "");
+    }
+    if (!nick) {
+      const h = scHash(state.user ? state.user.id : String(Date.now()));
+      nick = `${SC_NICK_WORDS[h % SC_NICK_WORDS.length]} #${100 + (h % 900)}`;
+    }
+    sc.nick = nick;
+    try { localStorage.setItem(SC_NICK_KEY, nick); } catch (e) { /* 저장 못 해도 이번엔 보임 */ }
+    return nick;
+  }
+
+  function scMissing(err) {
+    const code = String((err && err.code) || "");
+    const msg = String((err && (err.message || err.error_description)) || err || "");
+    return code === "42P01" || code === "404" || /does not exist|not found|relation .* does not/i.test(msg);
+  }
+
+  function scBrandLine(row) {
+    const list = (row.brands || []).filter(Boolean);
+    if (!list.length) {
+      const seen = [];
+      (row.items || []).forEach((p) => { if (p.brand && seen.indexOf(p.brand) < 0) seen.push(p.brand); });
+      list.push.apply(list, seen);
+    }
+    const head = list.slice(0, 3).join(" · ");
+    return list.length > 3 ? `${head} 외 ${list.length - 3}` : head;
+  }
+
+  /* 실크 미니 보석함 — 제품마다 실크 위 자리(--x·--y)와 폭(--w)만 그대로 옮깁니다.
+     사진이 없으면 브랜드 이니셜 메달, 예시는 금빛 라인 아트로 그립니다. */
+  function scPiecesHtml(items) {
+    const list = Array.isArray(items) ? items.slice(0, 16) : [];
+    return list.map((p) => {
+      const x = scNum(p.x, 50), y = scNum(p.y, 50), w = scNum(p.w, 20);
+      const r = scNum(p.r, 0), z = scNum(p.z, 1);
+      const style = `--x:${x.toFixed(2)}%;--y:${y.toFixed(2)}%;--w:${w.toFixed(2)}%;--rot:${r.toFixed(1)}deg;--z:${Math.round(z)};`;
+      if (p.art) {
+        const k = SC_ART_SCALE[p.art] || 1;
+        const art = `<g transform="translate(50 50) scale(${k}) translate(-50 -50)">${SC_ART[p.art] || SC_ART.ring}</g>`;
+        return `<span class="jb-piece sc-art-piece" style="${style}" aria-hidden="true"><svg class="sc-art" viewBox="0 0 100 100" aria-hidden="true">${art}</svg></span>`;
+      }
+      if (p.photo) {
+        /* 사진을 못 불러오면(공개 버킷이 아직 없거나 지워졌으면) 브랜드 이니셜 메달로 조용히 대체 */
+        return `<span class="jb-piece is-photo is-cut" style="${style}"><span class="jb-medal sc-fb" aria-hidden="true"><span class="jb-medal-mono">${esc(brandMonogram(p.brand))}</span></span><img src="${esc(p.photo)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('is-fb')" /></span>`;
+      }
+      return `<span class="jb-piece is-medal" style="${style}" aria-hidden="true"><span class="jb-medal"><span class="jb-medal-mono">${esc(brandMonogram(p.brand))}</span></span></span>`;
+    }).join("");
+  }
+
+  function scHeartSvg() {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.1c-1.4-.9-7.7-4.7-7.7-9.4a4.15 4.15 0 0 1 7.7-2.2 4.15 4.15 0 0 1 7.7 2.2c0 4.7-6.3 8.5-7.7 9.4z"/></svg>';
+  }
+
+  function scCardHtml(row) {
+    const mine = !row.example && row.user_id && state.user && row.user_id === state.user.id;
+    const liked = sc.liked.has(String(row.id));
+    const count = row.example ? "" : String(scNum(row.like_count, 0));
+    const likeBtn = row.example
+      ? `<span class="sc-like is-static" aria-hidden="true">${scHeartSvg()}</span>`
+      : `<button type="button" class="sc-like" data-sc-like="${esc(row.id)}" aria-pressed="${liked ? "true" : "false"}" aria-label="좋아요">
+           ${scHeartSvg()}<span class="sc-like-n num">${count}</span>
+         </button>`;
+    const badge = row.example
+      ? '<span class="sc-badge">예시</span>'
+      : (mine ? '<span class="sc-badge is-mine">내 보석함</span>' : "");
+    return `<div class="sc-card" data-sc-open="${esc(row.id)}" role="button" tabindex="0" aria-label="${esc(row.nickname || "익명")}의 보석함">
+      <div class="sc-frame" data-theme="${row.theme === "dark" ? "dark" : "ivory"}">
+        <div class="sc-silk" aria-hidden="true"></div>
+        <div class="sc-scene">${scPiecesHtml(row.items)}</div>
+        ${badge}
+      </div>
+      <div class="sc-meta">
+        <span class="sc-card-nick">${esc(row.nickname || "익명의 소장가")}</span>
+        ${likeBtn}
+      </div>
+      <div class="sc-brands">${esc(scBrandLine(row))}</div>
+    </div>`;
+  }
+
+  function scEmptyHtml() {
+    return `<div class="sc-empty">
+      <div class="sc-empty-title">아직 구경할 보석함이 없어요</div>
+      <div class="sc-empty-desc">내 보석함을 자랑하면 이 자리에 첫 번째로 올라갑니다.</div>
+    </div>`;
+  }
+
+  function scRowById(id) {
+    const key = String(id);
+    return sc.rows.filter((r) => String(r.id) === key)[0] || SC_EXAMPLES.filter((r) => String(r.id) === key)[0] || null;
+  }
+
+  function scSyncMine() {
+    const on = !!(sc.mine && sc.mine.is_public);
+    const sw = $("scToggle");
+    if (sw) {
+      sw.setAttribute("aria-checked", on ? "true" : "false");
+      sw.disabled = sc.busy;
+    }
+    const foot = $("scMineFoot");
+    if (foot) foot.hidden = !on;
+    const nick = $("scMineNick");
+    if (nick) nick.textContent = scNickname();
+  }
+
+  function renderShowcase() {
+    const grid = $("showcaseFeed");
+    if (!grid) return;
+    scSyncMine();
+    const note = $("scNote");
+    if (!sc.loaded) {
+      if (note) note.hidden = true;
+      grid.innerHTML = '<div class="sc-loading">보석함을 불러오는 중…</div>';
+      return;
+    }
+    const useExamples = sc.rows.length === 0;
+    if (note) {
+      note.hidden = !useExamples;
+      note.textContent = useExamples ? "아직 공개된 보석함이 없어, 워티크 톤의 예시로 채워 두었어요." : "";
+    }
+    const list = useExamples ? SC_EXAMPLES : sc.rows;
+    grid.innerHTML = list.length ? list.map(scCardHtml).join("") : scEmptyHtml();
+  }
+
+  function scCacheSave() {
+    try {
+      localStorage.setItem(SC_CACHE_KEY, JSON.stringify({
+        at: Date.now(),
+        mine: sc.mine,
+        rows: sc.rows.map((r) => ({
+          id: r.id, user_id: r.user_id, nickname: r.nickname, theme: r.theme,
+          items: r.items, brands: r.brands, item_count: r.item_count,
+          like_count: scNum(r.like_count, 0), updated_at: r.updated_at
+        }))
+      }));
+    } catch (e) { /* 저장 공간이 없어도 괜찮습니다 */ }
+  }
+
+  function scCacheLoad() {
+    try {
+      const raw = localStorage.getItem(SC_CACHE_KEY);
+      const o = raw ? JSON.parse(raw) : null;
+      if (!o) return false;
+      if (o.mine) sc.mine = o.mine;
+      if (Array.isArray(o.rows) && o.rows.length) { sc.rows = o.rows; return true; }
+    } catch (e) { /* 무시 */ }
+    return false;
+  }
+
+  /* 피드 불러오기 — 실패하면 마지막으로 본 사본 → 예시 순서로 대체합니다. */
+  async function scLoad(force) {
+    if (!sb || !state.user) { sc.loaded = true; renderShowcase(); return; }
+    if (sc.loading) return;
+    if (sc.loaded && !force) return;
+    sc.loading = true;
+    if (!sc.loaded) renderShowcase();
+    try {
+      const mineRes = await sb.from(SC_TABLE)
+        .select("id,user_id,nickname,theme,items,brands,item_count,is_public,updated_at")
+        .eq("user_id", state.user.id)
+        .maybeSingle();
+      if (mineRes && !mineRes.error) sc.mine = mineRes.data || null;
+
+      const feedRes = await sb.from(SC_TABLE)
+        .select("id,user_id,nickname,theme,items,brands,item_count,updated_at")
+        .eq("is_public", true)
+        .order("updated_at", { ascending: false })
+        .limit(30);
+      if (feedRes && feedRes.error) throw feedRes.error;
+
+      const rows = (feedRes && feedRes.data) || [];
+      const counts = {};
+      if (rows.length) {
+        const ids = rows.map((r) => r.id);
+        const likeRes = await sb.from(SC_LIKE_TABLE).select("showcase_id,user_id").in("showcase_id", ids).limit(2000);
+        if (likeRes && !likeRes.error) {
+          (likeRes.data || []).forEach((l) => {
+            counts[l.showcase_id] = (counts[l.showcase_id] || 0) + 1;
+            if (state.user && l.user_id === state.user.id) sc.liked.add(String(l.showcase_id));
+          });
+        }
+      }
+      sc.rows = rows.map((r) => Object.assign({}, r, { like_count: counts[r.id] || 0, example: false }));
+      scCacheSave();
+      /* 내 보석함이 피드에 있으면 스위치도 켜진 상태로 */
+      if (!sc.mine) {
+        const own = sc.rows.filter((r) => r.user_id === state.user.id)[0];
+        if (own) sc.mine = Object.assign({}, own, { is_public: true });
+      }
+    } catch (e) {
+      console.warn("showcase load failed", e);
+      scCacheLoad();
+    } finally {
+      sc.loading = false;
+      sc.loaded = true;
+      renderShowcase();
+    }
+  }
+
+  /* 실크 위 제품 사진을 공개 버킷으로 한 장씩 복사합니다.
+     (내 사진은 비공개 버킷에 있어 남이 읽을 수 없으므로, 자랑하기를 켠 것만 공개본을 만듭니다.)
+     실패해도 자랑하기 자체는 진행 — 그 제품은 브랜드 이니셜 메달로 보입니다. */
+  async function scUploadPiece(it, cut) {
+    if (!sb || !state.user) return "";
+    const src = (cut && cut.src) || photoUrl(it.photo_path);
+    if (!src) return "";
+    try {
+      const res = await fetch(src);
+      if (!res || !res.ok) return "";
+      const blob = await res.blob();
+      if (!blob || !blob.size) return "";
+      const type = blob.type && blob.type.indexOf("image/") === 0 ? blob.type : "image/png";
+      const ext = type === "image/jpeg" ? "jpg" : type === "image/webp" ? "webp" : "png";
+      const path = `${state.user.id}/showcase/${it.id}.${ext}`;
+      const up = await sb.storage.from(SC_BUCKET).upload(path, blob, { upsert: true, contentType: type, cacheControl: "3600" });
+      if (up && up.error) {
+        console.warn("showcase photo upload failed", up.error);
+        return "";
+      }
+      const pub = sb.storage.from(SC_BUCKET).getPublicUrl(path);
+      return (pub && pub.data && pub.data.publicUrl) || "";
+    } catch (e) {
+      console.warn("showcase photo failed", e);
+      return "";
+    }
+  }
+
+  /* 내 보석함 올리기 — 지금 실크 위 배치 그대로, 익명 닉네임으로. */
+  async function scPublish() {
+    if (!sb || !state.user) { showToast("로그인하면 내 보석함을 자랑할 수 있어요."); return false; }
+    if (sc.busy) return false;
+    const list = photoOnly(state.items);
+    if (!list.length) {
+      showToast("사진이 있는 소장품을 먼저 보석함에 담아 주세요.");
+      return false;
+    }
+    sc.busy = true;
+    scSyncMine();
+    try {
+      const built = sceneLayout(list);
+      const pieces = built.pieces.map(withPlacement).slice(0, SC_MAX_PIECES);
+      /* 금액·구매가·상승률·이름은 담지 않습니다 — 브랜드와 자리, 사진뿐. */
+      const out = pieces.map((p) => ({
+        brand: p.it.brand || "",
+        photo: "",
+        x: scRound(p.x, 2),
+        y: scRound(p.y, 2),
+        w: scRound(p.w, 2),
+        r: scRound(p.rot, 1),
+        z: Math.round(scNum(p.z, 1))
+      }));
+      for (let i = 0; i < pieces.length; i += 3) {
+        const chunk = pieces.slice(i, i + 3);
+        const urls = await Promise.all(chunk.map((p) => scUploadPiece(p.it, cutInfoFor(p.it))));
+        chunk.forEach((p, j) => { out[i + j].photo = urls[j] || ""; });
+      }
+      const brands = [];
+      pieces.forEach((p) => {
+        const b = String(p.it.brand || "").trim();
+        if (b && brands.indexOf(b) < 0) brands.push(b);
+      });
+      const row = {
+        user_id: state.user.id,
+        nickname: scNickname(),
+        theme: getTheme() === "dark" ? "dark" : "ivory",
+        items: out,
+        brands: brands.slice(0, 8),
+        item_count: out.length,
+        is_public: true,
+        updated_at: new Date().toISOString()
+      };
+      const res = await sb.from(SC_TABLE).upsert(row, { onConflict: "user_id" }).select("id,user_id,nickname,theme,items,brands,item_count,is_public,updated_at").maybeSingle();
+      if (res && res.error) {
+        console.warn("showcase publish failed", res.error);
+        showToast(scMissing(res.error)
+          ? "자랑하기는 Supabase 준비(SQL 실행) 후에 켜져요."
+          : "지금은 올리지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+        return false;
+      }
+      sc.mine = Object.assign({}, row, (res && res.data) || {});
+      sc.loaded = true;
+      sc.rows = [Object.assign({ like_count: 0, example: false }, sc.mine)]
+        .concat(sc.rows.filter((r) => String(r.id) !== String(sc.mine.id) && r.user_id !== state.user.id));
+      scCacheSave();
+      showToast("내 보석함을 익명으로 올렸어요. 금액은 보이지 않아요.");
+      renderShowcase();
+      return true;
+    } catch (e) {
+      console.warn("showcase publish failed", e);
+      showToast("지금은 올리지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+      return false;
+    } finally {
+      sc.busy = false;
+      scSyncMine();
+    }
+  }
+
+  /* 내 보석함 내리기 — 피드에서 조용히 사라집니다(좋아요 기록은 남겨 둡니다). */
+  async function scUnpublish() {
+    if (!sb || !state.user) return false;
+    if (sc.busy) return false;
+    sc.busy = true;
+    scSyncMine();
+    try {
+      const res = await sb.from(SC_TABLE).update({ is_public: false, updated_at: new Date().toISOString() }).eq("user_id", state.user.id);
+      if (res && res.error) {
+        console.warn("showcase unpublish failed", res.error);
+        showToast(scMissing(res.error)
+          ? "자랑하기는 Supabase 준비(SQL 실행) 후에 켜져요."
+          : "지금은 내리지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+        return false;
+      }
+      sc.mine = Object.assign({}, sc.mine || {}, { is_public: false });
+      sc.rows = sc.rows.filter((r) => !(state.user && r.user_id === state.user.id));
+      scCacheSave();
+      showToast("내 보석함을 피드에서 내렸어요.");
+      renderShowcase();
+      return true;
+    } catch (e) {
+      console.warn("showcase unpublish failed", e);
+      showToast("지금은 내리지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+      return false;
+    } finally {
+      sc.busy = false;
+      scSyncMine();
+    }
+  }
+
+  function scPaintLike(id) {
+    const row = scRowById(id);
+    if (!row) return;
+    const liked = sc.liked.has(String(row.id));
+    document.querySelectorAll(`[data-sc-like="${String(row.id)}"]`).forEach((btn) => {
+      btn.setAttribute("aria-pressed", liked ? "true" : "false");
+      const n = btn.querySelector(".sc-like-n");
+      if (n) n.textContent = String(scNum(row.like_count, 0));
+    });
+  }
+
+  /* 좋아요 — 화면에 먼저 반영하고, 서버가 거절하면 되돌립니다. */
+  async function scToggleLike(id) {
+    const row = scRowById(id);
+    if (!row || row.example) { showToast("예시 보석함이에요. 좋아요는 실제 보석함에 남길 수 있어요."); return; }
+    if (!sb || !state.user) { showToast("로그인하면 좋아요를 남길 수 있어요."); return; }
+    if (sc.pending.has(String(id))) return;
+    sc.pending.add(String(id));
+    const key = String(id);
+    const on = !sc.liked.has(key);
+    const before = scNum(row.like_count, 0);
+    if (on) sc.liked.add(key); else sc.liked.delete(key);
+    row.like_count = Math.max(0, before + (on ? 1 : -1));
+    scPaintLike(key);
+    try {
+      let res;
+      if (on) {
+        res = await sb.from(SC_LIKE_TABLE).insert({ showcase_id: id, user_id: state.user.id });
+      } else {
+        res = await sb.from(SC_LIKE_TABLE).delete().eq("showcase_id", id).eq("user_id", state.user.id);
+      }
+      if (res && res.error) throw res.error;
+      try { localStorage.setItem(SC_LIKED_KEY, JSON.stringify(Array.from(sc.liked))); } catch (e) { /* 무시 */ }
+      scCacheSave();
+    } catch (e) {
+      console.warn("showcase like failed", e);
+      if (on) sc.liked.delete(key); else sc.liked.add(key);
+      row.like_count = before;
+      scPaintLike(key);
+      showToast(scMissing(e) ? "좋아요는 Supabase 준비(SQL 실행) 후에 저장돼요." : "좋아요를 저장하지 못했어요.");
+    } finally {
+      sc.pending.delete(key);
+    }
+  }
+
+  function scLikeButtonHtml(row) {
+    if (row.example) return `<span class="sc-like is-static" aria-hidden="true">${scHeartSvg()}</span>`;
+    const liked = sc.liked.has(String(row.id));
+    return `<button type="button" class="sc-like" data-sc-like="${esc(row.id)}" aria-pressed="${liked ? "true" : "false"}" aria-label="좋아요">
+      ${scHeartSvg()}<span class="sc-like-n num">${scNum(row.like_count, 0)}</span>
+    </button>`;
+  }
+
+  /* 카드를 누르면 조금 더 크게 — 금액·실명 없이 익명으로 공유된 보석함임을 함께 알립니다. */
+  function scOpen(id) {
+    const row = scRowById(id);
+    if (!row) return;
+    const body = $("showcaseModalBody");
+    if (!body) return;
+    const mine = !row.example && row.user_id && state.user && row.user_id === state.user.id;
+    body.innerHTML = `
+      <div class="modal-head">
+        <div style="min-width:0;">
+          <div class="sc-sheet-nick">${esc(row.nickname || "익명의 소장가")}${mine ? ' <span class="sc-sheet-sub">· 내 보석함</span>' : ""}${row.example ? ' <span class="sc-sheet-sub">· 예시</span>' : ""}</div>
+          <div class="sc-sheet-sub">${esc(scBrandLine(row)) || "브랜드 비공개"} · ${scNum(row.item_count, (row.items || []).length)}점</div>
+        </div>
+        <button class="modal-close" data-close="showcaseModal" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div class="sc-frame sc-frame-lg" data-theme="${row.theme === "dark" ? "dark" : "ivory"}">
+        <div class="sc-silk" aria-hidden="true"></div>
+        <div class="sc-scene">${scPiecesHtml(row.items)}</div>
+      </div>
+      <div class="sc-sheet-foot">
+        <p class="sc-sheet-note">익명으로 공유된 보석함이에요. 금액과 실명은 공개되지 않습니다.</p>
+        ${scLikeButtonHtml(row)}
+      </div>`;
+    openModal("showcaseModal");
+  }
+
+  function scSetPane(pane) {
+    const next = pane === "showcase" ? "showcase" : "mine";
+    sc.pane = next;
+    const mine = $("vaultMinePane");
+    const show = $("vaultShowcasePane");
+    if (mine) mine.hidden = next !== "mine";
+    if (show) show.hidden = next !== "showcase";
+    document.querySelectorAll("#vaultSeg .vault-seg-btn").forEach((b) => {
+      const on = b.dataset.vaultPane === next;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    if (next === "mine") {
+      /* 내 보석함으로 돌아오면 실크 화보를 다시 한 번 펼칩니다. */
+      relayoutScene();
+      playBoxReveal();
+    } else {
+      renderShowcase();
+      scLoad(false);
+    }
   }
 
   /* ------------------------------------------------------------------ 시작 */
