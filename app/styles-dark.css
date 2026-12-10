@@ -1470,6 +1470,31 @@ html.theme-dark .sc-mine-foot { border-top-color: var(--hairline-soft); }
 html.theme-dark .sc-nick { color: var(--gold-light); }
 html.theme-dark .sc-mine-refresh { text-decoration-color: var(--hairline-strong); }
 
+/* 닉네임 바꾸기 — 다크에서는 연필을 샴페인 골드로, 입력칸은 앱의 다크 폼과 같은 톤 */
+html.theme-dark .sc-nick-edit { color: var(--gold-light); }
+html.theme-dark .sc-nick-edit:hover,
+html.theme-dark .sc-nick-edit:focus-visible { background: rgba(212, 181, 129, 0.12); }
+html.theme-dark .sc-nick-input {
+  background: #0E0E11;
+  border-color: rgba(245, 240, 232, 0.13);
+  color: var(--text);
+}
+html.theme-dark .sc-nick-input::placeholder { color: #A8A095; }
+html.theme-dark .sc-nick-input:focus {
+  border-color: rgba(212, 181, 129, 0.55);
+  box-shadow: 0 0 0 3px rgba(212, 181, 129, 0.09);
+}
+html.theme-dark .sc-nick-save {
+  background: rgba(212, 181, 129, 0.12);
+  border-color: rgba(212, 181, 129, 0.5);
+  color: var(--gold-light);
+}
+html.theme-dark .sc-nick-cancel {
+  border-color: var(--hairline-strong);
+  color: var(--text-muted);
+}
+html.theme-dark .sc-nick-err { color: var(--up); }
+
 html.theme-dark .sc-frame {
   border-color: rgba(212, 181, 129, 0.26);
   box-shadow: 0 18px 30px -24px rgba(0, 0, 0, 0.9);

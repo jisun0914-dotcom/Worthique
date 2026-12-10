@@ -5511,6 +5511,29 @@
       scRefreshBtn.addEventListener("click", () => { if (!sc.busy) scPublish(); });
     }
 
+    /* 익명 닉네임 바꾸기 — 연필을 누르면 그 자리에서 입력칸, 저장하면 기기·계정·피드에 함께 */
+    const scNickEditBtn = $("scNickEdit");
+    if (scNickEditBtn) scNickEditBtn.addEventListener("click", scNickOpenEdit);
+    const scNickCancelBtn = $("scNickCancel");
+    if (scNickCancelBtn) scNickCancelBtn.addEventListener("click", scNickCloseEdit);
+    const scNickFormEl = $("scNickForm");
+    if (scNickFormEl) {
+      scNickFormEl.addEventListener("submit", (e) => { e.preventDefault(); scNickCommit(); });
+      scNickFormEl.addEventListener("click", (e) => e.stopPropagation());
+    }
+    const scNickInputEl = $("scNickInput");
+    if (scNickInputEl) {
+      scNickInputEl.addEventListener("input", () => { if (!$("scNickErr").hidden) scNickError(""); });
+      scNickInputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" || e.key === "Esc") { e.preventDefault(); scNickCloseEdit(); return; }
+        if (e.key !== "Enter") return;
+        /* 한글을 조합하는 중의 Enter 는 글자를 확정하는 키입니다. */
+        if (e.isComposing || e.keyCode === 229) return;
+        e.preventDefault();
+        scNickCommit();
+      });
+    }
+
     // 숫자 콤마
     ["fPurchasePrice", "fCurrentPrice", "pPurchasePrice"].forEach((id) => attachCommaFormatter($(id)));
 
@@ -5695,6 +5718,8 @@
   const SC_CACHE_KEY = "worthique_showcase_cache_v1";
   const SC_NICK_KEY = "worthique_showcase_nick_v1";
   const SC_MAX_PIECES = 12;                     /* 피드 카드에 올리는 최대 제품 수 */
+  const SC_NICK_MIN = 2;                        /* 익명 닉네임 — 직접 바꿀 때의 글자 수 */
+  const SC_NICK_MAX = 18;
 
   const SC_NICK_WORDS = ["샴페인 골드", "블랙 오닉스", "로즈 쿼츠", "펄 화이트", "미드나잇 사파이어",
     "아이보리 실크", "바닐라 캐시미어", "앰버 브라운", "스노우 마블", "세이지 그레이"];
@@ -5828,22 +5853,146 @@
     return Math.abs(h);
   }
 
-  /* 익명 닉네임 — 계정마다 한 번 정해지면 늘 같은 이름으로 남습니다. */
+  /* 익명 닉네임 — 계정마다 한 번 정해지면 늘 같은 이름으로 남습니다.
+     사용자가 직접 바꾼 이름은 계정 메타데이터(showcase_nickname)에 남겨 두므로
+     다른 기기에서도 같은 이름으로 보입니다. 메타데이터 → 이 기기(localStorage)
+     → 계정 번호로 만든 이름 순서로 읽습니다. */
   function scNickname() {
     if (sc.nick) return sc.nick;
-    let nick = "";
-    try { nick = localStorage.getItem(SC_NICK_KEY) || ""; } catch (e) { nick = ""; }
+    const meta = (state.user && state.user.user_metadata) || {};
+    let nick = scNickClean(meta.showcase_nickname);
     if (!nick) {
-      const meta = (state.user && state.user.user_metadata) || {};
-      nick = String(meta.showcase_nickname || "");
+      try { nick = scNickClean(localStorage.getItem(SC_NICK_KEY)); } catch (e) { nick = ""; }
     }
     if (!nick) {
-      const h = scHash(state.user ? state.user.id : String(Date.now()));
+      /* 로그인 전에는 이름을 만들지 않습니다 — 계정 번호가 있어야 늘 같은 이름이 됩니다. */
+      if (!state.user) return "익명의 소장가";
+      const h = scHash(state.user.id);
       nick = `${SC_NICK_WORDS[h % SC_NICK_WORDS.length]} #${100 + (h % 900)}`;
     }
     sc.nick = nick;
     try { localStorage.setItem(SC_NICK_KEY, nick); } catch (e) { /* 저장 못 해도 이번엔 보임 */ }
     return nick;
+  }
+
+  /* 닉네임 입력값 정리 — 앞뒤 공백과 눈에 보이지 않는 문자를 지우고,
+     사이의 여러 공백은 한 칸으로 줄입니다. */
+  function scNickClean(raw) {
+    return String(raw == null ? "" : raw)
+      .replace(/[\u200B-\u200D\uFEFF]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  /* 글자 수 — 이모지도 한 글자로 셉니다. */
+  function scNickLen(s) {
+    return Array.from(String(s || "")).length;
+  }
+
+  function scNickError(msg) {
+    const el = $("scNickErr");
+    const form = $("scNickForm");
+    if (el) { el.textContent = msg || ""; el.hidden = !msg; }
+    if (form) form.classList.toggle("has-error", !!msg);
+  }
+
+  /* 닉네임을 화면에 다시 칠합니다 — 내 카드의 이름과, 피드에 올라간 내 카드. */
+  function scPaintNick() {
+    const nick = scNickname();
+    const el = $("scMineNick");
+    if (el) el.textContent = nick;
+    const id = sc.mine && sc.mine.id ? String(sc.mine.id) : "";
+    if (id) {
+      document.querySelectorAll(`.sc-card[data-sc-open="${scCssEsc(id)}"] .sc-card-nick`)
+        .forEach((n) => { n.textContent = nick; });
+    }
+  }
+
+  /* 따옴표가 든 값도 안전하게 선택자에 넣습니다. */
+  function scCssEsc(v) {
+    return String(v).replace(/["\\]/g, "\\$&");
+  }
+
+  function scNickOpenEdit() {
+    const foot = $("scMineFoot");
+    const form = $("scNickForm");
+    const inp = $("scNickInput");
+    if (!foot || !form || !inp) return;
+    foot.classList.add("is-editing");
+    form.hidden = false;
+    inp.value = scNickname();
+    scNickError("");
+    const save = $("scNickSave");
+    if (save) { save.disabled = false; save.textContent = "저장"; }
+    try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); }
+    try { inp.setSelectionRange(0, inp.value.length); } catch (e) { /* 선택하지 못해도 괜찮습니다 */ }
+  }
+
+  function scNickCloseEdit() {
+    const foot = $("scMineFoot");
+    const form = $("scNickForm");
+    if (foot) foot.classList.remove("is-editing");
+    if (form) form.hidden = true;
+    scNickError("");
+  }
+
+  /* 닉네임 저장 — ① 이 기기 ② 계정 메타데이터 ③ 공개 중인 보석함 행 순서로 남깁니다.
+     공개 피드의 카드는 새 이름으로 바로 바뀌고, 순서가 흔들리지 않도록
+     updated_at 은 건드리지 않습니다(닉네임을 바꿨다고 피드 맨 위로 올라가지 않게). */
+  async function scNickCommit() {
+    const inp = $("scNickInput");
+    if (!inp) return;
+    const next = scNickClean(inp.value);
+    const len = scNickLen(next);
+    if (!next) { scNickError("닉네임을 입력해 주세요."); inp.focus(); return; }
+    if (len < SC_NICK_MIN) { scNickError("두 글자 이상 입력해 주세요."); inp.focus(); return; }
+    if (len > SC_NICK_MAX) { scNickError("열여덟 자까지 쓸 수 있어요."); inp.focus(); return; }
+    if (next === scNickname()) { scNickCloseEdit(); return; }
+    if (sc.busy) return;
+    sc.busy = true;
+    const saveBtn = $("scNickSave");
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = "저장 중"; }
+
+    /* ① 이 기기 — 서버가 잠시 안 되더라도 지금 화면에는 바로 반영 */
+    sc.nick = next;
+    try { localStorage.setItem(SC_NICK_KEY, next); } catch (e) { /* 저장 못 해도 이번엔 보임 */ }
+    if (sc.mine) sc.mine.nickname = next;
+    if (state.user) {
+      sc.rows.forEach((r) => { if (r.user_id === state.user.id) r.nickname = next; });
+    }
+    scPaintNick();
+
+    let savedToAccount = false;
+    let feedOk = true;
+    try {
+      /* ② 계정 — 다른 기기에서도 같은 이름으로 */
+      if (sb && state.user) {
+        const res = await sb.auth.updateUser({ data: { showcase_nickname: next } });
+        if (res && res.error) console.warn("showcase nickname metadata failed", res.error);
+        else savedToAccount = true;
+      }
+      /* ③ 공개 중인 보석함 — 피드 카드에 새 이름이 바로 보이도록 */
+      if (sb && state.user && sc.mine && sc.mine.is_public) {
+        const res = await sb.from(SC_TABLE).update({ nickname: next }).eq("user_id", state.user.id);
+        if (res && res.error) { console.warn("showcase nickname update failed", res.error); feedOk = false; }
+        else if (res && res.data) {
+          sc.rows.forEach((r) => { if (state.user && r.user_id === state.user.id) r.nickname = next; });
+        }
+      }
+    } catch (e) {
+      console.warn("showcase nickname save failed", e);
+      feedOk = false;
+    } finally {
+      sc.busy = false;
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = "저장"; }
+    }
+
+    scCacheSave();
+    scPaintNick();
+    scNickCloseEdit();
+    if (!feedOk) showToast("이 기기에는 새 닉네임을 담았어요. 피드는 다시 올릴 때 바뀝니다.");
+    else if (!savedToAccount && state.user) showToast("새 닉네임을 담았어요. 다른 기기에는 연결되면 반영됩니다.");
+    else showToast("익명 닉네임을 바꿨어요.");
   }
 
   function scMissing(err) {
@@ -5941,6 +6090,7 @@
     }
     const foot = $("scMineFoot");
     if (foot) foot.hidden = !on;
+    if (!on) scNickCloseEdit();      /* 내리면 입력칸도 함께 집어 둡니다 */
     const nick = $("scMineNick");
     if (nick) nick.textContent = scNickname();
   }
@@ -6449,6 +6599,8 @@
     const next = pane === "showcase" ? "showcase" : "mine";
     const changed = next !== sc.pane;
     sc.pane = next;
+    /* 구경 화면을 벗어나면 닉네임 입력은 조용히 집어 둡니다. */
+    if (next !== "showcase") scNickCloseEdit();
     /* transition 이 살아 있는 상태에서 위치만 바꾸면 그대로 미끄러집니다. */
     vpSetTrack(vpPageIndex(), 0);
     const mine = $("vaultMinePane");
