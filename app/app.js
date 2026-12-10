@@ -5856,6 +5856,12 @@
     return code === "42P01" || code === "404" || /does not exist|not found|relation .* does not/i.test(msg);
   }
 
+  /* 보석함 카드의 세로 비율 — 올릴 때의 실크 화보 비율(box_ar)을 그대로 따릅니다.
+     (모르는 값이면 기본 1.16 — 한 사람 보석함이 세로로 길어도 카드가 과하게 커지지 않게 한도를 둡니다.) */
+  function scBoxAr(row) {
+    return Math.min(1.62, Math.max(0.95, scNum(row && row.box_ar, 1.16))).toFixed(3);
+  }
+
   function scBrandLine(row) {
     const list = (row.brands || []).filter(Boolean);
     if (!list.length) {
@@ -5905,7 +5911,7 @@
       ? '<span class="sc-badge">예시</span>'
       : (mine ? '<span class="sc-badge is-mine">내 보석함</span>' : "");
     return `<div class="sc-card" data-sc-open="${esc(row.id)}" role="button" tabindex="0" aria-label="${esc(row.nickname || "익명")}의 보석함">
-      <div class="sc-frame" data-theme="${row.theme === "dark" ? "dark" : "ivory"}">
+      <div class="sc-frame" data-theme="${row.theme === "dark" ? "dark" : "ivory"}" style="aspect-ratio:1 / ${scBoxAr(row)}">
         <div class="sc-silk" aria-hidden="true"></div>
         <div class="sc-scene">${scPiecesHtml(row.items)}</div>
         ${badge}
@@ -5969,7 +5975,7 @@
         mine: sc.mine,
         rows: sc.rows.map((r) => ({
           id: r.id, user_id: r.user_id, nickname: r.nickname, theme: r.theme,
-          items: r.items, brands: r.brands, item_count: r.item_count,
+          items: r.items, brands: r.brands, item_count: r.item_count, box_ar: r.box_ar,
           like_count: scNum(r.like_count, 0), updated_at: r.updated_at
         }))
       }));
@@ -5996,13 +6002,13 @@
     if (!sc.loaded) renderShowcase();
     try {
       const mineRes = await sb.from(SC_TABLE)
-        .select("id,user_id,nickname,theme,items,brands,item_count,is_public,updated_at")
+        .select("*")
         .eq("user_id", state.user.id)
         .maybeSingle();
       if (mineRes && !mineRes.error) sc.mine = mineRes.data || null;
 
       const feedRes = await sb.from(SC_TABLE)
-        .select("id,user_id,nickname,theme,items,brands,item_count,updated_at")
+        .select("*")
         .eq("is_public", true)
         .order("updated_at", { ascending: false })
         .limit(30);
@@ -6103,13 +6109,14 @@
         user_id: state.user.id,
         nickname: scNickname(),
         theme: getTheme() === "dark" ? "dark" : "ivory",
+        box_ar: scRound(Math.min(1.7, Math.max(0.95, (built.height || 116) / 100)), 3),
         items: out,
         brands: brands.slice(0, 8),
         item_count: out.length,
         is_public: true,
         updated_at: new Date().toISOString()
       };
-      const res = await sb.from(SC_TABLE).upsert(row, { onConflict: "user_id" }).select("id,user_id,nickname,theme,items,brands,item_count,is_public,updated_at").maybeSingle();
+      const res = await sb.from(SC_TABLE).upsert(row, { onConflict: "user_id" }).select("*").maybeSingle();
       if (res && res.error) {
         console.warn("showcase publish failed", res.error);
         showToast(scMissing(res.error)
@@ -6150,6 +6157,16 @@
           : "지금은 내리지 못했어요. 잠시 뒤 다시 시도해 주세요.");
         return false;
       }
+      /* 내리면 공개 사진도 함께 지웁니다 — 주소를 아는 사람이 다시 볼 수 없도록. */
+      try {
+        const paths = (((sc.mine && sc.mine.items) || [])).map((it) => {
+          const u = String((it && it.photo) || "");
+          const tag = `/object/public/${SC_BUCKET}/`;
+          const k = u.indexOf(tag);
+          return k >= 0 ? decodeURIComponent(u.slice(k + tag.length)) : "";
+        }).filter(Boolean);
+        if (paths.length) await sb.storage.from(SC_BUCKET).remove(paths);
+      } catch (e) { /* 사진을 못 지워도 피드에서는 내려갑니다 */ }
       sc.mine = Object.assign({}, sc.mine || {}, { is_public: false });
       sc.rows = sc.rows.filter((r) => !(state.user && r.user_id === state.user.id));
       scCacheSave();
@@ -6234,7 +6251,7 @@
         </div>
         <button class="modal-close" data-close="showcaseModal" type="button" aria-label="닫기">✕</button>
       </div>
-      <div class="sc-frame sc-frame-lg" data-theme="${row.theme === "dark" ? "dark" : "ivory"}">
+      <div class="sc-frame sc-frame-lg" data-theme="${row.theme === "dark" ? "dark" : "ivory"}" style="aspect-ratio:1 / ${scBoxAr(row)}">
         <div class="sc-silk" aria-hidden="true"></div>
         <div class="sc-scene">${scPiecesHtml(row.items)}</div>
       </div>

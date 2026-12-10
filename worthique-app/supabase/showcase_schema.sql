@@ -28,6 +28,7 @@ create table if not exists public.jewelry_showcases (
   items       jsonb not null default '[]'::jsonb,
   brands      text[] not null default '{}',
   item_count  integer not null default 0,
+  box_ar      numeric not null default 1.16,
   is_public   boolean not null default false,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now(),
@@ -38,6 +39,11 @@ create table if not exists public.jewelry_showcases (
 comment on table public.jewelry_showcases is '보석함 구경 — 자랑하기를 켠 사용자의 익명 보석함(한 사람당 한 줄)';
 comment on column public.jewelry_showcases.items is '실크 위 배치: [{brand, photo, x, y, w, r, z}] — 금액·실명 없음';
 comment on column public.jewelry_showcases.is_public is '기본 false(비공개). 사용자가 자랑하기를 켜야 true';
+comment on column public.jewelry_showcases.box_ar is '실크 화보의 세로 비율(높이/폭). 피드 카드가 같은 비율로 보이게';
+
+-- 이미 표를 만든 적이 있어도 안전하게 컬럼을 더합니다.
+alter table public.jewelry_showcases
+  add column if not exists box_ar numeric not null default 1.16;
 
 create index if not exists jewelry_showcases_feed_idx
   on public.jewelry_showcases (is_public, updated_at desc);
