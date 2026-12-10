@@ -117,6 +117,18 @@ html.theme-dark .icon-btn {
   color: var(--text-sub);
 }
 html.theme-dark .icon-btn:active { background: rgba(212, 181, 129, 0.08); }
+
+/* 헤더 '구경' 캡슐 — 다크에서는 금빛 테두리와 옅은 금빛 바탕 */
+html.theme-dark .sc-entry {
+  background: rgba(212, 181, 129, 0.06);
+  border: 1px solid var(--hairline);
+  color: var(--gold);
+}
+html.theme-dark .sc-entry:active { background: rgba(212, 181, 129, 0.13); }
+html.theme-dark .sc-entry.active {
+  background: rgba(212, 181, 129, 0.15);
+  border-color: var(--hairline-strong);
+}
 html.theme-dark .icon-btn svg {
   width: 18px;
   height: 18px;
@@ -1443,8 +1455,8 @@ html.theme-dark .hero-value.num .hero-won {
 /* ============================================================================
    보석함 구경 (Showcase) — 다크 럭셔리 보정
    ========================================================================== */
-html.theme-dark .vault-seg-btn { color: var(--text-muted); }
-html.theme-dark .vault-seg-btn.active { color: var(--text); }
+html.theme-dark .sc-back { color: var(--text-muted); }
+html.theme-dark .sc-back:active { color: var(--text); }
 
 html.theme-dark .sc-switch {
   background: #1C1C20;

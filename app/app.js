@@ -5229,6 +5229,9 @@
     const to = TAB_ORDER.indexOf(tab);
     /* 보석함 편집 중 다른 탭으로 가면 — 지금까지 놓은 자리 그대로 저장하고 마칩니다. */
     if (jbEditing && tab !== "vault") finishJbEditing();
+    /* 하단 '나의 보석함'을 누르면 구경 중이어도 내 보석함으로 돌아옵니다.
+       (헤더의 '구경' 캡슐처럼 화면을 그대로 두고 올 때는 keepPane) */
+    if (tab === "vault" && sc.pane === "showcase" && !(opts && opts.keepPane)) scSetPane("mine");
     state.tab = tab;
     document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
     const el = $("tab-" + tab);
@@ -5257,8 +5260,9 @@
     if (tab === "showroom" && window.WorthiqueShowroom && window.WorthiqueShowroom.enter) {
       window.WorthiqueShowroom.enter();
     }
-    /* 보석함 탭에 들어올 때마다 황금빛 스파클이 펑 터집니다 — 구경 중이면 피드만 새로 */
-    if (tab === "vault") {
+    /* 보석함 탭에 들어올 때마다 황금빛 스파클이 펑 터집니다 — 구경 중이면 피드만 새로.
+       (헤더 캡슐로 들어올 때는 화면을 바로 이어 그리므로 keepPane) */
+    if (tab === "vault" && !(opts && opts.keepPane)) {
       if (sc.pane === "showcase") { renderShowcase(); scLoad(false); }
       else if (state.vaultView !== "list") playBoxReveal();
     }
@@ -5273,7 +5277,6 @@
     $("btnGoogleLogin").addEventListener("click", signInWithGoogle);
 
     document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
-
     $("btnCloseConfirm").addEventListener("click", () => closeModal("confirmModal"));
     $("btnAlerts").addEventListener("click", openNewsModal);
     $("btnCloseNewsModal").addEventListener("click", () => { newsSeenOnOpen = null; closeModal("newsModal"); });
@@ -5490,14 +5493,25 @@
       renderVault();
     });
 
-    /* 보석함 안의 두 화면 — 내 보석함 | 보석함 구경 */
-    const seg = $("vaultSeg");
-    if (seg) {
-      seg.addEventListener("click", (e) => {
-        const btn = e.target.closest("[data-vault-pane]");
-        if (!btn) return;
+    /* 헤더의 '구경' 캡슐 — 누르면 보석함 구경으로, 구경 중에 다시 누르면 내 보석함으로. */
+    const scEntry = $("btnShowcase");
+    if (scEntry) {
+      scEntry.addEventListener("click", () => {
         if (jbEditing) finishJbEditing();
-        scSetPane(btn.dataset.vaultPane);
+        /* 구경 화면을 보고 있을 때만 다시 누르면 내 보석함으로 — 다른 탭에 있을 때는 늘 구경으로. */
+        const opening = !(state.tab === "vault" && sc.pane === "showcase");
+        if (state.tab !== "vault") switchTab("vault", { keepPane: true, instantScroll: true });
+        scSetPane(opening ? "showcase" : "mine");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    }
+
+    /* 구경 화면 위 '← 내 보석함' — 조용히 제자리로 돌아갑니다. */
+    const scBack = $("btnShowcaseBack");
+    if (scBack) {
+      scBack.addEventListener("click", () => {
+        scSetPane("mine");
+        window.scrollTo({ top: 0, behavior: "smooth" });
       });
     }
 
@@ -6269,11 +6283,13 @@
     const show = $("vaultShowcasePane");
     if (mine) mine.hidden = next !== "mine";
     if (show) show.hidden = next !== "showcase";
-    document.querySelectorAll("#vaultSeg .vault-seg-btn").forEach((b) => {
-      const on = b.dataset.vaultPane === next;
-      b.classList.toggle("active", on);
-      b.setAttribute("aria-selected", on ? "true" : "false");
-    });
+    /* 헤더의 '구경' 캡슐도 지금 화면을 함께 보여 줍니다. */
+    const entry = $("btnShowcase");
+    if (entry) {
+      const on = next === "showcase";
+      entry.classList.toggle("active", on);
+      entry.setAttribute("aria-pressed", on ? "true" : "false");
+    }
     if (next === "mine") {
       /* 내 보석함으로 돌아오면 실크 화보를 다시 한 번 펼칩니다. */
       relayoutScene();

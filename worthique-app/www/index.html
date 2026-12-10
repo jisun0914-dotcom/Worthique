@@ -29,8 +29,8 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="워티크" />
-  <link rel="stylesheet" href="styles.css?v=20261210-1" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261210-1" />
+  <link rel="stylesheet" href="styles.css?v=20261210-2" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261210-2" />
 <meta name="description" content="사진 찍으면 제품명·스펙·현시세까지 자동완성. 내가 산 가격과 지금 가격을 한눈에 비교하세요." />
 <link rel="canonical" href="https://jisun0914-dotcom.github.io/Worthique/app/" />
 <meta property="og:type" content="website" />
@@ -139,7 +139,12 @@
             <div class="brand-slogan">Beyond Luxury, Into Assets.</div>
           </div>
         </div>
-        <div style="display:flex; align-items:center; gap:8px;">
+        <div class="topbar-actions">
+          <!-- 보석함 구경 — 종 옆의 작은 캡슐 버튼. 누르면 다른 소장가들의 보석함 피드로 들어갑니다. -->
+          <button class="sc-entry" id="btnShowcase" type="button" aria-label="보석함 구경" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.4 9.6h15.2"/><path d="M4.4 9.6 6.2 5.9h11.6l1.8 3.7"/><path d="M5.9 9.6v8.2a1.5 1.5 0 0 0 1.5 1.5h9.2a1.5 1.5 0 0 0 1.5-1.5V9.6"/><path d="M10.3 9.6v1.2a1.7 1.7 0 0 0 3.4 0V9.6"/></svg>
+            <span class="sc-entry-txt">구경</span>
+          </button>
           <button class="icon-btn" id="btnAlerts" type="button" aria-label="명품 소식">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.9 9.9a5.1 5.1 0 0 1 10.2 0c0 3.3.6 4.9 1.5 5.9H5.4c.9-1 1.5-2.6 1.5-5.9z"/><path d="M10.2 18.6a1.9 1.9 0 0 0 3.6 0"/></svg>
             <span class="news-dot" id="alertBadge" aria-hidden="true"></span>
@@ -151,12 +156,6 @@
     <main class="container">
       <!-- 1. 나의 보석함 (보석함 트레이 + 감정서 카드) -->
       <section id="tab-vault" class="tab-pane active">
-        <!-- 내 보석함 / 보석함 구경 — 하단 다섯 탭은 그대로 두고, 보석함 안에서만 조용히 갈아 끼웁니다. -->
-        <div class="vault-seg" id="vaultSeg" role="tablist" aria-label="보석함 보기">
-          <button type="button" class="vault-seg-btn active" data-vault-pane="mine" role="tab" aria-selected="true">내 보석함</button>
-          <button type="button" class="vault-seg-btn" data-vault-pane="showcase" role="tab" aria-selected="false">보석함 구경</button>
-        </div>
-
         <div class="vault-pane" id="vaultMinePane">
         <!-- 💎 정가 인상 알림 — 브랜드가 공식 정가를 올린 품목이 있을 때만 조용히 나타납니다.
              데이터: price-alerts.json (GitHub Pages · 매주 월요일 9시 점검이 갱신) -->
@@ -278,6 +277,10 @@
               <h2 class="sr-head-title sr-head-title-en">Showcase</h2>
               <p class="sr-head-sub">다른 소장가들의 보석함을 조용히 구경해 보세요.</p>
             </div>
+            <button class="sc-back" id="btnShowcaseBack" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.2 6.6 8.8 12l5.4 5.4"/></svg>
+              <span>내 보석함</span>
+            </button>
           </div>
 
           <div class="card sc-mine" id="scMineCard">
@@ -876,7 +879,7 @@
   <script src="config.js"></script>
   <script src="brands.js?v=20261207-21"></script>
   <script src="catalog.js?v=20261207-21"></script>
-  <script src="app.js?v=20261210-1"></script>
+  <script src="app.js?v=20261210-2"></script>
   <script src="showroom.js?v=20261207-21"></script>
 </body>
 </html>
