@@ -2440,10 +2440,9 @@ body.sr-lb-open { overflow: hidden; }
   --jb-sh2: rgba(92, 64, 26, 0.22);
   position: relative;
   isolation: isolate;
+  width: 100%;
   container-type: inline-size;
   aspect-ratio: 1 / var(--ar);
-  /* 제품이 늘어도 보석함이 화면을 다 먹지 않게 — 화면 높이의 약 64%(420~520px) */
-  max-height: clamp(420px, 64vh, 520px);
   border-radius: 22px;
   overflow: hidden;
   background: #EFE3CF;
