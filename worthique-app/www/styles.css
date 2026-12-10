@@ -3746,6 +3746,8 @@ body.sr-lb-open { overflow: hidden; }
 
 .sc-switch[disabled] { opacity: 0.55; cursor: default; }
 
+.sc-mine-foot[hidden] { display: none; }
+
 .sc-mine-foot {
   display: flex;
   align-items: center;

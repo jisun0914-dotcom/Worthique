@@ -62,7 +62,12 @@ create index if not exists showcase_likes_showcase_idx
   on public.showcase_likes (showcase_id);
 
 
--- ------------------------------------------------------------ 2. RLS 정책
+-- ------------------------------------------------------------ 2. 권한 · RLS 정책
+grant select on public.jewelry_showcases to anon;
+grant select, insert, update, delete on public.jewelry_showcases to authenticated;
+grant select on public.showcase_likes to anon;
+grant select, insert, delete on public.showcase_likes to authenticated;
+
 alter table public.jewelry_showcases enable row level security;
 alter table public.showcase_likes    enable row level security;
 
