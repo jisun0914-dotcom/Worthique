@@ -128,9 +128,14 @@ on conflict (id) do update
       file_size_limit = 3145728,
       allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp'];
 
+drop policy if exists "showcase photos: read public" on storage.objects;
 drop policy if exists "showcase photos: insert own" on storage.objects;
 drop policy if exists "showcase photos: update own" on storage.objects;
 drop policy if exists "showcase photos: delete own" on storage.objects;
+
+create policy "showcase photos: read public" on storage.objects
+  for select to anon, authenticated
+  using (bucket_id = 'showcase-photos');
 
 create policy "showcase photos: insert own" on storage.objects
   for insert to authenticated
