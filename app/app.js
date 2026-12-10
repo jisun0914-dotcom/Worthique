@@ -6575,6 +6575,10 @@
       if (target !== sc.pane) {
         scSetPane(target);
         window.scrollTo({ top: 0, behavior: "smooth" });
+      } else if (firm && dx < 0 && sc.pane === "showcase") {
+        /* 보석함 구경에서 한 번 더 왼쪽으로 밀면 다음 탭(룩북)으로 자연스럽게 이어집니다 */
+        vpSetTrack(page, 0);
+        switchTab("showroom");
       } else {
         /* 못 넘겼으면 제자리로 — 손을 뗀 자리에서 부드럽게 돌아갑니다 */
         vpSetTrack(page, 0);
