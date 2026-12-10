@@ -5097,8 +5097,10 @@
 
   // 좌우 스와이프로 탭을 넘기면 안 되는 영역 (가로 스크롤·입력·테마 스위치)
   // 모달은 열려 있을 때만 전체를 막는다.
+  // 보석함 화면 안에서는 좌우 밀기가 '내 보석함 ↔ 보석함 구경' 페이지 넘김으로 쓰이므로 통째로 비켜 둔다.
   const SWIPE_IGNORE = [
     ".chips-scroll", ".brand-chips", ".quick-chips",
+    "#vaultPager",
     "input", "textarea", "select",
     "[contenteditable='true']", "[contenteditable='']",
     ".theme-switch", "[data-no-swipe]",
@@ -5229,9 +5231,8 @@
     const to = TAB_ORDER.indexOf(tab);
     /* 보석함 편집 중 다른 탭으로 가면 — 지금까지 놓은 자리 그대로 저장하고 마칩니다. */
     if (jbEditing && tab !== "vault") finishJbEditing();
-    /* 하단 '나의 보석함'을 누르면 구경 중이어도 내 보석함으로 돌아옵니다.
-       (헤더의 '구경' 캡슐처럼 화면을 그대로 두고 올 때는 keepPane) */
-    if (tab === "vault" && sc.pane === "showcase" && !(opts && opts.keepPane)) scSetPane("mine");
+    /* 하단 '나의 보석함'을 누르면 구경 중이어도 내 보석함으로 돌아옵니다. */
+    if (tab === "vault" && sc.pane === "showcase") scSetPane("mine");
     state.tab = tab;
     document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
     const el = $("tab-" + tab);
@@ -5260,9 +5261,9 @@
     if (tab === "showroom" && window.WorthiqueShowroom && window.WorthiqueShowroom.enter) {
       window.WorthiqueShowroom.enter();
     }
-    /* 보석함 탭에 들어올 때마다 황금빛 스파클이 펑 터집니다 — 구경 중이면 피드만 새로.
-       (헤더 캡슐로 들어올 때는 화면을 바로 이어 그리므로 keepPane) */
-    if (tab === "vault" && !(opts && opts.keepPane)) {
+    /* 보석함 탭에 들어올 때마다 황금빛 스파클이 펑 터집니다 — 구경 중이면 피드만 새로 */
+    if (tab === "vault") {
+      vpSyncHeight(true);
       if (sc.pane === "showcase") { renderShowcase(); scLoad(false); }
       else if (state.vaultView !== "list") playBoxReveal();
     }
@@ -5493,27 +5494,8 @@
       renderVault();
     });
 
-    /* 헤더의 '구경' 캡슐 — 누르면 보석함 구경으로, 구경 중에 다시 누르면 내 보석함으로. */
-    const scEntry = $("btnShowcase");
-    if (scEntry) {
-      scEntry.addEventListener("click", () => {
-        if (jbEditing) finishJbEditing();
-        /* 구경 화면을 보고 있을 때만 다시 누르면 내 보석함으로 — 다른 탭에 있을 때는 늘 구경으로. */
-        const opening = !(state.tab === "vault" && sc.pane === "showcase");
-        if (state.tab !== "vault") switchTab("vault", { keepPane: true, instantScroll: true });
-        scSetPane(opening ? "showcase" : "mine");
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      });
-    }
-
-    /* 구경 화면 위 '← 내 보석함' — 조용히 제자리로 돌아갑니다. */
-    const scBack = $("btnShowcaseBack");
-    if (scBack) {
-      scBack.addEventListener("click", () => {
-        scSetPane("mine");
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      });
-    }
+    /* 보석함 페이지 넘김 — 손으로 밀거나 아래 점을 눌러 내 보석함 ↔ 보석함 구경 */
+    bindVaultPager();
 
     /* 내 보석함 자랑하기 — 켜면 지금 배치를 익명으로 올리고, 끄면 피드에서 내립니다. */
     const scToggleBtn = $("scToggle");
@@ -6276,24 +6258,210 @@
     openModal("showcaseModal");
   }
 
+  /* ---------------------------------------------- 보석함 페이지 넘김
+     내 보석함 | 보석함 구경을 나란히 두고 트랙을 옮깁니다.
+       · 손으로 좌우로 밀면(스와이프) 페이지가 미끄러지듯 넘어갑니다.
+       · 아래 점 두 개(● ○)를 눌러도 됩니다.
+       · 편집 중(✏️)에는 제품 끌기와 겹치지 않게 넘기지 않습니다.
+       · 브랜드 칩처럼 가로로 스크롤되는 곳에서 시작한 손짓은 그냥 넘깁니다. */
+  const VP_PAGES = ["mine", "showcase"];
+  const VP_AXIS = 10;    /* 가로·세로를 가르는 최소 이동 */
+  const VP_RATIO = 1.3;  /* |dx| > |dy| * 1.3 일 때만 가로로 봅니다 */
+  const VP_COMMIT = 42;  /* 손을 뗄 때 넘어가는 거리 */
+  const VP_EDGE = 0.32;  /* 첫/마지막 페이지에서 더 밀었을 때의 저항 */
+
+  let vpHeight = 0;
+
+  function vpPageIndex() { return sc.pane === "showcase" ? 1 : 0; }
+
+  /* 트랙 위치 — 페이지 폭이 트랙의 절반이라 한 장 넘기는 건 -50% 입니다. */
+  function vpSetTrack(page, shiftPx) {
+    const track = $("vaultTrack");
+    if (!track) return;
+    track.style.transform = `translate3d(calc(${-page * 50}% + ${Number(shiftPx) || 0}px), 0, 0)`;
+  }
+
+  /* 화면 높이를 지금 보이는 페이지에 맞춥니다 — 짧은 쪽에서 아래가 비지 않게. */
+  function vpSyncHeight(force) {
+    const pager = $("vaultPager");
+    if (!pager) return;
+    const pane = $(sc.pane === "showcase" ? "vaultShowcasePane" : "vaultMinePane");
+    if (!pane) return;
+    const h = Math.ceil(pane.getBoundingClientRect().height);
+    if (!h || (!force && h === vpHeight)) return;
+    vpHeight = h;
+    pager.style.height = `${h}px`;
+  }
+
+  /* 점 두 개 — 지금 페이지의 점만 금빛으로 채워집니다. */
+  function vpSyncDots() {
+    document.querySelectorAll(".vp-dot").forEach((b) => {
+      const on = b.dataset.vaultPane === sc.pane;
+      b.classList.toggle("on", on);
+      if (on) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    });
+  }
+
+  /* 페이지 내용이 커지고 작아질 때마다 높이를 다시 맞춥니다 (목록·피드·이미지). */
+  let vpResizeObserver = null;
+
+  function vpObserve() {
+    if (window.ResizeObserver && !vpResizeObserver) {
+      vpResizeObserver = new ResizeObserver(() => vpSyncHeight(false));
+      [$("vaultMinePane"), $("vaultShowcasePane")].forEach((p) => { if (p) vpResizeObserver.observe(p); });
+    }
+    window.addEventListener("resize", () => vpSyncHeight(true));
+    window.addEventListener("orientationchange", () => vpSyncHeight(true));
+  }
+
+  function bindVaultPager() {
+    const pager = $("vaultPager");
+    if (!pager) return;
+    vpObserve();
+    vpSyncHeight(true);
+    vpSyncDots();
+
+    /* 점 두 개 — 누르면 그 페이지로. */
+    document.querySelectorAll(".vp-dot").forEach((b) => {
+      b.addEventListener("click", () => {
+        const want = b.dataset.vaultPane === "showcase" ? "showcase" : "mine";
+        if (jbEditing) finishJbEditing();
+        if (sc.pane !== want) scSetPane(want);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+
+    /* 지금 이 화면에서 손짓을 받을 수 있는지 */
+    const ready = () => {
+      const shell = $("appShell");
+      if (!shell || shell.classList.contains("hidden")) return false;
+      if (document.querySelector(".modal-backdrop.open")) return false;
+      return state.tab === "vault";
+    };
+
+    /* 손을 댄 곳에서 위로 올라가며, 가로로 스크롤되는 상자를 찾습니다 (브랜드 칩 등). */
+    const innerScroller = (el) => {
+      for (let n = el; n && n !== pager; n = n.parentElement) {
+        if (n.scrollWidth > n.clientWidth + 2) {
+          const ox = getComputedStyle(n).overflowX;
+          if (ox === "auto" || ox === "scroll") return n;
+        }
+      }
+      return null;
+    };
+
+    let id = null;
+    let sx = 0;
+    let sy = 0;
+    let dx = 0;
+    let dy = 0;
+    let following = false;
+    let swallowClick = false;
+
+    pager.addEventListener("pointerdown", (e) => {
+      id = null;
+      following = false;
+      dx = 0;
+      dy = 0;
+      if (!e.isPrimary) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (jbEditing) return;          /* 편집 중에는 제품 끌기가 먼저입니다 */
+      if (!ready()) return;
+      const t = e.target instanceof Element ? e.target : null;
+      if (t && t.closest(".chips-scroll, input, textarea, select, [contenteditable='true'], [data-no-swipe]")) return;
+      if (t && innerScroller(t)) return;
+      id = e.pointerId;
+      sx = e.clientX;
+      sy = e.clientY;
+      pager.classList.remove("is-dragging");
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (id === null || e.pointerId !== id) return;
+      dx = e.clientX - sx;
+      dy = e.clientY - sy;
+      if (!following) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        /* 세로로 넘기는 중이면 이 손짓은 페이지 넘김이 아닙니다. */
+        if (!(Math.abs(dx) > Math.abs(dy) * VP_RATIO && Math.abs(dx) > VP_AXIS)) {
+          if (Math.abs(dy) > 8) id = null;
+          return;
+        }
+        following = true;
+        pager.classList.add("is-dragging");
+        try { pager.setPointerCapture(id); } catch (err) { /* 캡처가 안 되어도 계속 */ }
+        /* 밀리는 동안 반대쪽 내용이 보이도록 미리 그려 둡니다 */
+        if (sc.pane === "mine" && dx < 0 && !sc.loaded && !sc.loading) {
+          renderShowcase();
+          scLoad(false);
+        }
+      }
+      const page = vpPageIndex();
+      let shift = dx;
+      /* 첫 장에서 오른쪽 / 마지막 장에서 왼쪽은 손끝에 저항으로만 따라옵니다. */
+      if ((page === 0 && dx > 0) || (page === VP_PAGES.length - 1 && dx < 0)) shift = dx * VP_EDGE;
+      vpSetTrack(page, shift);
+    }, { passive: true });
+
+    const endPointer = (e) => {
+      if (id === null || (e && e.pointerId !== id)) return;
+      const wasFollowing = following;
+      const page = vpPageIndex();
+      id = null;
+      following = false;
+      pager.classList.remove("is-dragging");
+      try {
+        if (pager.hasPointerCapture && pager.hasPointerCapture(e.pointerId)) pager.releasePointerCapture(e.pointerId);
+      } catch (err) { /* 이미 풀렸으면 그냥 넘어감 */ }
+      if (!wasFollowing) { vpSetTrack(page, 0); return; }
+      /* 밀고 난 뒤 남는 클릭 한 번은 삼킵니다 (제품 상세가 열리지 않게) */
+      swallowClick = true;
+      window.setTimeout(() => { swallowClick = false; }, 420);
+      const firm = Math.abs(dx) > Math.abs(dy) * VP_RATIO && Math.abs(dx) > VP_COMMIT;
+      let target = sc.pane;
+      if (firm && dx < 0 && sc.pane === "mine") target = "showcase";
+      else if (firm && dx > 0 && sc.pane === "showcase") target = "mine";
+      if (target !== sc.pane) {
+        scSetPane(target);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        /* 못 넘겼으면 제자리로 — 손을 뗀 자리에서 부드럽게 돌아갑니다 */
+        vpSetTrack(page, 0);
+      }
+    };
+    pager.addEventListener("pointerup", endPointer);
+    pager.addEventListener("pointercancel", endPointer);
+    window.addEventListener("pointerup", endPointer);
+    window.addEventListener("pointercancel", endPointer);
+
+    document.addEventListener("click", (e) => {
+      if (!swallowClick) return;
+      const t = e.target instanceof Element ? e.target : null;
+      if (!t || !t.closest("#vaultPager")) return;
+      swallowClick = false;
+      e.stopPropagation();
+      e.preventDefault();
+    }, true);
+  }
+
   function scSetPane(pane) {
     const next = pane === "showcase" ? "showcase" : "mine";
+    const changed = next !== sc.pane;
     sc.pane = next;
+    /* transition 이 살아 있는 상태에서 위치만 바꾸면 그대로 미끄러집니다. */
+    vpSetTrack(vpPageIndex(), 0);
     const mine = $("vaultMinePane");
     const show = $("vaultShowcasePane");
-    if (mine) mine.hidden = next !== "mine";
-    if (show) show.hidden = next !== "showcase";
-    /* 헤더의 '구경' 캡슐도 지금 화면을 함께 보여 줍니다. */
-    const entry = $("btnShowcase");
-    if (entry) {
-      const on = next === "showcase";
-      entry.classList.toggle("active", on);
-      entry.setAttribute("aria-pressed", on ? "true" : "false");
-    }
+    /* 화면 밖 페이지는 읽히지도, 눌리지도 않게 */
+    if (mine) { mine.setAttribute("aria-hidden", next === "mine" ? "false" : "true"); mine.inert = next !== "mine"; }
+    if (show) { show.setAttribute("aria-hidden", next === "showcase" ? "false" : "true"); show.inert = next !== "showcase"; }
+    vpSyncHeight(true);
+    vpSyncDots();
     if (next === "mine") {
       /* 내 보석함으로 돌아오면 실크 화보를 다시 한 번 펼칩니다. */
       relayoutScene();
-      playBoxReveal();
+      if (changed) playBoxReveal();
     } else {
       renderShowcase();
       scLoad(false);
