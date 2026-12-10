@@ -3635,6 +3635,9 @@ body.sr-lb-open { overflow: hidden; }
   padding-top: 2px;
 }
 
+/* 좁은 폭에서도 한글이 단어 중간에서 끊기지 않도록 (예: '보세/요') */
+.sc-head .sr-head-sub { word-break: keep-all; }
+
 /* 구경 화면 위의 '← 내 보석함' — 같은 자리에서 조용히 돌아갑니다. */
 .sc-back {
   display: inline-flex;
