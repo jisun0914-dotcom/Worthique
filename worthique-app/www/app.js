@@ -6272,7 +6272,9 @@
       }
       sc.mine = Object.assign({}, row, (res && res.data) || {});
       sc.loaded = true;
-      sc.rows = [Object.assign({ like_count: 0, example: false }, sc.mine)]
+      const prevRow = scRowById(sc.mine.id);
+      const prevCount = prevRow ? scNum(prevRow.like_count, 0) : (sc.liked.has(String(sc.mine.id)) ? 1 : 0);
+      sc.rows = [Object.assign({ like_count: prevCount, example: false }, sc.mine)]
         .concat(sc.rows.filter((r) => String(r.id) !== String(sc.mine.id) && r.user_id !== state.user.id));
       scCacheSave();
       showToast("내 보석함을 익명으로 올렸어요. 금액은 보이지 않아요.");
@@ -6356,7 +6358,10 @@
     try {
       let res;
       if (on) {
-        res = await sb.from(SC_LIKE_TABLE).insert({ showcase_id: id, user_id: state.user.id });
+        res = await sb.from(SC_LIKE_TABLE).upsert(
+          { showcase_id: id, user_id: state.user.id },
+          { onConflict: "showcase_id,user_id", ignoreDuplicates: true }
+        );
       } else {
         res = await sb.from(SC_LIKE_TABLE).delete().eq("showcase_id", id).eq("user_id", state.user.id);
       }
