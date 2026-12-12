@@ -4494,15 +4494,23 @@
 
   /* ---------------------------------------------- 방문자 집계 (설정 → 방문자)
      계정도 토큰도 없이 쓰는 무료 카운터 abacus.jasoncameron.dev 를 씁니다.
-     페이지가 열릴 때 '하루에 한 기기당 한 번'만 세므로 단순 방문자 수가 되고,
-     로그인하지 않은 방문도 그대로 세어집니다.
+     페이지가 열릴 때마다 누적은 '기기당 한 번', 오늘은 '기기당 하루 한 번'만 세므로
+     단순 방문자 수가 되고, 로그인하지 않은 방문도 그대로 세어집니다.
        누적 → 키 visitors-total / 오늘 → 키 visitors-YYYYMMDD
      조회에 실패하면 마지막으로 본 숫자를 그대로 보여 줍니다(집계는 계속됨). */
   const VISIT_API = "https://abacus.jasoncameron.dev";
   const VISIT_NS = "worthique-github-io";
   const VISIT_TOTAL_KEY = "visitors-total";
-  const VISIT_LS_COUNTED = "wq_visit_counted";   // 마지막으로 센 날짜
+  const VISIT_LS_COUNTED = "wq_visit_counted";   // 오늘 셈을 마친 날짜
+  const VISIT_LS_SEEN = "wq_visit_seen";         // 누적에 한 번 센 기기 표시
   const VISIT_LS_KNOWN = "wq_visit_known";       // 마지막으로 본 숫자
+
+  function visitLsGet(key) {
+    try { return localStorage.getItem(key) || ""; } catch (e) { return ""; }
+  }
+  function visitLsSet(key, val) {
+    try { localStorage.setItem(key, val); } catch (e) { /* 저장 못 하면 다음에 다시 셈 */ }
+  }
 
   function visitDayKey() {
     return todayStr().replace(/-/g, "");
@@ -4531,21 +4539,22 @@
     } catch (e) { return null; }
   }
 
-  /* 하루 한 기기당 한 번 — 누적·오늘 카운터를 함께 올립니다. */
+  /* 누적 = 기기당 한 번, 오늘 = 기기당 하루 한 번만 셉니다. */
   function countVisit() {
-    let counted = "";
-    try { counted = localStorage.getItem(VISIT_LS_COUNTED) || ""; } catch (e) { counted = ""; }
-    if (counted === todayStr()) return;
-    try { localStorage.setItem(VISIT_LS_COUNTED, todayStr()); } catch (e) { /* 저장 못 하면 매번 셈 */ }
-    Promise.all([
-      visitHit(VISIT_TOTAL_KEY),
-      visitHit("visitors-" + visitDayKey())
-    ]).then((v) => {
-      /* 하나라도 실패하면 오늘 표시를 지워 다음 방문에 다시 시도합니다. */
-      if (v[0] === null || v[1] === null) {
-        try { localStorage.setItem(VISIT_LS_COUNTED, counted); } catch (e) { /* 무시 */ }
-      }
-    });
+    const today = todayStr();
+
+    if (!visitLsGet(VISIT_LS_SEEN)) {
+      visitHit(VISIT_TOTAL_KEY).then((v) => { if (v !== null) visitLsSet(VISIT_LS_SEEN, today); });
+    }
+
+    const counted = visitLsGet(VISIT_LS_COUNTED);
+    if (counted !== today) {
+      visitLsSet(VISIT_LS_COUNTED, today);
+      visitHit("visitors-" + visitDayKey()).then((v) => {
+        /* 실패하면 표시를 되돌려 다음 방문에 다시 시도합니다. */
+        if (v === null) visitLsSet(VISIT_LS_COUNTED, counted);
+      });
+    }
   }
 
   function visitNumText(n) {
