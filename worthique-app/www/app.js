@@ -57,6 +57,7 @@
     purchaseWishId: null,
     wishSearch: null,          // 위시리스트 상세에서 마지막으로 검색한 정가
     isAdmin: false,            // worthique_admins 에 본인 이메일이 있는지
+    visitorShown: false,       // 설정 → 방문자 숫자를 이미 불러왔는지
     wishPriceSupported: false, // wishlist.current_price 열이 있는지 (SQL 실행 여부)
     catAdminQuery: "",
     loading: false
@@ -1362,6 +1363,7 @@
     }
 
     bindUi();
+    countVisit();          /* 방문자 집계 — 로그인 전에도 한 번 셉니다 */
     registerDeepLink();
     renderNewsBadge();
     refreshNotices();
@@ -4481,6 +4483,99 @@
     if (btn) btn.hidden = !state.isAdmin;
     const card = $("catalogAdminCard");
     if (card) card.hidden = !state.isAdmin;
+    const visitorCard = $("visitorCard");
+    if (visitorCard) visitorCard.hidden = !state.isAdmin;
+    /* 관리자 계정이면 설정 → 방문자의 오늘·누적 숫자를 한 번 자동으로 채웁니다. */
+    if (state.isAdmin && !state.visitorShown) {
+      state.visitorShown = true;
+      loadVisitorStats();
+    }
+  }
+
+  /* ---------------------------------------------- 방문자 집계 (설정 → 방문자)
+     계정도 토큰도 없이 쓰는 무료 카운터 abacus.jasoncameron.dev 를 씁니다.
+     페이지가 열릴 때 '하루에 한 기기당 한 번'만 세므로 단순 방문자 수가 되고,
+     로그인하지 않은 방문도 그대로 세어집니다.
+       누적 → 키 visitors-total / 오늘 → 키 visitors-YYYYMMDD
+     조회에 실패하면 마지막으로 본 숫자를 그대로 보여 줍니다(집계는 계속됨). */
+  const VISIT_API = "https://abacus.jasoncameron.dev";
+  const VISIT_NS = "worthique-github-io";
+  const VISIT_TOTAL_KEY = "visitors-total";
+  const VISIT_LS_COUNTED = "wq_visit_counted";   // 마지막으로 센 날짜
+  const VISIT_LS_KNOWN = "wq_visit_known";       // 마지막으로 본 숫자
+
+  function visitDayKey() {
+    return todayStr().replace(/-/g, "");
+  }
+
+  async function visitHit(key) {
+    try {
+      const r = await fetch(`${VISIT_API}/hit/${VISIT_NS}/${encodeURIComponent(key)}`, {
+        cache: "no-store", credentials: "omit"
+      });
+      if (!r.ok) return null;
+      const j = await r.json();
+      return j && typeof j.value === "number" ? j.value : null;
+    } catch (e) { return null; }
+  }
+
+  async function visitGet(key) {
+    try {
+      const r = await fetch(`${VISIT_API}/get/${VISIT_NS}/${encodeURIComponent(key)}`, {
+        cache: "no-store", credentials: "omit"
+      });
+      if (r.status === 404) return 0;          // 오늘 아직 아무도 세지 않음
+      if (!r.ok) return null;
+      const j = await r.json();
+      return j && typeof j.value === "number" ? j.value : null;
+    } catch (e) { return null; }
+  }
+
+  /* 하루 한 기기당 한 번 — 누적·오늘 카운터를 함께 올립니다. */
+  function countVisit() {
+    let counted = "";
+    try { counted = localStorage.getItem(VISIT_LS_COUNTED) || ""; } catch (e) { counted = ""; }
+    if (counted === todayStr()) return;
+    try { localStorage.setItem(VISIT_LS_COUNTED, todayStr()); } catch (e) { /* 저장 못 하면 매번 셈 */ }
+    Promise.all([
+      visitHit(VISIT_TOTAL_KEY),
+      visitHit("visitors-" + visitDayKey())
+    ]).then((v) => {
+      /* 하나라도 실패하면 오늘 표시를 지워 다음 방문에 다시 시도합니다. */
+      if (v[0] === null || v[1] === null) {
+        try { localStorage.setItem(VISIT_LS_COUNTED, counted); } catch (e) { /* 무시 */ }
+      }
+    });
+  }
+
+  function visitNumText(n) {
+    return n === null || n === undefined ? "—" : `${Number(n).toLocaleString("ko-KR")}명`;
+  }
+
+  async function loadVisitorStats() {
+    const [total, day] = await Promise.all([
+      visitGet(VISIT_TOTAL_KEY),
+      visitGet("visitors-" + visitDayKey())
+    ]);
+    let known = null;
+    try { known = JSON.parse(localStorage.getItem(VISIT_LS_KNOWN) || "null"); } catch (e) { known = null; }
+    const todayV = day === null ? (known && known.day === todayStr() ? known.today : null) : day;
+    const totalV = total === null ? (known ? known.total : null) : total;
+    const tEl = $("visitorToday");
+    const nEl = $("visitorTotal");
+    if (tEl) tEl.textContent = visitNumText(todayV);
+    if (nEl) nEl.textContent = visitNumText(totalV);
+    if (total !== null || day !== null) {
+      try {
+        localStorage.setItem(VISIT_LS_KNOWN, JSON.stringify({ total: totalV, today: todayV, day: todayStr() }));
+      } catch (e) { /* 무시 */ }
+    }
+    return { total: totalV, today: todayV, live: total !== null || day !== null };
+  }
+
+  async function refreshVisitorStats() {
+    const r = await loadVisitorStats();
+    showToast(r.live ? "방문자 숫자를 새로 읽었어요." : "숫자를 읽지 못했어요. 잠시 뒤 다시 시도해 주세요.");
   }
 
   /* 위시리스트에 정가 열이 있는지 — SQL(catalog_migration.sql) 실행 여부를 조용히 확인 */
@@ -5322,6 +5417,7 @@
     $("btnCloseWishDetail") && $("btnCloseWishDetail").addEventListener("click", () => closeModal("wishDetailModal"));
     $("btnCloseCatalogAdmin") && $("btnCloseCatalogAdmin").addEventListener("click", () => closeModal("catalogAdminModal"));
     $("btnCatalogAdmin") && $("btnCatalogAdmin").addEventListener("click", openCatalogAdmin);
+    $("btnVisitorRefresh") && $("btnVisitorRefresh").addEventListener("click", refreshVisitorStats);
 
     // 관리자 — 정가 카탈로그 관리 모달
     const catSearch = $("catAdminSearch");

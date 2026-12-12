@@ -29,8 +29,8 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="워티크" />
-  <link rel="stylesheet" href="styles.css?v=20261210-8" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261210-8" />
+  <link rel="stylesheet" href="styles.css?v=20261212-1" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261212-1" />
 <meta name="description" content="사진 찍으면 제품명·스펙·현시세까지 자동완성. 내가 산 가격과 지금 가격을 한눈에 비교하세요." />
 <link rel="canonical" href="https://jisun0914-dotcom.github.io/Worthique/app/" />
 <meta property="og:type" content="website" />
@@ -567,6 +567,22 @@
           <div class="card-sub" style="padding:2px 2px 8px;">고친 정가는 모든 사용자의 보석함·위시리스트에 다음 실행부터 반영됩니다.</div>
         </div>
 
+        <div class="card" id="visitorCard" hidden>
+          <div class="card-header" style="margin-bottom:4px;">
+            <h2 class="card-title">방문자</h2>
+          </div>
+          <div class="link-row" style="cursor:default;">
+            <span>오늘</span><span class="card-sub num" id="visitorToday">—</span>
+          </div>
+          <div class="link-row" style="cursor:default;">
+            <span>누적</span><span class="card-sub num" id="visitorTotal">—</span>
+          </div>
+          <div class="link-row" id="btnVisitorRefresh" role="button" tabindex="0">
+            <span>숫자 새로고침</span><span class="chev">↻</span>
+          </div>
+          <div class="card-sub" style="padding:2px 2px 8px;">로그인하지 않은 방문까지 포함한 숫자입니다.</div>
+        </div>
+
         <div class="card">
           <div class="card-header" style="margin-bottom:4px;">
             <h2 class="card-title">계정</h2>
@@ -898,7 +914,7 @@
   <script src="config.js"></script>
   <script src="brands.js?v=20261207-21"></script>
   <script src="catalog.js?v=20261207-21"></script>
-  <script src="app.js?v=20261210-8"></script>
+  <script src="app.js?v=20261212-1"></script>
   <script src="showroom.js?v=20261207-21"></script>
 </body>
 </html>
