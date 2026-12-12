@@ -4504,6 +4504,7 @@
   const VISIT_LS_COUNTED = "wq_visit_counted";   // 오늘 셈을 마친 날짜
   const VISIT_LS_SEEN = "wq_visit_seen";         // 누적에 한 번 센 기기 표시
   const VISIT_LS_KNOWN = "wq_visit_known";       // 마지막으로 본 숫자
+  const VISIT_LS_MEMBERS = "wq_member_count";    // 마지막으로 확인한 회원 수
 
   function visitLsGet(key) {
     try { return localStorage.getItem(key) || ""; } catch (e) { return ""; }
@@ -4561,10 +4562,31 @@
     return n === null || n === undefined ? "—" : `${Number(n).toLocaleString("ko-KR")}명`;
   }
 
+  /* 회원 수 = 구글 로그인한 총 가입자 수.
+     auth.users 는 앱에서 직접 읽을 수 없어서, 관리자만 실행할 수 있는
+     SQL 함수 public.worthique_member_count() 를 통해서만 가져옵니다.
+     실패하면 마지막으로 확인한 숫자를 그대로 보여 주고, 그것도 없으면 '—'. */
+  async function loadMemberCount() {
+    if (!sb) return null;
+    try {
+      const { data, error } = await sb.rpc("worthique_member_count");
+      if (error) throw error;
+      const n = typeof data === "number" ? data : Number(data);
+      if (!Number.isFinite(n)) throw new Error("bad_value");
+      try { localStorage.setItem(VISIT_LS_MEMBERS, String(n)); } catch (e) { /* 무시 */ }
+      return n;
+    } catch (e) {
+      const cached = visitLsGet(VISIT_LS_MEMBERS);
+      const n = cached === "" ? NaN : Number(cached);
+      return Number.isFinite(n) ? n : null;
+    }
+  }
+
   async function loadVisitorStats() {
-    const [total, day] = await Promise.all([
+    const [total, day, members] = await Promise.all([
       visitGet(VISIT_TOTAL_KEY),
-      visitGet("visitors-" + visitDayKey())
+      visitGet("visitors-" + visitDayKey()),
+      loadMemberCount()
     ]);
     let known = null;
     try { known = JSON.parse(localStorage.getItem(VISIT_LS_KNOWN) || "null"); } catch (e) { known = null; }
@@ -4572,19 +4594,21 @@
     const totalV = total === null ? (known ? known.total : null) : total;
     const tEl = $("visitorToday");
     const nEl = $("visitorTotal");
+    const mEl = $("visitorMembers");
     if (tEl) tEl.textContent = visitNumText(todayV);
     if (nEl) nEl.textContent = visitNumText(totalV);
+    if (mEl) mEl.textContent = visitNumText(members);
     if (total !== null || day !== null) {
       try {
         localStorage.setItem(VISIT_LS_KNOWN, JSON.stringify({ total: totalV, today: todayV, day: todayStr() }));
       } catch (e) { /* 무시 */ }
     }
-    return { total: totalV, today: todayV, live: total !== null || day !== null };
+    return { total: totalV, today: todayV, members, live: total !== null || day !== null };
   }
 
   async function refreshVisitorStats() {
     const r = await loadVisitorStats();
-    showToast(r.live ? "방문자 숫자를 새로 읽었어요." : "숫자를 읽지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+    showToast(r.live ? "방문자·회원 숫자를 새로 읽었어요." : "숫자를 읽지 못했어요. 잠시 뒤 다시 시도해 주세요.");
   }
 
   /* 위시리스트에 정가 열이 있는지 — SQL(catalog_migration.sql) 실행 여부를 조용히 확인 */

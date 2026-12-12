@@ -569,7 +569,7 @@
 
         <div class="card" id="visitorCard" hidden>
           <div class="card-header" style="margin-bottom:4px;">
-            <h2 class="card-title">방문자</h2>
+            <h2 class="card-title">방문자·회원</h2>
           </div>
           <div class="link-row" style="cursor:default;">
             <span>오늘</span><span class="card-sub num" id="visitorToday">—</span>
@@ -577,10 +577,13 @@
           <div class="link-row" style="cursor:default;">
             <span>누적</span><span class="card-sub num" id="visitorTotal">—</span>
           </div>
+          <div class="link-row" style="cursor:default;">
+            <span>회원</span><span class="card-sub num" id="visitorMembers">—</span>
+          </div>
           <div class="link-row" id="btnVisitorRefresh" role="button" tabindex="0">
             <span>숫자 새로고침</span><span class="chev">↻</span>
           </div>
-          <div class="card-sub" style="padding:2px 2px 8px;">로그인하지 않은 방문까지 포함한 숫자입니다.</div>
+          <div class="card-sub" style="padding:2px 2px 8px;">방문자에는 로그인하지 않은 방문도 포함됩니다. 회원은 구글 로그인한 가입자 수입니다.</div>
         </div>
 
         <div class="card">
@@ -914,7 +917,7 @@
   <script src="config.js"></script>
   <script src="brands.js?v=20261207-21"></script>
   <script src="catalog.js?v=20261207-21"></script>
-  <script src="app.js?v=20261212-2"></script>
+  <script src="app.js?v=20261212-3"></script>
   <script src="showroom.js?v=20261207-21"></script>
 </body>
 </html>
