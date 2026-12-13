@@ -5249,10 +5249,11 @@
 
   // 좌우 스와이프로 탭을 넘기면 안 되는 영역 (가로 스크롤·입력·테마 스위치)
   // 모달은 열려 있을 때만 전체를 막는다.
-  // 보석함 화면 안에서는 좌우 밀기가 '내 보석함 ↔ 보석함 구경' 페이지 넘김으로 쓰이므로 통째로 비켜 둔다.
+  // 보석함 화면 안에서는 좌우 밀기가 '내 보석함 ↔ 보석함 구경' 페이지 넘김으로 쓰이므로
+  // 탭 전체(카드 아래 빈 여백 포함)를 통째로 비켜 둔다 — 그 손짓은 bindVaultPager 가 받는다.
   const SWIPE_IGNORE = [
     ".chips-scroll", ".brand-chips", ".quick-chips",
-    "#vaultPager",
+    "#tab-vault", "#vaultPager",
     "input", "textarea", "select",
     "[contenteditable='true']", "[contenteditable='']",
     ".theme-switch", "[data-no-swipe]",
@@ -6589,14 +6590,30 @@
     track.style.transform = `translate3d(calc(${-page * 50}% + ${Number(shiftPx) || 0}px), 0, 0)`;
   }
 
-  /* 화면 높이를 지금 보이는 페이지에 맞춥니다 — 짧은 쪽에서 아래가 비지 않게. */
+  /* 화면 아래(하단 내비 바로 위)까지 남는 높이 — 내용이 짧아도 페이저가 여기까지
+     자리를 잡아야, 카드가 끝난 뒤의 하얀 여백을 눌러도 페이지 넘김 손짓이 들어옵니다. */
+  function vpViewportFill(pager) {
+    const y = window.pageYOffset || document.documentElement.scrollTop || 0;
+    const top = pager.getBoundingClientRect().top + y;
+    const nav = document.querySelector(".bottom-nav");
+    const navRect = nav ? nav.getBoundingClientRect() : null;
+    const bottom = navRect && navRect.height ? navRect.top + y : y + (window.innerHeight || 0);
+    return Math.max(0, Math.round(bottom - top));
+  }
+
+  /* 화면 높이를 지금 보이는 페이지에 맞춥니다 — 짧은 쪽에서 아래가 비지 않게.
+     카드가 한 장뿐이라 내용이 화면보다 짧아도, 페이저는 화면 아래까지 넓게 자리를
+     잡습니다. (내용 높이만큼만 잡으면 카드 아래 빈 여백이 페이저 밖으로 나가
+     그 자리에서는 스와이프가 먹지 않습니다.) */
   function vpSyncHeight(force) {
     const pager = $("vaultPager");
     if (!pager) return;
     const pane = $(sc.pane === "showcase" ? "vaultShowcasePane" : "vaultMinePane");
     if (!pane) return;
-    const h = Math.ceil(pane.getBoundingClientRect().height);
-    if (!h || (!force && h === vpHeight)) return;
+    const contentH = Math.ceil(pane.getBoundingClientRect().height);
+    if (!contentH) return;          /* 숨은 탭에서는 잰 높이가 0 — 그때는 건드리지 않습니다 */
+    const h = Math.max(contentH, vpViewportFill(pager));
+    if (!force && h === vpHeight) return;
     vpHeight = h;
     pager.style.height = `${h}px`;
   }
@@ -6667,7 +6684,26 @@
     let following = false;
     let swallowClick = false;
 
-    pager.addEventListener("pointerdown", (e) => {
+    /* 손짓을 받는 자리 — 페이저 안쪽은 물론, 카드가 끝난 뒤 페이저 아래에 남는
+       빈 여백(탭 안쪽)까지. 하단 내비·헤더·입력칸·가로 스크롤 상자는 비켜 둡니다. */
+    const vaultTab = $("tab-vault");
+    const NO_SWIPE = ".bottom-nav, header, input, textarea, select, [contenteditable='true'], [data-no-swipe], .chips-scroll, .brand-chips, .quick-chips";
+    const inSwipeZone = (t, e) => {
+      if (!t) return false;
+      if (t.closest("#vaultPager")) return true;
+      /* 탭 안쪽의 빈 여백(카드 아래 등) */
+      if (vaultTab && vaultTab.contains(t)) return !t.closest(NO_SWIPE);
+      /* 컨테이너·본문의 아래쪽 여백까지 — 보석함 탭이 보이는 동안만, 하단 내비 위쪽만 */
+      if (!(t === document.body || t === document.documentElement || t.classList.contains("container"))) return false;
+      const nav = document.querySelector(".bottom-nav");
+      const navRect = nav ? nav.getBoundingClientRect() : null;
+      const navTop = navRect && navRect.height ? navRect.top : (window.innerHeight || 0);
+      return !!e && e.clientY < navTop;
+    };
+
+    /* 페이저에만 붙이면 카드 아래 빈 여백에서 시작한 손짓을 놓칩니다 — 문서에서 받고,
+       받을 자리인지 위의 inSwipeZone 으로 걸러 냅니다. */
+    document.addEventListener("pointerdown", (e) => {
       id = null;
       following = false;
       dx = 0;
@@ -6677,7 +6713,7 @@
       if (jbEditing) return;          /* 편집 중에는 제품 끌기가 먼저입니다 */
       if (!ready()) return;
       const t = e.target instanceof Element ? e.target : null;
-      if (t && t.closest(".chips-scroll, input, textarea, select, [contenteditable='true'], [data-no-swipe]")) return;
+      if (!inSwipeZone(t, e)) return;
       if (t && innerScroller(t)) return;
       id = e.pointerId;
       sx = e.clientX;
@@ -6750,7 +6786,7 @@
     document.addEventListener("click", (e) => {
       if (!swallowClick) return;
       const t = e.target instanceof Element ? e.target : null;
-      if (!t || !t.closest("#vaultPager")) return;
+      if (!t || !inSwipeZone(t, e)) return;
       swallowClick = false;
       e.stopPropagation();
       e.preventDefault();
