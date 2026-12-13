@@ -4466,14 +4466,21 @@
   async function refreshAdminState() {
     state.isAdmin = false;
     const email = String((state.user && state.user.email) || "").toLowerCase();
+    let decided = false;
     if (sb && email) {
       try {
         const { data, error } = await sb.from("worthique_admins").select("email").limit(5);
         if (!error && Array.isArray(data)) {
+          decided = true;
           state.isAdmin = data.some((r) => String(r.email || "").toLowerCase() === email);
         }
       } catch (e) { state.isAdmin = false; }
     }
+    /* 관리자로 확인된 기기는 이 기기의 방문을 집계에서 뺍니다.
+       (저장해 두므로, 로그인 전 첫 화면을 열어도 세지 않습니다.)
+       관리자가 아닌 계정으로 확인되면 표시를 지워 그 기기는 다시 셉니다. */
+    if (state.isAdmin) setVisitExcluded(true);
+    else if (decided) setVisitExcluded(false);
     updateAdminUi();
     return state.isAdmin;
   }
@@ -4485,6 +4492,8 @@
     if (card) card.hidden = !state.isAdmin;
     const visitorCard = $("visitorCard");
     if (visitorCard) visitorCard.hidden = !state.isAdmin;
+    const excludeNote = $("visitorExcludeNote");
+    if (excludeNote) excludeNote.hidden = !visitExcluded();
     /* 관리자 계정이면 설정 → 방문자의 오늘·누적 숫자를 한 번 자동으로 채웁니다. */
     if (state.isAdmin && !state.visitorShown) {
       state.visitorShown = true;
@@ -4505,6 +4514,7 @@
   const VISIT_LS_SEEN = "wq_visit_seen";         // 누적에 한 번 센 기기 표시
   const VISIT_LS_KNOWN = "wq_visit_known";       // 마지막으로 본 숫자
   const VISIT_LS_MEMBERS = "wq_member_count";    // 마지막으로 확인한 회원 수
+  const VISIT_LS_EXCLUDE = "worthique_exclude_visit"; // 관리자 기기 — 내 방문은 세지 않음
 
   function visitLsGet(key) {
     try { return localStorage.getItem(key) || ""; } catch (e) { return ""; }
@@ -4515,6 +4525,18 @@
 
   function visitDayKey() {
     return todayStr().replace(/-/g, "");
+  }
+
+  function visitExcluded() {
+    return visitLsGet(VISIT_LS_EXCLUDE) === "1";
+  }
+
+  /* 관리자 기기 표시를 켜고 끕니다. 설정 → 방문자 카드의 작은 안내도 함께 맞춥니다. */
+  function setVisitExcluded(on) {
+    if (on) visitLsSet(VISIT_LS_EXCLUDE, "1");
+    else { try { localStorage.removeItem(VISIT_LS_EXCLUDE); } catch (e) { /* 무시 */ } }
+    const note = $("visitorExcludeNote");
+    if (note) note.hidden = !on;
   }
 
   async function visitHit(key) {
@@ -4540,8 +4562,10 @@
     } catch (e) { return null; }
   }
 
-  /* 누적 = 기기당 한 번, 오늘 = 기기당 하루 한 번만 셉니다. */
+  /* 누적 = 기기당 한 번, 오늘 = 기기당 하루 한 번만 셉니다.
+     관리자 기기로 저장된 곳에서는 hit 요청 자체를 보내지 않습니다. */
   function countVisit() {
+    if (visitExcluded()) return;
     const today = todayStr();
 
     if (!visitLsGet(VISIT_LS_SEEN)) {
