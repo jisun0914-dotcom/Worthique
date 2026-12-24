@@ -1540,7 +1540,7 @@ html.theme-dark .lock-screen {
 }
 html.theme-dark .lock-mark {
   border-color: rgba(212, 181, 129, 0.45);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 7px 18px rgba(0, 0, 0, 0.32);
 }
 html.theme-dark .lock-title { color: var(--text); font-weight: 400; }
 html.theme-dark .lock-sub { color: var(--text-sub); }
@@ -1557,7 +1557,7 @@ html.theme-dark .lock-key {
   color: var(--text);
   box-shadow: none;
 }
-html.theme-dark .lock-key::after { border-color: var(--hairline); }
+html.theme-dark .lock-key::after { border-color: rgba(212, 181, 129, 0.32); }
 html.theme-dark .lock-key:active { background: var(--gold-tint); }
 html.theme-dark .lock-key-soft {
   background: transparent;
