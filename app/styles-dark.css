@@ -588,8 +588,10 @@ html.theme-dark .modal-sheet {
 html.theme-dark .modal-close { background: #1C1C20; color: var(--text-sub); }
 
 html.theme-dark .toast {
-  background: #E9D6B0;
-  color: #141417;
+  background: rgba(24, 24, 28, 0.94);
+  color: var(--text);
+  border: 1px solid rgba(212, 181, 129, 0.34);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   font-weight: 400;
 }
 
@@ -1133,7 +1135,7 @@ html.theme-dark .dp-day.selected {
 html.theme-dark .dp-day.selected:active { background: var(--gold); }
 
 /* ==========================================================================
-   v8 — 정가 설정 개선 (다크 러셔리 보정)
+   v8 — 정가 설정 개선 (다크 럭셔리 보정)
    ========================================================================== */
 html.theme-dark .cat-admin-row { border-color: var(--hairline-soft); background: var(--card-2); }
 html.theme-dark .cat-admin-brand { color: var(--gold); }

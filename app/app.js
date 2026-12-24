@@ -829,7 +829,7 @@
     document.querySelectorAll(".theme-option").forEach((btn) => {
       btn.addEventListener("click", () => {
         const t = applyTheme(btn.dataset.theme, true);
-        showToast(t === "dark" ? "다크 러셔리 테마로 바꿨어요." : "아이보리 부티크 테마로 바꿨어요.");
+        showToast(t === "dark" ? "다크 럭셔리 테마로 바꿨어요." : "아이보리 부티크 테마로 바꿨어요.");
       });
     });
   }
