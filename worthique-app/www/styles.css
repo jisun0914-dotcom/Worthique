@@ -2869,6 +2869,40 @@ body.sr-lb-open { overflow: hidden; }
 }
 .jb-handles[hidden] { display: none; }
 
+/* 선택한 제품의 오른쪽 위 × — 실크 화보에서만 빼기(리스트·총액은 그대로). */
+.jb-hide-btn {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(176, 141, 84, 0.55);
+  background: rgba(255, 252, 246, 0.96);
+  color: #6B4E29;
+  box-shadow: 0 4px 12px -6px rgba(92, 64, 26, 0.8);
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+.jb-hide-btn svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+}
+.jb-hide-btn:active { transform: scale(0.9); background: #fff; }
+.jb-hide-btn:focus-visible { outline: 2px solid var(--gold-dark); outline-offset: 2px; }
+
+/* 편집 중 다시 그릴 때는 입장 애니메이션을 다시 돌리지 않습니다 */
+.jewel-box.is-revealed.is-editing .jb-piece { animation: none; }
+
 /* 편집 중 — 두 손가락 확대·회전과 한 손가락 끌기가 브라우저 확대·스크롤에
    먹히지 않도록 무대 전체의 터치 동작을 직접 다룹니다. */
 .jewel-box.is-editing .jb-stage { touch-action: none; }

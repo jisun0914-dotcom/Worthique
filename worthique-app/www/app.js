@@ -38,6 +38,7 @@
     priceAlertsUpdatedAt: "",
     urls: {},              // storage path → signed URL
     cutouts: {},           // AI 누끼 storage path → signed URL (없으면 빈 문자열)
+    photoRev: {},          // item.id → 사진 교체 시각(로컬) — 같은 cover.jpg 경로를 바꿔도 화보를 다시 그리게
     tab: "vault",
     brandFilter: "전체",
     sortBy: "return",
@@ -1627,6 +1628,8 @@
 
   function cutoutUrlFor(item) {
     if (!item || !item.id || !item.photo_path) return "";
+    /* 사진을 바꾼 직후(새 누끼를 아직 저장하지 못한 상태)에는 저장된 옛 누끼를 쓰지 않습니다. */
+    if (isCutStale(item.id)) return "";
     return state.cutouts[cutoutPath(item.id)] || "";
   }
 
@@ -1694,17 +1697,30 @@
     const { error } = await sb.storage.from(BUCKET).upload(path, blobOrFile, {
       contentType: contentType || (blobOrFile && blobOrFile.type) || "application/octet-stream",
       upsert: true,
-      cacheControl: "3600"
+      /* 같은 경로(cover.jpg · cutout.png)를 덮어쓸 때 CDN·브라우저가 옛 이미지를
+         돌려주지 않도록 캐시하지 않습니다. */
+      cacheControl: "0"
     });
     if (error) throw error;
     delete state.urls[path];
   }
 
+  /* 경로를 Storage 에서 지웁니다. 실제로 지워졌는지(오류 여부)를 돌려줍니다 —
+     supabase remove() 는 실패해도 throw 하지 않고 { error } 를 돌려주므로 확인이 필요합니다. */
   async function removePaths(paths) {
     const list = (paths || []).filter((p) => p && !isDirectPhotoSrc(p));
-    if (!list.length) return;
-    try { await sb.storage.from(BUCKET).remove(list); } catch (e) {}
-    list.forEach((p) => delete state.urls[p]);
+    if (!list.length) return true;
+    let ok = true;
+    try {
+      const { error } = await sb.storage.from(BUCKET).remove(list);
+      if (error) { ok = false; console.warn("storage remove failed", error); }
+    } catch (e) { ok = false; console.warn("storage remove failed", e); }
+    list.forEach((p) => {
+      delete state.urls[p];
+      delete state.cutouts[p];
+      cutCache.delete(p);
+    });
+    return ok;
   }
 
   /* ---------------------------------------------------------------- 렌더링 */
@@ -1901,6 +1917,37 @@
   const cutCache = new Map();           /* 사진 주소 → { src, ratio } | null */
   const cutJobs = new Map();
 
+  /* 사진 교체 후 새 누끼가 실제로 저장되기 전까지는 스스로 표시를 남깁니다.
+     Storage 의 cutout.png 삭제·덮어쓰기가 일시적으로 실패하거나 CDN 에 이전 이미지가
+     잠시 남아도, 다음에 앱을 열 때 옛 누끼를 보여 주지 않고 새 사진으로 다시 만듭니다. */
+  const CUT_STALE_KEY = "worthique_cutout_stale_v1";
+  let cutStale = (() => {
+    try {
+      const raw = localStorage.getItem(CUT_STALE_KEY);
+      const o = raw ? JSON.parse(raw) : null;
+      return o && typeof o === "object" ? o : {};
+    } catch (e) { return {}; }
+  })();
+  function persistCutStale() {
+    try {
+      if (Object.keys(cutStale).length) localStorage.setItem(CUT_STALE_KEY, JSON.stringify(cutStale));
+      else localStorage.removeItem(CUT_STALE_KEY);
+    } catch (e) { /* 저장소를 못 써도 이번 화면은 그대로 */ }
+  }
+  function markCutStale(itemId) {
+    if (!itemId) return;
+    cutStale[String(itemId)] = Date.now();
+    persistCutStale();
+  }
+  function clearCutStale(itemId) {
+    const k = String(itemId);
+    if (k in cutStale) { delete cutStale[k]; persistCutStale(); }
+  }
+  function isCutStale(itemId) {
+    return !!itemId && (String(itemId) in cutStale);
+  }
+  const cutGen = new Map();             /* item.id → 사진 교체 세대 (진행 중이던 옛 누끼 결과 무효화) */
+
   function seededRandom(seed) {
     let a = seed >>> 0;
     return function next() {
@@ -2052,6 +2099,60 @@
             if (d[qi + 3] > 0 && d[qi + 3] < 210) d[qi + 3] = Math.round(d[qi + 3] * 0.72);
           }
         }
+      }
+    }
+    /* 크기를 가리지 않는 순수 형광 크로마키 초록(#00FF00) 제거 — 키잉·저장 누끼 양쪽 공용.
+       사슬·장식 사이에 완전히 갇힌 초록 구멍은 바깥 투명 경계와 닿지 않아 depth BFS 에도,
+       700px 상한의 pocket 탐색에도 걸리지 않습니다(다미아니 목걸이 체인 안쪽 구멍).
+       · AI 크로마키(keyed && chroma): G≥150, G−max(R,B)≥75, 초록 우위가 G의 45% 이상이면
+         크기와 상관없이 전역으로 지웁니다 — 배경이 #00FF00 임을 알고 있으므로 안전합니다.
+       · 저장된 누끼(!keyed): 더 엄격한 조건(≥155 / ≥80 / ≥48%)만 전역 제거해
+         에메랄드·말라카이트·초록 가죽(RGB 30,160,90 → G−max=70, 70/160=43.75%)은 보존합니다. */
+    const globalKill = new Uint8Array(total);
+    for (let p = 0; p < total; p += 1) {
+      if (!a0[p] || kill[p]) continue;
+      const i = p * 4;
+      const g = d[i + 1];
+      const mx = Math.max(d[i], d[i + 2]);
+      const ex = g - mx;
+      if (keyed) {
+        if (chroma && g >= 150 && ex >= 75 && ex >= g * 0.45) { kill[p] = 1; globalKill[p] = 1; }
+      } else if (g >= 155 && ex >= 80 && ex >= g * 0.48) {
+        kill[p] = 1; globalKill[p] = 1;
+      }
+    }
+    /* 방금 지운 구멍의 주변 1~3px — 초록 번짐은 G를 max(R,B)로 당기고,
+       아직 형광 초록이 반투명하게 남은 테두리 픽셀은 투명하게 지웁니다. */
+    {
+      let front = globalKill;
+      for (let pass = 0; pass < 3; pass += 1) {
+        const nextFront = new Uint8Array(total);
+        for (let y = 0; y < h; y += 1) {
+          for (let x = 0; x < w; x += 1) {
+            const p = y * w + x;
+            if (!a0[p] || kill[p]) continue;
+            let near = false;
+            for (let dy = -1; dy <= 1 && !near; dy += 1) {
+              const yy = y + dy;
+              if (yy < 0 || yy >= h) continue;
+              for (let dx = -1; dx <= 1; dx += 1) {
+                const xx = x + dx;
+                if (xx < 0 || xx >= w) continue;
+                if (front[yy * w + xx]) { near = true; break; }
+              }
+            }
+            if (!near) continue;
+            nextFront[p] = 1;
+            const i = p * 4;
+            const g = d[i + 1];
+            const mx = Math.max(d[i], d[i + 2]);
+            const ex = g - mx;
+            if (ex <= 5) continue;
+            if (a0[p] < 250 && g >= 120 && ex > 50) { kill[p] = 1; continue; }
+            d[i + 1] = mx;
+          }
+        }
+        front = nextFront;
       }
     }
     /* 저장된 누끼(비크로마키 경로) — 경계와 떨어진 크로마키 초록 잔재를 찾아 지웁니다.
@@ -2523,6 +2624,7 @@
     if (aiCutJobs.has(it.id)) return aiCutJobs.get(it.id);
     /* 한 번 실패한 제품은 이번 실행에서 다시 AI 를 부르지 않습니다. */
     if (aiCutTried.has(it.id)) return fallbackLocalCut(it);
+    const gen0 = cutGen.get(it.id) || 0;   /* 사진 교체 세대 — 진행 중 사진이 바뀌면 옛 결과를 버립니다 */
     const job = (async () => {
       const url = photoUrl(it.photo_path);
       if (!url) return null;
@@ -2555,15 +2657,23 @@
         const cut = cutPhoto(cutImg, AI_CUT_MAX);   /* 크로마키 초록(옛 흰 배경도) → 투명 */
         if (!cut) throw new Error("background removal failed");
 
+        /* 그사이 사진이 바뀌었으면 옛 누끼를 저장·표시하지 않습니다. */
+        if ((cutGen.get(it.id) || 0) !== gen0) return null;
+
         const path = cutoutPath(it.id);
         try {
+          const prevCutUrl = state.cutouts[path] || "";
+          if (prevCutUrl) cutCache.delete(prevCutUrl);
+          cutCache.delete(path);
           await uploadFile(path, dataUrlToBlob(cut.src), "image/png");
           const { data: signed } = await sb.storage.from(BUCKET).createSignedUrl(path, 3600);
           state.cutouts[path] = (signed && signed.signedUrl) || "";
+          clearCutStale(it.id);          /* 새 누끼가 Storage 에 저장됨 — 이제 옛 표시를 지웁니다 */
         } catch (saveErr) {
           /* 저장에 실패해도 이번 화면에서는 투명 누끼를 그대로 보여 줍니다. */
           console.warn("cutout save failed", saveErr);
         }
+        if ((cutGen.get(it.id) || 0) !== gen0) return null;
         applyCut(it, cut);
         return cut;
       } catch (e) {
@@ -2573,7 +2683,7 @@
         unmarkPending(it.id);
         return fallbackLocalCut(it);
       } finally {
-        aiCutJobs.delete(it.id);
+        if (aiCutJobs.get(it.id) === job) aiCutJobs.delete(it.id);
       }
     })();
     aiCutJobs.set(it.id, job);
@@ -2606,6 +2716,7 @@
       const url = photoUrl(it.photo_path);
       if (!url) return;
       if (cutCache.has(`cut:${it.id}`)) return;
+      if (isCutStale(it.id)) cutCache.delete(url);   /* 사진 교체 직후 — 새 사진으로 다시 만듭니다 */
       const saved = cutoutUrlFor(it);
       if (saved) { loadSavedCut(saved, it); return; }
       if (cutCache.has(url)) { applyLocalCut(it, cutCache.get(url)); return; }
@@ -2930,15 +3041,34 @@
       if (!p || typeof p !== "object") return;
       const x = Number(p.x), y = Number(p.y), s = Number(p.scale), z = Number(p.z), r = Number(p.rotate);
       if (!isFinite(x) || !isFinite(y)) return;
-      out[id] = {
+      const item = {
         x: Math.max(2, Math.min(98, x)),
         y: Math.max(2, Math.min(98, y)),
         scale: isFinite(s) ? Math.max(JB_SCALE_MIN, Math.min(JB_SCALE_MAX, s)) : 1,
         rotate: isFinite(r) ? normDeg(r) : null,
         z: isFinite(z) ? z : 0
       };
+      /* 실크 화보에서만 잠시 빼 둔 제품(편집 모드의 × 버튼) — 자리는 그대로 둔 채 표시만 합니다. */
+      if (p.hidden === true) item.hidden = true;
+      out[id] = item;
     });
     return out;
+  }
+
+  /* 실크 화보에서 뺀(숨김) 제품 — DB·리스트·총액에는 그대로 남습니다. */
+  function isJbHidden(id) {
+    const s = jbPlaces[String(id)];
+    return !!(s && s.hidden);
+  }
+  function jbBoxListFor(list) {
+    return photoOnly(list).filter((it) => !isJbHidden(it.id));
+  }
+  function jbHiddenSig() {
+    return Object.keys(jbPlaces)
+      .filter((id) => jbPlaces[id] && jbPlaces[id].hidden).sort().join(",");
+  }
+  function jbSceneSig(list) {
+    return list.map((it) => `${it.id}:${it.photo_path || ""}:${state.photoRev[it.id] || 0}`).join("|");
   }
 
   function loadJbPlaces() {
@@ -3098,7 +3228,7 @@
 
   /* 지금 배치를 화면 전체에 다시 입힙니다 (되돌리기·취소 공용 — 새로 그리지 않아 애니메이션 없음). */
   function jbApplyAll() {
-    const list = photoOnly(state.vaultFiltered || state.items);
+    const list = jbBoxListFor(state.vaultFiltered || state.items);
     if (!list.length) return;
     const built = sceneLayout(list);
     const kase = $("jewelCase");
@@ -3114,6 +3244,30 @@
       el.style.setProperty("--z", String(p.z));
     });
     scheduleJbHandles();
+  }
+
+  /* 실크 화보를 지금 상태(숨김 제품 제외)로 다시 그립니다 — 편집 중 숨기기·되돌리기용.
+     입장 애니메이션 없이 그대로 다시 그려 편집 중 화면이 튀지 않습니다. */
+  function jbRefreshScene() {
+    const list = jbBoxListFor(state.vaultFiltered || state.items);
+    state.vaultSceneSig = jbSceneSig(list);
+    paintScene(list);
+    queueCutouts(list);
+    scheduleJbHandles();
+    paintJbTools();
+  }
+
+  /* 편집 중 선택한 제품을 실크 화보에서만 뺍니다 — DB·리스트·총액은 그대로.
+     되돌리기(undo)나 취소로 언제든 다시 담을 수 있습니다. */
+  function jbHideSelected() {
+    if (!jbEditing || !jbSelId) return;
+    const id = String(jbSelId);
+    const cur = currentPlace(id) || { x: 50, y: 50, scale: 1, z: 10 };
+    jbPushHistory();                            /* 숨기기 직전 배치를 기록 — 되돌리기로 복구 */
+    jbPlaces[id] = Object.assign({}, cur, { hidden: true });
+    selectJbPiece(null);
+    jbRefreshScene();
+    showToast("화보에서 뺐어요 · 리스트엔 그대로 있어요 (↺ 되돌리기로 복구)");
   }
 
   /* top=true → 맨 앞으로, false → 맨 뒤로. 선택한 제품만 순서를 옮깁니다. */
@@ -3132,9 +3286,33 @@
   }
 
   function undoJbChange() {
-    if (!jbEditing || !jbHistory.length) return;
+    if (!jbEditing) return;
+    if (!jbHistory.length) {
+      /* 되돌릴 기록이 없을 때(앱을 다시 열었을 때 등) — 숨긴 제품이 있으면 모두 다시 담습니다. */
+      if (!jbHiddenSig()) return;
+      jbPushHistory(jbClonePlaces(jbPlaces));
+      Object.keys(jbPlaces).forEach((id) => {
+        if (jbPlaces[id] && jbPlaces[id].hidden) {
+          const p = Object.assign({}, jbPlaces[id]);
+          delete p.hidden;
+          jbPlaces[id] = p;
+        }
+      });
+      jbRefreshScene();
+      saveJbPlaces();
+      paintJbTools();
+      return;
+    }
+    const beforeHidden = jbHiddenSig();
     jbPlaces = jbHistory.pop() || {};
-    jbApplyAll();
+    if (beforeHidden !== jbHiddenSig()) {
+      /* 숨김 상태가 바뀌었으면 화면에 제품을 다시 얹거나 빼야 합니다. */
+      const keepSel = jbSelId && pieceFor(jbSelId) ? jbSelId : null;
+      jbRefreshScene();
+      selectJbPiece(keepSel);
+    } else {
+      jbApplyAll();
+    }
     saveJbPlaces();
     paintJbTools();
   }
@@ -3142,6 +3320,7 @@
   /* 취소 — 편집에 들어올 때의 배치로 되돌리고, 저장하지 않은 채 나갑니다. */
   function cancelJbEditing() {
     if (!jbEditing) return;
+    const beforeHidden = jbHiddenSig();
     if (jbEntry) {
       jbPlaces = jbClonePlaces(jbEntry.places);
       try {
@@ -3154,7 +3333,8 @@
     jbChangeSnap = null;
     jbChangePushed = false;
     selectJbPiece(null);
-    jbApplyAll();
+    if (beforeHidden !== jbHiddenSig()) jbRefreshScene();
+    else jbApplyAll();
     setJbEditing(false);
   }
 
@@ -3190,11 +3370,24 @@
     if (!jbEditing || !jbSelId) { wrap.hidden = true; return; }
     const box = jbPieceBox(jbSelId);
     if (!box) { wrap.hidden = true; return; }
+    const kase = $("jewelCase");
     wrap.hidden = false;
     wrap.style.left = `${box.left - 5}px`;
     wrap.style.top = `${box.top - 5}px`;
     wrap.style.width = `${box.width + 10}px`;
     wrap.style.height = `${box.height + 10}px`;
+    /* 선택 테두리 오른쪽 위 모서리의 × — 화보 밖으로 잘리지 않게 상자 안쪽으로 살짝 물립니다. */
+    const hideBtn = $("jbHideBtn");
+    if (hideBtn && kase) {
+      const cw = kase.clientWidth, ch = kase.clientHeight;
+      const bw = 28, bh = 28;
+      let bx = box.width + 10 - bw + 8;       /* 기본은 오른쪽 위 모서리에 반쯤 걸치게 */
+      let by = -10;
+      if (cw && box.left - 5 + bx + bw > cw - 2) bx = cw - 2 - bw - (box.left - 5);
+      if (ch && box.top - 5 + by < 2) by = 2 - (box.top - 5);
+      hideBtn.style.left = `${Math.round(bx)}px`;
+      hideBtn.style.top = `${Math.round(by)}px`;
+    }
   }
 
   function paintJbTools() {
@@ -3212,7 +3405,8 @@
     if (tools) {
       tools.querySelectorAll('[data-jb-tool="front"], [data-jb-tool="back"]').forEach((b) => { b.disabled = !jbSelId; });
       const undo = tools.querySelector('[data-jb-tool="undo"]');
-      if (undo) undo.disabled = !jbHistory.length;
+      /* 되돌릴 기록이 없어도 숨긴 제품이 있으면 되돌리기로 다시 담을 수 있습니다. */
+      if (undo) undo.disabled = !jbHistory.length && !jbHiddenSig();
     }
     updateJbHandles();
   }
@@ -3286,6 +3480,16 @@
       else if (act === "cancel") cancelJbEditing();
       else if (act === "done") finishJbEditing();
     });
+
+    /* 선택 테두리 오른쪽 위의 × — 실크 화보에서만 빼기(리스트·총액은 그대로) */
+    const hideBtn = $("jbHideBtn");
+    if (hideBtn) {
+      hideBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        jbHideSelected();
+      });
+    }
 
     /* ---------- 한 손가락: 끌어서 옮기기 / 두 손가락: 벌려 키우고 돌리기 ---------- */
     const pieceCenter = (id) => {
@@ -3555,7 +3759,7 @@
     if (relayoutRaf) return;
     relayoutRaf = requestAnimationFrame(() => {
       relayoutRaf = 0;
-      const list = photoOnly(state.vaultFiltered || state.items);
+      const list = jbBoxListFor(state.vaultFiltered || state.items);
       const scene = $("jewelBoxScene");
       const kase = $("jewelCase");
       if (!scene || !kase || !list.length) return;
@@ -3652,16 +3856,16 @@
       return;
     }
     if (box) box.hidden = false;
-    const boxItems = photoOnly(allSorted);
+    const boxItems = jbBoxListFor(allSorted);
     /* 칩을 눌렀을 때는 아래 리스트만 다시 그립니다 — 실크 화보는 그대로(반짝임도 다시 시작하지 않음). */
-    const boxSig = boxItems.map((it) => `${it.id}:${it.photo_path || ""}`).join("|");
+    const boxSig = jbSceneSig(boxItems);
     if (state.vaultSceneSig !== boxSig) {
       state.vaultSceneSig = boxSig;
       paintScene(boxItems);
       queueCutouts(boxItems);
       playBoxReveal();
     }
-    setBoxNotice(boxItems.length ? null : "nophoto");
+    setBoxNotice(photoOnly(allSorted).length ? null : "nophoto");
 
     if (!filtered.length) {
       wrap.innerHTML = `
@@ -4230,18 +4434,37 @@
       // 사진 업로드 (새 파일을 고른 경우에만)
       if (state.formPhotoFile) {
         try {
+          const oldPhotoUrl = (oldItem && photoUrl(oldItem.photo_path)) || photoUrl(state.formPhotoPath) || "";
           const path = `${uid}/items/${itemId}/cover.jpg`;
           const dataUrl = await new Promise((resolve) => compressImage(state.formPhotoFile, 1600, resolve));
           const blob = dataUrl ? dataUrlToBlob(dataUrl) : state.formPhotoFile;
           await uploadFile(path, blob, dataUrl ? "image/jpeg" : (state.formPhotoFile.type || "image/jpeg"));
           const { error } = await sb.from("items").update({ photo_path: path }).eq("id", itemId);
           if (error) throw error;
-          /* 사진이 바뀌면 지난 AI 누끼는 지우고, 화보에서 새 사진으로 다시 만듭니다. */
+          /* 사진이 바뀌면 지난 AI 누끼는 지우고, 화보에서 새 사진으로 다시 만듭니다.
+             cover.jpg·cutout.png 모두 같은 경로를 덮어쓰므로, 서명 URL(state.urls)·저장 누끼
+             표시(state.cutouts)·메모리 누끼 캐시(cutCache: 옛 사진 주소·옛 누끼 주소·cut:id)를
+             전부 비우고, 화보를 그리던 서명(state.vaultSceneSig)도 새로 그리게 합니다. */
           const cp = cutoutPath(itemId);
+          const oldCutUrl = state.cutouts[cp] || "";
+          [oldPhotoUrl, photoUrl(oldItem && oldItem.photo_path), photoUrl(path)].forEach((u) => {
+            if (u) cutCache.delete(u);
+          });
+          if (oldCutUrl) cutCache.delete(oldCutUrl);
           cutCache.delete(`cut:${itemId}`);
+          cutCache.delete(path);
           aiCutTried.delete(itemId);
+          aiCutJobs.delete(itemId);
+          cutGen.set(itemId, (cutGen.get(itemId) || 0) + 1);   /* 진행 중이던 옛 누끼 응답을 무효화 */
+          delete state.urls[path];
+          delete state.urls[cp];
           delete state.cutouts[cp];
-          await removePaths([cp]);
+          state.photoRev[itemId] = Date.now();
+          /* Storage 삭제가 실패하거나 CDN 에 옛 파일이 잠시 남아도,
+             새 누끼를 저장할 때까지는 옛 누끼를 쓰지 않도록 표시를 남깁니다. */
+          markCutStale(itemId);
+          const removed = await removePaths([cp]);
+          if (!removed) console.warn("cutout remove failed — stale marker keeps regeneration", cp);
         } catch (photoErr) {
           showToast("제품은 저장됐지만 사진은 올리지 못했어요. 다시 시도해 주세요.");
         }
