@@ -917,6 +917,16 @@ html.theme-dark .theme-swatch { border-color: rgba(212, 181, 129, 0.18); }
   line-height: 1.5;
 }
 
+/* 사진 선택 버튼 아래 — 목걸이는 줄을 빼고 펜던트가 잘 보이게 찍도록 조용한 한 줄 안내 */
+.photo-ai-tip {
+  margin: 4px 1px 0;
+  font-size: 11px;
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+  color: var(--text-muted);
+  word-break: keep-all;
+}
+
 /* 기본 상태: 넓고 깔끔한 버튼 두 개 */
 .photo-ai-btn-row { display: flex; gap: 10px; }
 .photo-ai-main-btn {
@@ -1059,6 +1069,7 @@ html.theme-dark .photo-ai-badge {
 }
 html.theme-dark .photo-ai-hint { color: var(--text-muted); }
 html.theme-dark .jb-photo-hint { color: var(--text-muted); }
+html.theme-dark .photo-ai-tip { color: var(--text-muted); }
 html.theme-dark .photo-ai-note { color: var(--text-muted); }
 html.theme-dark .ai-scan-btn {
   border-color: rgba(212, 181, 129, 0.45);

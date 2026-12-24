@@ -3800,6 +3800,7 @@
     genie.insertAdjacentHTML("beforeend", frag.join(""));
   }
 
+  let jbSettleTimer = 0;
   function playBoxReveal() {
     const box = $("jewelBox");
     const kase = $("jewelCase");
@@ -3808,9 +3809,16 @@
     seedSparks();
     /* 빛이 카드 밖으로 새지 않게, 화보 폭에 맞춰 퍼지는 거리를 잡습니다. */
     if (kase && genie) genie.style.setProperty("--spread", `${Math.round(kase.clientWidth * 0.4)}px`);
-    box.classList.remove("is-revealed");
+    box.classList.remove("is-revealed", "is-settled");
     void box.offsetWidth; /* 애니메이션을 다시 처음부터 */
     box.classList.add("is-revealed");
+    /* 입장 애니메이션(0.92s + 제품별 지연)이 모두 끝나면 is-settled 를 붙입니다.
+       그 뒤에는 CSS 가 animation 없이 opacity 1 로 제품을 그대로 두므로,
+       편집 모드를 드나들거나 화보를 다시 그려도 사진이 사라지거나 다시 펼쳐지지 않습니다. */
+    const n = box.querySelectorAll("#jewelBoxScene .jb-piece").length;
+    const settleMs = 300 + Math.max(0, n - 1) * 50 + 920 + 150;
+    clearTimeout(jbSettleTimer);
+    jbSettleTimer = setTimeout(() => { box.classList.add("is-settled"); }, settleMs);
   }
 
   function renderVault() {

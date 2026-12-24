@@ -2900,8 +2900,15 @@ body.sr-lb-open { overflow: hidden; }
 .jb-hide-btn:active { transform: scale(0.9); background: #fff; }
 .jb-hide-btn:focus-visible { outline: 2px solid var(--gold-dark); outline-offset: 2px; }
 
-/* 편집 중 다시 그릴 때는 입장 애니메이션을 다시 돌리지 않습니다 */
-.jewel-box.is-revealed.is-editing .jb-piece { animation: none; }
+/* 편집 중이거나 입장 애니메이션이 끝난 뒤(is-settled)에는 다시 그려도 입장 애니메이션을
+   돌리지 않습니다. .jb-piece 의 기본 opacity 는 0 이고 입장 애니메이션(jb-piece-in, fill both)만이
+   끝값을 opacity 1 로 잡아 주므로, animation 만 끄면 편집하는 순간 모든 제품이 사라집니다.
+   animation: none 과 함께 opacity: 1 을 반드시 지정합니다. */
+.jewel-box.is-revealed.is-editing .jb-piece,
+.jewel-box.is-revealed.is-settled .jb-piece {
+  animation: none;
+  opacity: 1;
+}
 
 /* 편집 중 — 두 손가락 확대·회전과 한 손가락 끌기가 브라우저 확대·스크롤에
    먹히지 않도록 무대 전체의 터치 동작을 직접 다룹니다. */
