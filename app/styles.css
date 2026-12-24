@@ -731,6 +731,8 @@ html, body {
   scrollbar-width: none;
 }
 .chips-scroll::-webkit-scrollbar { display: none; }
+/* 브랜드 필터 칩 바 — 리스트 보기에서만 보입니다(실크 보석함에서는 숨김) */
+#brandFilterChips[hidden] { display: none; }
 
 .chip {
   flex: 0 0 auto;
@@ -3147,12 +3149,10 @@ body.sr-lb-open { overflow: hidden; }
   align-items: center;
 }
 
-/* 내 보석함 — [▦|≡] 보기 전환과 같은 줄 가운데 (세로 여백을 늘리지 않음) */
+/* 내 보석함 — 보기 전환 없이 한 화면, 보석함과 감정서 카드 사이 가운데 */
 .vault-bar .vp-dots {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  position: static;
+  transform: none;
 }
 
 /* 보석함 구경 — 제목과 같은 줄 끝 */
@@ -3190,12 +3190,12 @@ body.sr-lb-open { overflow: hidden; }
   border-color: var(--gold);
 }
 
-/* ---------------------------------------------- 보석함 ↔ 리스트 전환 */
+/* ---------------------------------------------- 내 보석함 페이지 점 (한 화면에 합친 뒤로 보기 전환 없음) */
 .vault-bar {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   gap: 10px;
   margin: 2px 2px 10px;
 }

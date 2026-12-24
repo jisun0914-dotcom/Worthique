@@ -41,8 +41,8 @@
     tab: "vault",
     brandFilter: "전체",
     sortBy: "return",
-    vaultView: "box",      // 'box' = 실크 화보 보석함(기본), 'list' = 기존 리스트
     vaultFiltered: [],     // 화보에 지금 놓인 제품 (누끼 비율이 도착하면 자리를 다시 잡기 위해)
+    vaultSceneSig: "",     // 실크 화보에 마지막으로 그린 제품 서명(같으면 다시 그리지 않음)
     formPhotoFile: null,
     formPhotoPath: "",     // 수정 모드에서 기존 경로
     formPhotoPreviewUrl: "",
@@ -1955,22 +1955,25 @@
     const chroma = keyed && bgs.some((c) => c[1] > 140 && c[1] - Math.max(c[0], c[2]) > 74);
     const killDist = chroma ? 96 : 26;   /* 배경색과 이만큼 가까운 테두리 = 배경이 남은 픽셀 */
     const spill = chroma ? 1 : 0;        /* 초록이 번진 만큼 G 를 R·B 쪽으로 당기는 세기(1px 은 완전히) */
-    /* 테두리에서 안쪽으로 갈수록 약하게 — 1px 100%, 6px 35% */
-    const SPILL_DEPTH = [1, 0.9, 0.8, 0.65, 0.5, 0.35];
+    /* 테두리에서 안쪽으로 — 1~2px 100%, 3px 98%, 4px 92%, 5px 85%, 6px 75%.
+       얇은 금줄 끊김에 밴 크로마키 초록이 2~3px 안쪽까지 남던 것을 확실히 걷어 냅니다. */
+    const SPILL_DEPTH = [1, 1, 0.98, 0.92, 0.85, 0.75];
+    /* 크로마키 키잉은 6px, 이미 저장된 누끼(refineCut)는 경계 4px 안쪽까지만 봅니다. */
+    const MAX_DEPTH = chroma ? 6 : 4;
     const a0 = new Uint8Array(total);
     for (let p = 0; p < total; p += 1) a0[p] = d[p * 4 + 3];
 
-    /* 투명한 곳에서 안쪽으로 몇 픽셀인지(depth). Gemini 가 그린 초록 번짐은 2~4px 깊이까지 남습니다. */
-    let depth = null;
-    if (keyed) {
-      depth = new Uint8Array(total).fill(255);      /* 255 = 아직 모름, 0 = 투명 */
+    /* 투명한 곳에서 안쪽으로 몇 픽셀인지(depth). Gemini 가 그린 초록 번짐은 2~4px 깊이까지 남습니다.
+       저장된 누끼(비크로마키 경로)에서도 투명 경계 4px 안쪽의 초록 번짐을 걷어 내는 데 씁니다. */
+    const depth = new Uint8Array(total).fill(255);      /* 255 = 아직 모름, 0 = 투명 */
+    {
       const queue = new Int32Array(total);
       let qs = 0, qe = 0;
       for (let p = 0; p < total; p += 1) if (!a0[p]) { depth[p] = 0; queue[qe++] = p; }
       while (qs < qe) {
         const p = queue[qs++];
         const dd = depth[p];
-        if (dd >= 6) continue;
+        if (dd >= MAX_DEPTH) continue;
         const x = p % w, y = (p - x) / w;
         if (x > 0 && depth[p - 1] === 255) { depth[p - 1] = dd + 1; queue[qe++] = p - 1; }
         if (x < w - 1 && depth[p + 1] === 255) { depth[p + 1] = dd + 1; queue[qe++] = p + 1; }
@@ -1996,13 +1999,24 @@
             }
             if (near) { kill[p] = 1; continue; }
           }
-          if (spill && dd <= 6) {                       /* 초록 번짐(green spill) 걷어 내기 */
+          const mx = Math.max(d[i], d[i + 2]);
+          /* 경계 2px 안쪽의 순수 크로마키 초록 점은 통째로 지웁니다(끊김 위에 남은 초록 방울). */
+          if (chroma && dd >= 1 && dd <= 2 && d[i + 1] > 140 && d[i + 1] - mx > 55) { kill[p] = 1; continue; }
+          if (spill && dd >= 1 && dd <= 6) {            /* 초록 번짐(green spill) 걷어 내기 */
             const str = spill * SPILL_DEPTH[dd - 1];
-            const mx = Math.max(d[i], d[i + 2]);
-            if (d[i + 1] > mx + 3) d[i + 1] = Math.round(mx + (d[i + 1] - mx) * (1 - str));
+            if (d[i + 1] > mx) d[i + 1] = Math.round(mx + (d[i + 1] - mx) * (1 - str));
           }
           if (a0[p] < 150) d[i + 3] = Math.round(a0[p] * 0.82);
         } else {
+          /* 이미 저장된 누끼의 초록 번짐 — 투명 경계 4px 안쪽만 다듬습니다.
+             에메랄드·말라카이트·초록 가방처럼 넓은 정상 초록 제품 색은 그대로 둡니다. */
+          const dd = depth[p];
+          if (dd >= 1 && dd <= 4) {
+            const mx = Math.max(d[i], d[i + 2]);
+            const g = d[i + 1];
+            if (dd <= 3 && g > 130 && g - mx > 60) { kill[p] = 1; continue; }   /* 순수 크로마키 초록 덩어리 */
+            if (g - mx > 10) d[i + 1] = mx;                                    /* 초록 번짐 → R·B 중 큰 쪽까지 */
+          }
           let edge = false;
           for (let dy = -1; dy <= 1 && !edge; dy += 1) {
             const yy = y + dy;
@@ -2038,6 +2052,42 @@
             if (d[qi + 3] > 0 && d[qi + 3] < 210) d[qi + 3] = Math.round(d[qi + 3] * 0.72);
           }
         }
+      }
+    }
+    /* 저장된 누끼(비크로마키 경로) — 경계와 떨어진 아주 작은 크로마키 초록 점만 지웁니다.
+       가방 위에 찍힌 몇 픽셀짜리 얼룩은 고립 성분(12px 이하)이라 지워지고,
+       에메랄드·말라카이트 같은 진짜 초록 제품은 면적이 커서 그대로 남습니다. */
+    if (!keyed) {
+      const mark = new Uint8Array(total);
+      const stack = new Int32Array(total);
+      const comp = new Int32Array(12);
+      const isChromaGreen = (q) => {
+        const qi = q * 4;
+        const g = d[qi + 1];
+        return g > 130 && g - Math.max(d[qi], d[qi + 2]) > 60;
+      };
+      for (let p0 = 0; p0 < total; p0 += 1) {
+        if (kill[p0] || !a0[p0] || mark[p0] || !isChromaGreen(p0)) continue;
+        let sp = 0, cnt = 0, big = false;
+        stack[sp++] = p0; mark[p0] = 1;
+        while (sp > 0) {
+          const q = stack[--sp];
+          if (cnt >= comp.length) { big = true; break; }
+          comp[cnt++] = q;
+          const qx = q % w, qy = (q - qx) / w;
+          for (let dy = -1; dy <= 1; dy += 1) {
+            const yy = qy + dy;
+            if (yy < 0 || yy >= h) continue;
+            for (let dx = -1; dx <= 1; dx += 1) {
+              const xx = qx + dx;
+              if (xx < 0 || xx >= w) continue;
+              const qq = yy * w + xx;
+              if (mark[qq] || kill[qq] || !a0[qq] || !isChromaGreen(qq)) continue;
+              mark[qq] = 1; stack[sp++] = qq;
+            }
+          }
+        }
+        if (!big) for (let k = 0; k < cnt; k += 1) kill[comp[k]] = 1;
       }
     }
     for (let p = 0; p < total; p += 1) if (kill[p]) d[p * 4 + 3] = 0;
@@ -3456,7 +3506,6 @@
     if (relayoutRaf) return;
     relayoutRaf = requestAnimationFrame(() => {
       relayoutRaf = 0;
-      if (state.vaultView === "list") return;
       const list = photoOnly(state.vaultFiltered || state.items);
       const scene = $("jewelBoxScene");
       const kase = $("jewelCase");
@@ -3502,7 +3551,7 @@
     const box = $("jewelBox");
     const kase = $("jewelCase");
     const genie = $("jewelBoxGenie");
-    if (!box || box.hidden || state.vaultView === "list") return;
+    if (!box || box.hidden) return;
     seedSparks();
     /* 빛이 카드 밖으로 새지 않게, 화보 폭에 맞춰 퍼지는 거리를 잡습니다. */
     if (kase && genie) genie.style.setProperty("--spread", `${Math.round(kase.clientWidth * 0.4)}px`);
@@ -3518,64 +3567,66 @@
     items.forEach((it) => { if (it.brand && !owned.includes(it.brand)) owned.push(it.brand); });
     if (state.brandFilter !== "전체" && !owned.includes(state.brandFilter)) state.brandFilter = "전체";
 
-    chipsWrap.innerHTML = ["전체", ...owned].map((n) => `
-      <button class="chip ${state.brandFilter === n ? "active" : ""}" data-brand-filter="${esc(n)}" type="button">${esc(n)}</button>
-    `).join("");
-
-    let filtered = state.brandFilter === "전체" ? [...items] : items.filter((it) => it.brand === state.brandFilter);
-
-    if (state.sortBy === "return") {
-      filtered = sortByReturnDesc(filtered);
-    } else if (state.sortBy === "price") {
-      filtered.sort((a, b) => (b.current_price != null ? b.current_price : b.purchase_price) - (a.current_price != null ? a.current_price : a.purchase_price));
-    }
-
-    const countEl = $("vaultCountText");
-    if (countEl) countEl.innerHTML = withUnits(`보유 제품 ${esc(String(filtered.length))}점`);
-    const wrap = $("vaultList");
     const box = $("jewelBox");
     const scene = $("jewelBoxScene");
-    const isBox = state.vaultView !== "list";
-    state.vaultFiltered = filtered;
+    const wrap = $("vaultList");
 
-    document.querySelectorAll("#vaultViewToggle .vt-btn").forEach((b) => {
-      const on = b.dataset.vaultView === (isBox ? "box" : "list");
-      b.classList.toggle("active", on);
-      b.setAttribute("aria-pressed", on ? "true" : "false");
-    });
+    /* 한 화면 통합 — 실크 보석함 → 점 → 총액 카드 → 브랜드 필터 → 소장품 리스트가
+       세로로 이어집니다. 실크 보석함과 총액 카드는 언제나 '전체' 소장품 기준이고,
+       브랜드 필터 칩 바는 그 아래 리스트에만 적용됩니다. */
+    let allSorted = [...items];
+    if (state.sortBy === "return") {
+      allSorted = sortByReturnDesc(allSorted);
+    } else if (state.sortBy === "price") {
+      allSorted.sort((a, b) => (b.current_price != null ? b.current_price : b.purchase_price) - (a.current_price != null ? a.current_price : a.purchase_price));
+    }
+    state.vaultFiltered = allSorted;
+
+    if (chipsWrap) {
+      chipsWrap.hidden = !items.length;
+      chipsWrap.innerHTML = ["전체", ...owned].map((n) => `
+      <button class="chip ${state.brandFilter === n ? "active" : ""}" data-brand-filter="${esc(n)}" type="button">${esc(n)}</button>
+    `).join("");
+    }
+
+    const filtered = state.brandFilter === "전체" ? allSorted : allSorted.filter((it) => it.brand === state.brandFilter);
+    const countEl = $("vaultCountText");
+    if (countEl) countEl.innerHTML = withUnits(`보유 제품 ${esc(String(filtered.length))}점`);
+
+    /* 실크 보석함 — 사진이 있는 소장품 전부(필터와 무관). 소장품이 없을 때는 첫 초대만. */
+    if (!items.length) {
+      state.vaultSceneSig = "";
+      if (scene) scene.innerHTML = "";
+      if (box) box.hidden = false;
+      setEmptyBox(true);
+      wrap.innerHTML = "";
+      return;
+    }
+    if (box) box.hidden = false;
+    const boxItems = photoOnly(allSorted);
+    /* 칩을 눌렀을 때는 아래 리스트만 다시 그립니다 — 실크 화보는 그대로(반짝임도 다시 시작하지 않음). */
+    const boxSig = boxItems.map((it) => `${it.id}:${it.photo_path || ""}`).join("|");
+    if (state.vaultSceneSig !== boxSig) {
+      state.vaultSceneSig = boxSig;
+      paintScene(boxItems);
+      queueCutouts(boxItems);
+      playBoxReveal();
+    }
+    setBoxNotice(boxItems.length ? null : "nophoto");
 
     if (!filtered.length) {
-      state.vaultFiltered = [];
-      if (scene) scene.innerHTML = "";
-      setEmptyBox(!items.length && isBox);
-      /* 실크 카드가 비어 있는 첫 초대를 보여 줄 때는 아래 안내 박스를 겹쳐 두지 않습니다. */
-      if (!items.length && isBox) { if (box) box.hidden = false; wrap.innerHTML = ""; return; }
-      if (box) box.hidden = true;
       wrap.innerHTML = `
         <div class="card empty-state" style="grid-column:1/-1;">
           <div class="empty-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M12 3.4 20.3 9.7 12 20.6 3.7 9.7z"/><path d="M3.9 9.7h16.2"/><path d="M12 9.7v10.6"/></svg>
           </div>
-          <div class="empty-title">${items.length ? "이 브랜드의 제품이 없어요" : "등록된 제품이 없어요"}</div>
+          <div class="empty-title">이 브랜드의 제품이 없어요</div>
           <div class="empty-desc">소장 중인 제품을 등록하고 공식 정가 변동을 확인해 보세요.</div>
           <button class="btn btn-gold btn-sm" data-goto="add">제품 등록하기</button>
         </div>`;
       return;
     }
-    setEmptyBox(false);
-
-    if (isBox) {
-      if (box) box.hidden = false;
-      const boxItems = photoOnly(filtered);
-      paintScene(boxItems);
-      queueCutouts(boxItems);
-      setBoxNotice(boxItems.length ? null : "nophoto");
-      wrap.innerHTML = "";
-      playBoxReveal();
-    } else {
-      if (box) box.hidden = true;
-      wrap.innerHTML = filtered.map(buildItemCardHtml).join("");
-    }
+    wrap.innerHTML = filtered.map(buildItemCardHtml).join("");
   }
 
   function renderWishlist() {
@@ -5418,7 +5469,7 @@
     if (tab === "vault") {
       vpSyncHeight(true);
       if (sc.pane === "showcase") { renderShowcase(); scLoad(false); }
-      else if (state.vaultView !== "list") playBoxReveal();
+      else playBoxReveal();
     }
   }
 
@@ -5640,14 +5691,6 @@
     }
     bindJewelEdit();
 
-    $("vaultViewToggle").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-vault-view]");
-      if (!btn) return;
-      if (btn.dataset.vaultView === "list" && jbEditing) finishJbEditing();
-      state.vaultView = btn.dataset.vaultView === "list" ? "list" : "box";
-      renderVault();
-    });
-
     /* 보석함 페이지 넘김 — 손으로 밀거나 아래 점을 눌러 내 보석함 ↔ 보석함 구경 */
     bindVaultPager();
 
@@ -5694,12 +5737,12 @@
     // 제품 폼 사진 — 새 사진을 골랐을 때만 AI 자동 인식 (bindPhotoAi)
     const firstBtn = $("btnFirstItem");
     if (firstBtn) firstBtn.addEventListener("click", () => switchTab("add"));
-    /* 사진이 없어 실크가 빈 상태 — 리스트 보기로 바로 안내 */
+    /* 사진이 없어 실크가 빈 상태 — 같은 화면 아래의 소장품 리스트로 안내 */
     const goList = $("btnGoList");
     if (goList) goList.addEventListener("click", () => {
       if (jbEditing) finishJbEditing();
-      state.vaultView = "list";
-      renderVault();
+      const target = $("vaultList");
+      if (target && target.scrollIntoView) target.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     $("btnPickPhoto").addEventListener("click", () => $("fPhotoInput").click());
     /* `사진 없이 직접 입력하기` — 누르면 아래 폼이 펼쳐지고 브랜드 칸으로 시선을 옮깁니다. */

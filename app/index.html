@@ -29,7 +29,7 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="워티크" />
-  <link rel="stylesheet" href="styles.css?v=20261212-1" />
+  <link rel="stylesheet" href="styles.css?v=20261224-2" />
   <link rel="stylesheet" href="styles-dark.css?v=20261212-1" />
 <meta name="description" content="사진 찍으면 제품명·스펙·현시세까지 자동완성. 내가 산 가격과 지금 가격을 한눈에 비교하세요." />
 <link rel="canonical" href="https://jisun0914-dotcom.github.io/Worthique/app/" />
@@ -170,8 +170,6 @@
           </button>
         </div>
 
-        <div class="chips-scroll" id="brandFilterChips"></div>
-
         <!-- 실크 보석함 화보 — 샴페인 실크 위에 내 보석이 놓인 한 장의 화보.
              사진 속 제품만 오려내어(누끼) 자연스러운 그림자와 함께 얹고,
              열릴 때는 황금빛 스파클이 지니처럼 펑 터지며 피어오릅니다.
@@ -232,17 +230,7 @@
         </div>
 
         <div class="vault-bar">
-          <div class="vault-tools">
-            <div class="view-toggle" id="vaultViewToggle" role="group" aria-label="보기 방식">
-              <button type="button" class="vt-btn active" data-vault-view="box" aria-label="보석함으로 보기" aria-pressed="true">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.8h16M4 14.6h16M9.4 4v16M14.6 4v16"/></svg>
-              </button>
-              <button type="button" class="vt-btn" data-vault-view="list" aria-label="리스트로 보기" aria-pressed="false">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.8h16M4 12h16M4 17.2h10.5"/></svg>
-              </button>
-            </div>
-          </div>
-          <!-- 페이지 점 — 같은 줄 가운데에 조용히. 점은 작고, 누르는 자리는 넉넉하게. -->
+          <!-- 페이지 점 — 한 화면에 합쳐진 실크 보석함과 감정서 카드 사이 가운데에 조용히. 점은 작고, 누르는 자리는 넉넉하게. -->
           <div class="vp-dots" id="vaultDots" role="group" aria-label="보석함 페이지">
             <button type="button" class="vp-dot on" data-vault-pane="mine" aria-label="내 보석함" aria-current="page"><i aria-hidden="true"></i></button>
             <button type="button" class="vp-dot" data-vault-pane="showcase" aria-label="보석함 구경"><i aria-hidden="true"></i></button>
@@ -271,6 +259,8 @@
             </div>
           </div>
         </div>
+        <!-- 브랜드 필터 — 아래 소장품 리스트에만 적용됩니다. 실크 보석함과 총액 카드는 항상 '전체' 기준. -->
+        <div class="chips-scroll" id="brandFilterChips" hidden></div>
         <div class="items-grid" id="vaultList"></div>
         </div><!-- /vaultMinePane -->
 
@@ -918,7 +908,7 @@
   <script src="config.js"></script>
   <script src="brands.js?v=20261207-21"></script>
   <script src="catalog.js?v=20261207-21"></script>
-  <script src="app.js?v=20261213-2"></script>
+  <script src="app.js?v=20261224-2"></script>
   <script src="showroom.js?v=20261207-21"></script>
 </body>
 </html>
