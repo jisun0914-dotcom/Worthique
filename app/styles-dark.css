@@ -1555,8 +1555,9 @@ html.theme-dark .lock-key {
   background: var(--card);
   border-color: var(--hairline);
   color: var(--text);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 24px -16px rgba(0, 0, 0, 0.8);
+  box-shadow: none;
 }
+html.theme-dark .lock-key::after { border-color: var(--hairline); }
 html.theme-dark .lock-key:active { background: var(--gold-tint); }
 html.theme-dark .lock-key-soft {
   background: transparent;

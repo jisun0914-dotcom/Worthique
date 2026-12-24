@@ -1483,7 +1483,7 @@
     if (lockUi.mode === "unlock") return "보석함이 잠겨 있습니다.";
     if (lockUi.step === "verify") return "현재 PIN을 입력해 주세요.";
     if (lockUi.step === "confirm") return "한 번 더 입력";
-    return "새 PIN 4자리 입력";
+    return "비밀번호 4자리를 설정해 주세요";
   }
 
   function renderLockDots() {
