@@ -1531,3 +1531,39 @@ html.theme-dark .sc-sheet-foot .sc-like[aria-pressed="true"] {
   border-color: var(--gold);
   background: rgba(212, 181, 129, 0.14);
 }
+
+/* --------------------------------------------------- 앱 잠금 (디지털 금고) */
+html.theme-dark .lock-screen {
+  background:
+    radial-gradient(125% 58% at 50% -10%, rgba(214, 181, 129, 0.10) 0%, rgba(11, 11, 13, 0) 60%),
+    var(--bg);
+}
+html.theme-dark .lock-mark {
+  border-color: rgba(212, 181, 129, 0.45);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72);
+}
+html.theme-dark .lock-title { color: var(--text); font-weight: 400; }
+html.theme-dark .lock-sub { color: var(--text-sub); }
+html.theme-dark .lock-dot { border-color: var(--gold); }
+html.theme-dark .lock-dot.on {
+  background: var(--gold);
+  box-shadow: 0 0 0 4px rgba(212, 181, 129, 0.16);
+}
+html.theme-dark .lock-msg { color: var(--up); }
+html.theme-dark .lock-msg.info { color: var(--text-muted); }
+html.theme-dark .lock-key {
+  background: var(--card);
+  border-color: var(--hairline);
+  color: var(--text);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 24px -16px rgba(0, 0, 0, 0.8);
+}
+html.theme-dark .lock-key:active { background: var(--gold-tint); }
+html.theme-dark .lock-key-soft {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+html.theme-dark .lock-key-soft:active { background: var(--bg-soft); }
+html.theme-dark .lock-forgot { color: var(--text-muted); }
+html.theme-dark .lock-forgot:active { color: var(--gold); }

@@ -4257,3 +4257,149 @@ body.sr-lb-open { overflow: hidden; }
 .sc-scene .jb-piece.is-fb img { display: none; }
 
 .sc-frame[data-theme="dark"] .sc-scene .jb-medal-mono { color: #E6D0A4; }
+
+/* ==========================================================================
+   앱 잠금 (디지털 금고) — 4자리 PIN 잠금 화면 · 설정 카드
+   ========================================================================== */
+html.app-lock-pending #appShell { visibility: hidden !important; }
+
+.lock-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(env(safe-area-inset-top) + 28px) 22px calc(env(safe-area-inset-bottom) + 24px);
+  background:
+    radial-gradient(120% 62% at 50% -8%, #FFFFFF 0%, rgba(255, 255, 255, 0) 62%),
+    var(--bg);
+  overflow-y: auto;
+}
+.lock-inner {
+  width: 100%;
+  max-width: 340px;
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.lock-mark {
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid rgba(197, 164, 109, 0.45);
+  box-shadow: 0 10px 28px rgba(20, 20, 20, 0.16);
+}
+.lock-mark img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.lock-title {
+  margin-top: 16px;
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  color: var(--text);
+}
+.lock-sub {
+  margin-top: 8px;
+  font-size: 13.5px;
+  color: var(--text-sub);
+  text-align: center;
+  letter-spacing: -0.01em;
+}
+.lock-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  height: 22px;
+  margin: 30px 0 10px;
+}
+.lock-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1.5px solid var(--gold);
+  background: transparent;
+  transition: background 0.12s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+.lock-dot.on {
+  background: var(--gold);
+  transform: scale(1.08);
+  box-shadow: 0 0 0 4px rgba(197, 164, 109, 0.16);
+}
+.lock-dots.shake { animation: lockShake 0.42s cubic-bezier(.36, .07, .19, .97); }
+@keyframes lockShake {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-7px); }
+  40%, 60% { transform: translateX(7px); }
+}
+.lock-msg {
+  min-height: 18px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--up);
+  text-align: center;
+  letter-spacing: -0.01em;
+}
+.lock-msg.info { color: var(--text-muted); }
+.lock-pad {
+  width: 100%;
+  max-width: 268px;
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px 20px;
+}
+.lock-key {
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-family: var(--font-num);
+  font-size: 27px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: lining-nums;
+  cursor: pointer;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 2px 10px rgba(20, 20, 20, 0.04);
+  transition: transform 0.08s ease, background 0.12s ease, opacity 0.12s ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lock-key:active { transform: scale(0.95); background: var(--gold-tint); }
+.lock-key-soft {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-muted);
+  letter-spacing: -0.01em;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.lock-key-soft:active { background: var(--bg-soft); }
+.lock-key:disabled { opacity: 0.38; cursor: default; }
+.lock-key:disabled:active { transform: none; }
+.lock-key-hidden { visibility: hidden; pointer-events: none; }
+.lock-forgot {
+  margin-top: 20px;
+  border: none;
+  background: transparent;
+  padding: 8px 10px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--text-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.lock-forgot:active { color: var(--gold-dark); }
+/* 잠금 화면 위로 확인 모달(잊으셨나요?)을 띄웁니다 */
+#confirmModal.above-lock { z-index: 300; }

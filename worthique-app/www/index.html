@@ -23,14 +23,27 @@
       var cs = document.querySelector('meta[name="color-scheme"]');
       if (cs) cs.setAttribute("content", theme === "dark" ? "dark" : "light");
     })();
+    /* 앱 잠금(디지털 금고) — 잠금이 켜져 있고 로그인 세션이 있으면 첫 페인트 전에 본 화면을 가려 둡니다. */
+    (function () {
+      try {
+        var rec = JSON.parse(localStorage.getItem("worthique_app_lock_v1") || "null");
+        if (!rec || !rec.hash || !rec.salt) return;
+        var hasSession = false;
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (k && k.indexOf("sb-") === 0 && k.slice(-11) === "-auth-token") { hasSession = true; break; }
+        }
+        if (hasSession) document.documentElement.classList.add("app-lock-pending");
+      } catch (e) {}
+    })();
   </script>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" href="logo.png" />
   <link rel="apple-touch-icon" href="logo.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="워티크" />
-  <link rel="stylesheet" href="styles.css?v=20261224-6" />
-  <link rel="stylesheet" href="styles-dark.css?v=20261224-6" />
+  <link rel="stylesheet" href="styles.css?v=20261224-7" />
+  <link rel="stylesheet" href="styles-dark.css?v=20261224-7" />
 <meta name="description" content="사진 찍으면 제품명·스펙·현시세까지 자동완성. 내가 산 가격과 지금 가격을 한눈에 비교하세요." />
 <link rel="canonical" href="https://jisun0914-dotcom.github.io/Worthique/app/" />
 <meta property="og:type" content="website" />
@@ -120,6 +133,36 @@
       </div>
     </div>
   </section>
+
+  <!-- ====================================================================
+       앱 잠금 (디지털 금고) — 4자리 PIN 전체 화면
+       ==================================================================== -->
+  <div class="lock-screen hidden" id="appLockScreen" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+    <div class="lock-inner">
+      <div class="lock-mark" aria-hidden="true"><img src="logo.png" alt="" /></div>
+      <div class="lock-title" id="lockTitle">Worthique</div>
+      <div class="lock-sub" id="lockSub">보석함이 잠겨 있습니다.</div>
+      <div class="lock-dots" id="lockDots" aria-hidden="true">
+        <span class="lock-dot"></span><span class="lock-dot"></span><span class="lock-dot"></span><span class="lock-dot"></span>
+      </div>
+      <div class="lock-msg" id="lockMsg" role="status" aria-live="polite"></div>
+      <div class="lock-pad" id="appLockKeypad" role="group" aria-label="숫자 키패드">
+        <button type="button" class="lock-key" data-key="1">1</button>
+        <button type="button" class="lock-key" data-key="2">2</button>
+        <button type="button" class="lock-key" data-key="3">3</button>
+        <button type="button" class="lock-key" data-key="4">4</button>
+        <button type="button" class="lock-key" data-key="5">5</button>
+        <button type="button" class="lock-key" data-key="6">6</button>
+        <button type="button" class="lock-key" data-key="7">7</button>
+        <button type="button" class="lock-key" data-key="8">8</button>
+        <button type="button" class="lock-key" data-key="9">9</button>
+        <button type="button" class="lock-key lock-key-soft" data-key="cancel" id="lockCancel">취소</button>
+        <button type="button" class="lock-key" data-key="0">0</button>
+        <button type="button" class="lock-key lock-key-soft" data-key="back" aria-label="지우기">⌫</button>
+      </div>
+      <button type="button" class="lock-forgot hidden" id="btnLockForgot">PIN을 잊으셨나요?</button>
+    </div>
+  </div>
 
   <!-- ====================================================================
        본 화면
@@ -529,6 +572,27 @@
           </div>
         </div>
 
+        <div class="card" id="appLockCard">
+          <div class="card-header" style="margin-bottom:2px;">
+            <div>
+              <h2 class="card-title">보안 · 앱 잠금</h2>
+              <div class="card-sub">앱을 열거나 다시 돌아올 때 4자리 PIN으로 보호합니다.</div>
+            </div>
+          </div>
+          <div class="switch-row" style="border-bottom:none; padding-bottom:6px;">
+            <span style="font-size:14px;">앱 잠금 (디지털 금고)</span>
+            <button class="toggle-btn" id="appLockToggle" type="button" role="switch" aria-checked="false" aria-label="앱 잠금 (디지털 금고)"></button>
+          </div>
+          <div id="appLockActions" hidden>
+            <div class="link-row" id="btnAppLockChange" role="button" tabindex="0">
+              <span>PIN 변경</span><span class="chev">›</span>
+            </div>
+            <div class="link-row" id="btnAppLockDisable" role="button" tabindex="0">
+              <span>잠금 끄기</span><span class="chev">›</span>
+            </div>
+          </div>
+        </div>
+
         <div class="card">
           <div class="card-header" style="margin-bottom:4px;">
             <h2 class="card-title">데이터</h2>
@@ -912,7 +976,7 @@
   <script src="config.js"></script>
   <script src="brands.js?v=20261207-21"></script>
   <script src="catalog.js?v=20261207-21"></script>
-  <script src="app.js?v=20261224-6"></script>
+  <script src="app.js?v=20261224-7"></script>
   <script src="showroom.js?v=20261224-6"></script>
 </body>
 </html>

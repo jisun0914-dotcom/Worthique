@@ -188,7 +188,13 @@
   }
 
   function openModal(id) { const el = $(id); if (el) el.classList.add("open"); }
-  function closeModal(id) { const el = $(id); if (el) el.classList.remove("open"); }
+  function closeModal(id) {
+    const el = $(id);
+    if (el) {
+      el.classList.remove("open");
+      if (id === "confirmModal") el.classList.remove("above-lock");
+    }
+  }
 
   /* ------------------------------------------------------------ 명품 소식
      앱에 고정된 소식이 아니라 GitHub Pages의 notices.json을 실행 중에 받아와
@@ -1335,6 +1341,487 @@
     return window.location.origin + path;
   }
 
+  /* ============================================================ 🔒 앱 잠금 (디지털 금고)
+     4자리 PIN으로 앱을 보호합니다.
+     · 저장: 기기 랜덤 salt(16바이트 hex) + SHA-256(salt + ":" + pin) 해시만 localStorage에
+       적습니다 (worthique_app_lock_v1). PIN 원본은 저장하거나 콘솔에 남기지 않습니다.
+     · 잠금 시점: 로그인 상태로 앱을 열 때 · 백그라운드에서 돌아올 때(2초 이상 머문 경우)
+       — 사진 선택/촬영 피커를 쓰느라 잠깐 나갔다 온 경우는 잠그지 않습니다.
+     · 5회 연속 오입력 → 30초 대기. PIN을 잊으면 로그아웃 후 재로그인으로 초기화(서버 데이터 유지). */
+  const LOCK_KEY = "worthique_app_lock_v1";
+  const LOCK_GUARD_KEY = "worthique_app_lock_guard_v1";
+  const LOCK_MAX_FAILS = 5;
+  const LOCK_COOLDOWN_MS = 30000;
+  const LOCK_RESUME_GRACE_MS = 2000;
+  const LOCK_PICKER_GRACE_MS = 120000;   // 피커를 연 뒤 최대 이만큼은 복귀 시 잠금을 한 번 건너뜁니다
+  const LOCK_PICKER_DONE_MS = 10000;     // 피커에서 사진을 고르거나 취소한 직후의 복귀도 같은 방식으로 건너뜁니다
+
+  const lockUi = {
+    open: false,
+    mode: "unlock",        // unlock | enable | change | disable
+    step: "unlock",        // unlock | verify | new | confirm
+    buffer: "",
+    firstPin: "",
+    busy: false,
+    timer: null,
+    hiddenAt: 0,
+    pickerUntil: 0          // 사진·서류 피커를 쓰는 동안 — 이 시각 전에 돌아오면 잠그지 않습니다
+  };
+
+  function readLockRecord() {
+    try {
+      const rec = JSON.parse(localStorage.getItem(LOCK_KEY) || "null");
+      if (rec && typeof rec === "object" && typeof rec.salt === "string" && typeof rec.hash === "string" && rec.salt && rec.hash) {
+        return rec;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function lockEnabledFor(user) {
+    if (!user) return false;
+    const rec = readLockRecord();
+    if (!rec) return false;
+    if (rec.uid && rec.uid !== user.id) return false;
+    return true;
+  }
+
+  function clearLockRecord() {
+    try { localStorage.removeItem(LOCK_KEY); } catch (e) {}
+  }
+
+  function readLockGuard() {
+    try {
+      const g = JSON.parse(localStorage.getItem(LOCK_GUARD_KEY) || "null");
+      if (g && typeof g === "object") return { fails: Number(g.fails) || 0, until: Number(g.until) || 0 };
+    } catch (e) {}
+    return { fails: 0, until: 0 };
+  }
+
+  function writeLockGuard(g) {
+    try { localStorage.setItem(LOCK_GUARD_KEY, JSON.stringify(g)); } catch (e) {}
+  }
+
+  function clearLockGuard() {
+    try { localStorage.removeItem(LOCK_GUARD_KEY); } catch (e) {}
+  }
+
+  function lockCryptoOk() {
+    return !!(window.crypto && window.crypto.subtle &&
+      typeof window.crypto.subtle.digest === "function" &&
+      typeof window.crypto.getRandomValues === "function" &&
+      typeof TextEncoder === "function");
+  }
+
+  function lockRandomSalt() {
+    const a = new Uint8Array(16);
+    window.crypto.getRandomValues(a);
+    return Array.from(a).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  function lockToHex(buf) {
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function lockHashPin(pin, salt) {
+    const data = new TextEncoder().encode(salt + ":" + pin);
+    const digest = await window.crypto.subtle.digest("SHA-256", data);
+    return lockToHex(digest);
+  }
+
+  function lockSameHash(a, b) {
+    a = String(a || "");
+    b = String(b || "");
+    if (a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    return diff === 0;
+  }
+
+  async function saveLockRecord(pin) {
+    if (!lockCryptoOk()) throw new Error("이 브라우저에서는 안전한 잠금을 사용할 수 없어요.");
+    const salt = lockRandomSalt();
+    const hash = await lockHashPin(pin, salt);
+    const prev = readLockRecord();
+    const rec = {
+      v: 1,
+      uid: (state.user && state.user.id) || (prev && prev.uid) || "",
+      salt: salt,
+      hash: hash,
+      updatedAt: new Date().toISOString()
+    };
+    localStorage.setItem(LOCK_KEY, JSON.stringify(rec));
+    clearLockGuard();
+  }
+
+  async function verifyStoredPin(pin) {
+    const rec = readLockRecord();
+    if (!rec) return false;
+    const h = await lockHashPin(pin, rec.salt);
+    return lockSameHash(h, rec.hash);
+  }
+
+  function lockCooldownRemaining() {
+    const g = readLockGuard();
+    const rem = g.until ? g.until - Date.now() : 0;
+    return rem > 0 ? rem : 0;
+  }
+
+  function lockKeyButtons() {
+    const pad = $("appLockKeypad");
+    return pad ? pad.querySelectorAll(".lock-key") : [];
+  }
+
+  function setLockKeysDisabled(disabled) {
+    lockKeyButtons().forEach((k) => {
+      if (k.dataset.key === "cancel") return;
+      k.disabled = !!disabled;
+    });
+  }
+
+  function lockSubtitle() {
+    if (lockUi.mode === "unlock") return "보석함이 잠겨 있습니다.";
+    if (lockUi.step === "verify") return "현재 PIN을 입력해 주세요.";
+    if (lockUi.step === "confirm") return "한 번 더 입력";
+    return "새 PIN 4자리 입력";
+  }
+
+  function renderLockDots() {
+    const wrap = $("lockDots");
+    if (!wrap) return;
+    wrap.querySelectorAll(".lock-dot").forEach((d, i) => d.classList.toggle("on", i < lockUi.buffer.length));
+  }
+
+  function setLockMsg(text, info) {
+    const el = $("lockMsg");
+    if (!el) return;
+    el.textContent = text || "";
+    el.classList.toggle("info", !!info);
+  }
+
+  function shakeLock() {
+    const el = $("lockDots");
+    if (!el) return;
+    el.classList.remove("shake");
+    void el.offsetWidth;
+    el.classList.add("shake");
+  }
+
+  function stopLockCooldownTicker() {
+    if (lockUi.timer) { window.clearInterval(lockUi.timer); lockUi.timer = null; }
+  }
+
+  function startLockCooldownTicker() {
+    if (lockUi.timer) return;
+    lockUi.timer = window.setInterval(() => {
+      if (!lockUi.open) { stopLockCooldownTicker(); return; }
+      const rem = lockCooldownRemaining();
+      if (rem <= 0) {
+        stopLockCooldownTicker();
+        clearLockGuard();
+        setLockKeysDisabled(false);
+        setLockMsg("PIN을 다시 입력해 주세요.", true);
+        return;
+      }
+      setLockMsg(`잠시 후 다시 시도해 주세요 (${Math.ceil(rem / 1000)}초)`);
+    }, 250);
+  }
+
+  function syncLockCooldownUi() {
+    const rem = lockCooldownRemaining();
+    setLockKeysDisabled(rem > 0);
+    if (rem > 0) {
+      setLockMsg(`잠시 후 다시 시도해 주세요 (${Math.ceil(rem / 1000)}초)`);
+      startLockCooldownTicker();
+    }
+    return rem;
+  }
+
+  function openLockScreen(mode) {
+    lockUi.open = true;
+    lockUi.mode = (mode === "enable" || mode === "change" || mode === "disable") ? mode : "unlock";
+    lockUi.step = lockUi.mode === "unlock" ? "unlock" : (lockUi.mode === "enable" ? "new" : "verify");
+    lockUi.buffer = "";
+    lockUi.firstPin = "";
+    lockUi.busy = false;
+    $("lockSub").textContent = lockSubtitle();
+    $("btnLockForgot").classList.toggle("hidden", lockUi.mode !== "unlock");
+    $("lockCancel").classList.toggle("lock-key-hidden", lockUi.mode === "unlock");
+    $("lockCancel").disabled = false;
+    $("lockDots").classList.remove("shake");
+    $("appLockScreen").classList.remove("hidden");
+    setLockMsg("");
+    renderLockDots();
+    stopLockCooldownTicker();
+    syncLockCooldownUi();
+    return true;
+  }
+
+  function closeLockScreen() {
+    stopLockCooldownTicker();
+    lockUi.open = false;
+    lockUi.buffer = "";
+    lockUi.firstPin = "";
+    lockUi.busy = false;
+    setLockKeysDisabled(false);
+    $("appLockScreen").classList.add("hidden");
+    $("lockDots").classList.remove("shake");
+    setLockMsg("");
+  }
+
+  function lockPress(key) {
+    if (!lockUi.open) return;
+    if (key === "cancel") {
+      if (lockUi.mode === "unlock") return;
+      closeLockScreen();
+      refreshAppLockUi();
+      return;
+    }
+    if (lockCooldownRemaining() > 0) return;
+    if (lockUi.busy) return;
+    if (key === "back") {
+      lockUi.buffer = lockUi.buffer.slice(0, -1);
+      setLockMsg("");
+      renderLockDots();
+      return;
+    }
+    if (!/^[0-9]$/.test(key)) return;
+    if (lockUi.buffer.length >= 4) return;
+    lockUi.buffer += key;
+    setLockMsg("");
+    renderLockDots();
+    if (lockUi.buffer.length === 4) submitLockPin(lockUi.buffer);
+  }
+
+  async function submitLockPin(pin) {
+    lockUi.busy = true;
+    try {
+      if (lockUi.mode === "unlock" || lockUi.step === "verify") {
+        if (!lockCryptoOk()) {
+          lockUi.buffer = "";
+          renderLockDots();
+          setLockMsg("이 브라우저에서는 잠금을 확인할 수 없어요. PIN을 잊으셨다면 아래에서 초기화해 주세요.");
+          return;
+        }
+        const ok = await verifyStoredPin(pin);
+        lockUi.buffer = "";
+        renderLockDots();
+        if (ok) {
+          clearLockGuard();
+          if (lockUi.mode === "unlock") {
+            closeLockScreen();
+            refreshAppLockUi();
+            return;
+          }
+          if (lockUi.mode === "disable") {
+            clearLockRecord();
+            clearLockGuard();
+            closeLockScreen();
+            refreshAppLockUi();
+            showToast("앱 잠금을 껐어요.");
+            return;
+          }
+          /* change → 새 PIN 입력 단계로 */
+          lockUi.step = "new";
+          lockUi.firstPin = "";
+          $("lockSub").textContent = lockSubtitle();
+          setLockMsg("");
+          return;
+        }
+        await onLockVerifyFail();
+        return;
+      }
+      if (lockUi.step === "new") {
+        lockUi.firstPin = pin;
+        lockUi.buffer = "";
+        lockUi.step = "confirm";
+        $("lockSub").textContent = lockSubtitle();
+        setLockMsg("");
+        renderLockDots();
+        return;
+      }
+      if (lockUi.step === "confirm") {
+        if (pin === lockUi.firstPin) {
+          const doneMode = lockUi.mode;
+          await saveLockRecord(pin);
+          lockUi.firstPin = "";
+          lockUi.buffer = "";
+          closeLockScreen();
+          refreshAppLockUi();
+          showToast(doneMode === "change" ? "PIN을 변경했어요." : "앱 잠금을 켰어요.");
+        } else {
+          lockUi.firstPin = "";
+          lockUi.buffer = "";
+          lockUi.step = "new";
+          $("lockSub").textContent = lockSubtitle();
+          setLockMsg("PIN이 일치하지 않습니다. 처음부터 다시 입력해 주세요.");
+          renderLockDots();
+          shakeLock();
+        }
+        return;
+      }
+    } catch (e) {
+      lockUi.buffer = "";
+      lockUi.firstPin = "";
+      renderLockDots();
+      showToast(errorMessage(e));
+    } finally {
+      lockUi.busy = false;
+    }
+  }
+
+  async function onLockVerifyFail() {
+    const g = readLockGuard();
+    g.fails = (Number(g.fails) || 0) + 1;
+    if (g.fails >= LOCK_MAX_FAILS) {
+      g.fails = 0;
+      g.until = Date.now() + LOCK_COOLDOWN_MS;
+      writeLockGuard(g);
+      shakeLock();
+      syncLockCooldownUi();
+      return;
+    }
+    g.until = 0;
+    writeLockGuard(g);
+    shakeLock();
+    setLockMsg("PIN이 올바르지 않습니다. 다시 입력해 주세요.");
+  }
+
+  function refreshAppLockUi() {
+    const t = $("appLockToggle");
+    if (!t) return;
+    const on = lockEnabledFor(state.user);
+    t.classList.toggle("on", on);
+    t.setAttribute("aria-checked", on ? "true" : "false");
+    const acts = $("appLockActions");
+    if (acts) acts.hidden = !on;
+  }
+
+  function onAppLockToggle() {
+    if (lockUi.open) return;
+    if (lockEnabledFor(state.user)) {
+      openLockScreen("disable");
+      return;
+    }
+    if (!lockCryptoOk()) {
+      askConfirm({
+        title: "앱 잠금",
+        body: "이 브라우저에서는 안전한 잠금(SHA-256)을 사용할 수 없어 앱 잠금을 켤 수 없어요. 브라우저를 최신 버전으로 업데이트해 주세요.",
+        okLabel: "알겠어요",
+        gold: true,
+        onOk: async () => {}
+      });
+      return;
+    }
+    openLockScreen("enable");
+  }
+
+  function onAppLockChange() {
+    if (lockUi.open || !lockEnabledFor(state.user)) return;
+    if (!lockCryptoOk()) { showToast("이 브라우저에서는 안전한 잠금을 지원하지 않아요."); return; }
+    openLockScreen("change");
+  }
+
+  function onAppLockDisable() {
+    if (lockUi.open || !lockEnabledFor(state.user)) return;
+    if (!lockCryptoOk()) { showToast("이 브라우저에서는 안전한 잠금을 지원하지 않아요."); return; }
+    openLockScreen("disable");
+  }
+
+  function onLockForgot() {
+    if (!lockUi.open) return;
+    const cm = $("confirmModal");
+    if (cm) cm.classList.add("above-lock");
+    askConfirm({
+      title: "PIN을 잊으셨나요?",
+      body: "로그아웃 후 다시 로그인하면 잠금이 초기화됩니다.<br/><span style=\"color:var(--text-muted);\">보석함 데이터는 서버에 그대로 보존됩니다.</span>",
+      okLabel: "로그아웃하고 초기화",
+      gold: true,
+      onOk: async () => {
+        if (cm) cm.classList.remove("above-lock");
+        clearLockRecord();
+        clearLockGuard();
+        closeLockScreen();
+        await signOut();
+        showToast("잠금을 초기화했어요. 다시 로그인해 주세요.");
+      }
+    });
+  }
+
+  function lockMarkFilePicker() {
+    lockUi.pickerUntil = Date.now() + LOCK_PICKER_GRACE_MS;
+  }
+
+  function lockMarkFilePickerDone() {
+    lockUi.pickerUntil = Date.now() + LOCK_PICKER_DONE_MS;
+  }
+
+  function lockMaybeOnReturn() {
+    const now = Date.now();
+    const hiddenFor = lockUi.hiddenAt ? (now - lockUi.hiddenAt) : 0;
+    lockUi.hiddenAt = 0;
+    if (!state.user) return;
+    if (!lockEnabledFor(state.user)) return;
+    if (lockUi.open) return;
+    if (document.documentElement.classList.contains("app-lock-pending")) return;
+    /* 사진 선택·촬영 피커를 쓰느라 잠깐 나갔다 돌아온 경우는 잠그지 않습니다(한 번만 건너뜁니다). */
+    if (lockUi.pickerUntil) {
+      const fromPicker = now < lockUi.pickerUntil;
+      lockUi.pickerUntil = 0;
+      if (fromPicker) return;
+    }
+    if (!hiddenFor || hiddenFor < LOCK_RESUME_GRACE_MS) return;
+    openLockScreen("unlock");
+  }
+
+  function registerAppLockNative() {
+    if (!isNative()) return;
+    const App = plugin("App");
+    if (!App || !App.addListener) return;
+    try {
+      App.addListener("appStateChange", (st) => {
+        if (st && st.isActive === false) { lockUi.hiddenAt = Date.now(); return; }
+        if (st && st.isActive) lockMaybeOnReturn();
+      });
+    } catch (e) {}
+  }
+
+  function bindAppLock() {
+    const pad = $("appLockKeypad");
+    if (pad) {
+      pad.addEventListener("click", (e) => {
+        const b = e.target && e.target.closest ? e.target.closest(".lock-key") : null;
+        if (!b || b.disabled) return;
+        lockPress(b.dataset.key || "");
+      });
+    }
+    if ($("btnLockForgot")) $("btnLockForgot").addEventListener("click", onLockForgot);
+    if ($("appLockToggle")) $("appLockToggle").addEventListener("click", onAppLockToggle);
+    if ($("btnAppLockChange")) $("btnAppLockChange").addEventListener("click", onAppLockChange);
+    if ($("btnAppLockDisable")) $("btnAppLockDisable").addEventListener("click", onAppLockDisable);
+
+    document.addEventListener("keydown", (e) => {
+      if (!lockUi.open) return;
+      if (e.key >= "0" && e.key <= "9") { e.preventDefault(); lockPress(e.key); }
+      else if (e.key === "Backspace") { e.preventDefault(); lockPress("back"); }
+      else if (e.key === "Escape" && lockUi.mode !== "unlock") { e.preventDefault(); lockPress("cancel"); }
+    });
+
+    /* 사진·서류 피커(<input type="file">)를 여는 순간을 표시해 두었다가 돌아왔을 때 잠금을 건너뜁니다. */
+    document.addEventListener("click", (e) => {
+      const t = e.target;
+      if (t && t.tagName === "INPUT" && String(t.type).toLowerCase() === "file") lockMarkFilePicker();
+    }, true);
+    document.addEventListener("change", (e) => {
+      const t = e.target;
+      if (t && t.tagName === "INPUT" && String(t.type).toLowerCase() === "file") lockMarkFilePickerDone();
+    }, true);
+    document.addEventListener("cancel", (e) => {
+      const t = e.target;
+      if (t && t.tagName === "INPUT" && String(t.type).toLowerCase() === "file") lockMarkFilePickerDone();
+    }, true);
+  }
+
   /* ---------------------------------------------------------------- 초기화 */
   async function init() {
     if (initialised) return;
@@ -1364,8 +1851,10 @@
     }
 
     bindUi();
+    bindAppLock();
     countVisit();          /* 방문자 집계 — 로그인 전에도 한 번 셉니다 */
     registerDeepLink();
+    registerAppLockNative();
     renderNewsBadge();
     refreshNotices();
     refreshPriceAlerts();
@@ -1393,6 +1882,9 @@
   }
 
   function showAuth() {
+    document.documentElement.classList.remove("app-lock-pending");
+    if (lockUi.open) closeLockScreen();
+    refreshAppLockUi();
     $("bootScreen").classList.add("hidden");
     $("setupScreen").classList.add("hidden");
     $("appShell").classList.add("hidden");
@@ -1405,8 +1897,12 @@
     $("bootScreen").classList.add("hidden");
     $("setupScreen").classList.add("hidden");
     $("authScreen").classList.add("hidden");
+    /* 앱 잠금(디지털 금고) — 본 화면을 꺼내기 전에 잠금 화면을 먼저 덮어 한 프레임도 내보이지 않습니다. */
+    if (lockEnabledFor(user)) openLockScreen("unlock");
+    document.documentElement.classList.remove("app-lock-pending");
     $("appShell").classList.remove("hidden");
     renderAccount();
+    refreshAppLockUi();
     // 공통 정가 DB → 내 보석함 가격 동기화 → 관리자 여부 확인
     await loadCatalogFromDb();
     await loadAll();
@@ -6184,10 +6680,15 @@
     });
     $("btnDeleteAccount").addEventListener("click", deleteAccount);
 
-    // 앱으로 돌아왔을 때 최신 데이터
+    // 앱으로 돌아왔을 때 — 앱 잠금 확인 후 최신 데이터
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && state.user && !state.loading) {
-        loadAll().then(renderAll).catch(() => {});
+      if (document.visibilityState === "hidden") {
+        lockUi.hiddenAt = Date.now();
+        return;
+      }
+      if (document.visibilityState === "visible") {
+        lockMaybeOnReturn();
+        if (state.user && !state.loading) loadAll().then(renderAll).catch(() => {});
       }
     });
   }
@@ -7235,6 +7736,8 @@
     state,
     // 화면 확인·디버깅용 (화면에 보이는 상태를 바꾸지 않는 점검 도구)
     debug: { applyTheme, getTheme, renderAiCandidates, applyAiCandidate, handleAiPhoto, renderAll, switchTab,
-      jewelPlacement: () => normalizeJbPlaces(jbPlaces), restoreJbPlacesFromUser }
+      jewelPlacement: () => normalizeJbPlaces(jbPlaces), restoreJbPlacesFromUser,
+      appLockState: () => ({ enabled: lockEnabledFor(state.user), open: lockUi.open, mode: lockUi.mode, step: lockUi.step,
+        fails: readLockGuard().fails, until: readLockGuard().until }) }
   };
 })();
