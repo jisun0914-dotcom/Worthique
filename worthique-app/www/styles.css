@@ -1250,8 +1250,12 @@ html, body {
   pointer-events: none;
   transition: all 0.2s ease;
   z-index: 80;
-  max-width: 90vw;
+  width: max-content;
+  max-width: calc(100vw - 24px);
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
