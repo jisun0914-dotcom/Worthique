@@ -759,8 +759,9 @@
       const savedBottom = OLD_BOTTOM[o.bottomTone] || o.bottomTone;
       if (TOP_TONES.some((t) => t.id === o.topTone)) settings.topTone = o.topTone;
       if (BOTTOM_TONES.some((t) => t.id === savedBottom)) settings.bottomTone = savedBottom;
-      if (o.topType === "all" || TOP_TYPES.some((t) => t.id === o.topType)) settings.topType = o.topType;
-      if (o.bottomType === "all" || BOTTOM_TYPES.some((t) => t.id === o.bottomType)) settings.bottomType = o.bottomType;
+      /* 종류 드롭다운을 없앴으니 예전에 고른 종류가 저장돼 있어도 늘 전체로 돌립니다. */
+      settings.topType = "all";
+      settings.bottomType = "all";
       if (Array.isArray(o.lookOrder)) settings.lookOrder = o.lookOrder.filter((x) => typeof x === "string");
     } catch (e) { /* 깨진 값이면 기본값으로 */ }
   }
@@ -770,8 +771,8 @@
       localStorage.setItem(STORE_KEY, JSON.stringify({
         topTone: settings.topTone,
         bottomTone: settings.bottomTone,
-        topType: settings.topType,
-        bottomType: settings.bottomType,
+        topType: "all",
+        bottomType: "all",
         lookOrder: settings.lookOrder
       }));
     } catch (e) { /* 저장이 막혀도 화면은 동작 */ }
@@ -1200,17 +1201,6 @@
             <div class="sr-tone-label">하의 색상<em class="sr-tone-current" id="srBottomToneName"></em></div>
             <div class="sr-row sr-swatch-row" id="srBottomTones" data-no-swipe></div>
           </div>
-
-          <div class="sr-filter-block sr-filter-types">
-            <button type="button" class="sr-select-wrap" id="srTopTypeBtn" aria-haspopup="listbox" aria-expanded="false">
-              <span class="sr-select-label">상의</span>
-              <span class="sr-select-box"><span class="sr-select-value" id="srTopType">전체</span></span>
-            </button>
-            <button type="button" class="sr-select-wrap" id="srBottomTypeBtn" aria-haspopup="listbox" aria-expanded="false">
-              <span class="sr-select-label">하의</span>
-              <span class="sr-select-box"><span class="sr-select-value" id="srBottomType">전체</span></span>
-            </button>
-          </div>
         </section>
 
         <section class="sr-sec" id="srSecItems">
@@ -1276,9 +1266,7 @@
     ui.el.root = host;
     ui.el.body = document.getElementById("srBody");
     ui.el.topTones = document.getElementById("srTopTones");
-    ui.el.topTypes = document.getElementById("srTopType");
     ui.el.bottomTones = document.getElementById("srBottomTones");
-    ui.el.bottomTypes = document.getElementById("srBottomType");
     ui.el.items = document.getElementById("srItems");
     ui.el.count = document.getElementById("srCount");
     ui.el.noItems = document.getElementById("srNoItems");
@@ -1305,9 +1293,11 @@
     ui.el.topTones.innerHTML = TOP_TONES.map((t) => swatch(t, "data-top")).join("");
     ui.el.bottomTones.innerHTML = BOTTOM_TONES.map((t) => swatch(t, "data-bottom")).join("");
 
-    /* ---- 종류 — 안드로이드 기본 드롭다운 대신 워티크 테마의 바텀시트 */
-    ui.el.topTypeBtn = document.getElementById("srTopTypeBtn");
-    ui.el.bottomTypeBtn = document.getElementById("srBottomTypeBtn");
+    /* 종류 드롭다운은 화면에서 뺐습니다 — 추천은 늘 전체 종류(settings.topType/bottomType = "all") 기준입니다. */
+    ui.el.topTypeBtn = null;
+    ui.el.bottomTypeBtn = null;
+    ui.el.topTypes = null;
+    ui.el.bottomTypes = null;
     ui.el.pick = document.getElementById("srPick");
     ui.el.pickList = document.getElementById("srPickList");
     ui.el.pickTitle = document.getElementById("srPickTitle");
@@ -1326,23 +1316,6 @@
       saveSettings();
       afterChange();
     });
-    /* 종류 고르기 — 테마에 맞춘 바텀시트(아이보리·다크 공통) */
-    ui.el.topTypeBtn.addEventListener("click", () => openPick("top"));
-    ui.el.bottomTypeBtn.addEventListener("click", () => openPick("bottom"));
-    ui.el.pick.addEventListener("click", (e) => {
-      if (e.target.closest("[data-pick-close]")) { closePick(); return; }
-      const item = e.target.closest("[data-pick-value]");
-      if (!item) return;
-      if (pickSide === "top") settings.topType = item.dataset.pickValue;
-      else settings.bottomType = item.dataset.pickValue;
-      saveSettings();
-      closePick();
-      afterChange();
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && ui.el.pick && !ui.el.pick.hidden) closePick();
-    });
-
     /* ---- 코디에 담을 제품 — 한 줄 */
     ui.el.items.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-id]");

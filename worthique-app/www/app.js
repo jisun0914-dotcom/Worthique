@@ -2014,7 +2014,7 @@
           if (dd >= 1 && dd <= 4) {
             const mx = Math.max(d[i], d[i + 2]);
             const g = d[i + 1];
-            if (dd <= 3 && g > 130 && g - mx > 60) { kill[p] = 1; continue; }   /* 순수 크로마키 초록 덩어리 */
+            if (g > 130 && g - mx > 60) { kill[p] = 1; continue; }          /* 순수 크로마키 초록 덩어리 */
             if (g - mx > 10) d[i + 1] = mx;                                    /* 초록 번짐 → R·B 중 큰 쪽까지 */
           }
           let edge = false;
@@ -2054,13 +2054,20 @@
         }
       }
     }
-    /* 저장된 누끼(비크로마키 경로) — 경계와 떨어진 아주 작은 크로마키 초록 점만 지웁니다.
-       가방 위에 찍힌 몇 픽셀짜리 얼룩은 고립 성분(12px 이하)이라 지워지고,
-       에메랄드·말라카이트 같은 진짜 초록 제품은 면적이 커서 그대로 남습니다. */
+    /* 저장된 누끼(비크로마키 경로) — 경계와 떨어진 크로마키 초록 잔재를 찾아 지웁니다.
+       사슬·장식 사이에 갇힌 초록 구멍은 투명 경계와 닿지 않아 위의 depth(4px) 처리로는
+       닿지 않습니다(사용자 다미아니 목걸이 줄 위 초록 덩어리).
+       · 작은 점(80px 이하): 크로마키 초록(G>130, G-max(R,B)>60)이면 지웁니다.
+       · 더 큰 덩어리(700px 이하): G 가 R·B 보다 확실히 높은 '순수 크로마키 초록'
+         (G≥140, G-max(R,B)≥85, 초록 우위가 G 의 45% 이상)일 때만 지웁니다.
+       · 에메랄드·말라카이트 같은 진짜 초록 제품은 면적이 크고 색이 부드러워 그대로 남습니다. */
     if (!keyed) {
+      const POCKET_DOT_MAX = 80;
+      const POCKET_MAX = 700;
       const mark = new Uint8Array(total);
       const stack = new Int32Array(total);
-      const comp = new Int32Array(12);
+      const comp = new Int32Array(POCKET_MAX + 1);
+      const pocketKill = new Uint8Array(total);
       const isChromaGreen = (q) => {
         const qi = q * 4;
         const g = d[qi + 1];
@@ -2068,12 +2075,16 @@
       };
       for (let p0 = 0; p0 < total; p0 += 1) {
         if (kill[p0] || !a0[p0] || mark[p0] || !isChromaGreen(p0)) continue;
-        let sp = 0, cnt = 0, big = false;
+        let sp = 0, cnt = 0, big = false, maxEx = 0, maxG = 0;
         stack[sp++] = p0; mark[p0] = 1;
         while (sp > 0) {
           const q = stack[--sp];
-          if (cnt >= comp.length) { big = true; break; }
+          if (cnt > POCKET_MAX) { big = true; break; }
           comp[cnt++] = q;
+          const qg = d[q * 4 + 1];
+          const qex = qg - Math.max(d[q * 4], d[q * 4 + 2]);
+          if (qex > maxEx) maxEx = qex;
+          if (qg > maxG) maxG = qg;
           const qx = q % w, qy = (q - qx) / w;
           for (let dy = -1; dy <= 1; dy += 1) {
             const yy = qy + dy;
@@ -2087,7 +2098,45 @@
             }
           }
         }
-        if (!big) for (let k = 0; k < cnt; k += 1) kill[comp[k]] = 1;
+        const keyGreen = maxG >= 140 && maxEx >= 85 && maxEx * 100 >= maxG * 45;
+        if (!big && (cnt <= POCKET_DOT_MAX || (cnt <= POCKET_MAX && keyGreen))) {
+          for (let k = 0; k < cnt; k += 1) { pocketKill[comp[k]] = 1; kill[comp[k]] = 1; }
+        }
+      }
+      /* 지운 초록 덩어리에 닿은 초록기 픽셀을 두 칸까지 — 초록 테두리 없이 매끈하게.
+         초록이 많이 남은 픽셀은 지우고, 옅은 초록기만 G → max(R,B) 로 중화합니다. */
+      const frontier = new Uint8Array(total);
+      for (let pass = 0; pass < 2; pass += 1) {
+        const nextKill = [];
+        for (let y = 0; y < h; y += 1) {
+          for (let x = 0; x < w; x += 1) {
+            const p = y * w + x;
+            if (!a0[p] || kill[p]) continue;
+            let near = false;
+            for (let dy = -1; dy <= 1 && !near; dy += 1) {
+              const yy = y + dy;
+              if (yy < 0 || yy >= h) continue;
+              for (let dx = -1; dx <= 1; dx += 1) {
+                const xx = x + dx;
+                if (xx < 0 || xx >= w) continue;
+                const q = yy * w + xx;
+                if (pocketKill[q] || frontier[q]) { near = true; break; }
+              }
+            }
+            if (!near) continue;
+            const i = p * 4;
+            const g = d[i + 1], mx = Math.max(d[i], d[i + 2]);
+            const ex = g - mx;
+            if (ex <= 8) continue;
+            frontier[p] = 1;
+            if (pass === 0 && g >= 120 && ex >= 45) { nextKill.push(p); continue; }
+            d[i + 1] = mx;
+          }
+        }
+        if (!nextKill.length) break;
+        for (let k = 0; k < nextKill.length; k += 1) {
+          pocketKill[nextKill[k]] = 1; kill[nextKill[k]] = 1;
+        }
       }
     }
     for (let p = 0; p < total; p += 1) if (kill[p]) d[p * 4 + 3] = 0;
