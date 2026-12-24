@@ -911,20 +911,17 @@ html.theme-dark .theme-swatch { border-color: rgba(212, 181, 129, 0.18); }
   word-break: keep-all;
 }
 
-.jb-photo-hint > span {
+.jb-photo-hint > .jb-photo-hint-emoji {
   flex: none;
   font-size: 11.5px;
   line-height: 1.5;
 }
 
-/* 사진 선택 버튼 아래 — 목걸이는 줄을 빼고 펜던트가 잘 보이게 찍도록 조용한 한 줄 안내 */
-.photo-ai-tip {
-  margin: 4px 1px 0;
-  font-size: 11px;
-  line-height: 1.55;
-  letter-spacing: -0.01em;
-  color: var(--text-muted);
-  word-break: keep-all;
+/* 390px 화면에서도 한 줄 — 제품 촬영 팁은 짧게 한 줄로만 안내합니다. */
+.jb-photo-hint > .jb-photo-hint-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
 }
 
 /* 기본 상태: 넓고 깔끔한 버튼 두 개 */
@@ -1069,7 +1066,6 @@ html.theme-dark .photo-ai-badge {
 }
 html.theme-dark .photo-ai-hint { color: var(--text-muted); }
 html.theme-dark .jb-photo-hint { color: var(--text-muted); }
-html.theme-dark .photo-ai-tip { color: var(--text-muted); }
 html.theme-dark .photo-ai-note { color: var(--text-muted); }
 html.theme-dark .ai-scan-btn {
   border-color: rgba(212, 181, 129, 0.45);

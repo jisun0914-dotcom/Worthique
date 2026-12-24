@@ -2669,6 +2669,8 @@
           const { data: signed } = await sb.storage.from(BUCKET).createSignedUrl(path, 3600);
           state.cutouts[path] = (signed && signed.signedUrl) || "";
           clearCutStale(it.id);          /* 새 누끼가 Storage 에 저장됨 — 이제 옛 표시를 지웁니다 */
+          /* 자랑하기를 켜 둔 보석함이면 공개 사본에도 새 누끼를 조용히 반영합니다. */
+          scheduleShowcaseSync();
         } catch (saveErr) {
           /* 저장에 실패해도 이번 화면에서는 투명 누끼를 그대로 보여 줍니다. */
           console.warn("cutout save failed", saveErr);
@@ -3444,13 +3446,19 @@
   }
 
   function finishJbEditing() {
+    /* 자리·크기·각도·숨김이 실제로 바뀐 경우에만 공개 보석함을 다시 맞춥니다. */
+    let before = null;
+    if (jbEntry) { try { before = JSON.stringify(jbEntry.places); } catch (e) { before = null; } }
     saveJbPlaces();
     pushJbPlacesToUser();      /* 계정에도 백그라운드 저장 — 실패해도 화면은 그대로 */
+    let changed = true;
+    if (before != null) { try { changed = JSON.stringify(jbPlaces) !== before; } catch (e) { changed = true; } }
     jbHistory = [];
     jbEntry = null;
     jbChangeSnap = null;
     jbChangePushed = false;
     setJbEditing(false);
+    if (changed) scheduleShowcaseSync();
   }
 
   function bindJewelEdit() {
@@ -4428,6 +4436,7 @@
       };
 
       let itemId = editId;
+      let showcasePhotoChanged = false;
       const oldItem = editId ? state.items.find((x) => x.id === editId) : null;
 
       if (editId) {
@@ -4449,6 +4458,7 @@
           await uploadFile(path, blob, dataUrl ? "image/jpeg" : (state.formPhotoFile.type || "image/jpeg"));
           const { error } = await sb.from("items").update({ photo_path: path }).eq("id", itemId);
           if (error) throw error;
+          showcasePhotoChanged = true;
           /* 사진이 바뀌면 지난 AI 누끼는 지우고, 화보에서 새 사진으로 다시 만듭니다.
              cover.jpg·cutout.png 모두 같은 경로를 덮어쓰므로, 서명 URL(state.urls)·저장 누끼
              표시(state.cutouts)·메모리 누끼 캐시(cutCache: 옛 사진 주소·옛 누끼 주소·cut:id)를
@@ -4479,6 +4489,7 @@
       } else if (editId && oldItem && state.formPhotoPath !== oldItem.photo_path) {
         await sb.from("items").update({ photo_path: state.formPhotoPath || null }).eq("id", itemId);
         if (!state.formPhotoPath && oldItem.photo_path) await removePaths([oldItem.photo_path, cutoutPath(itemId)]);
+        showcasePhotoChanged = true;
       }
 
       // AI가 영수증으로 읽어 대기시킨 사진은 보관함(item_documents)에 저장합니다.
@@ -4522,6 +4533,8 @@
       state.brandFilter = "전체";
       renderAll();
       switchTab("vault");
+      /* 사진이 새로 붙거나 바뀌었으면 공개 중인 자랑하기 사본도 조용히 맞춥니다. */
+      if (showcasePhotoChanged) scheduleShowcaseSync();
       showToast(editId ? "수정했어요." : "보석함에 담았어요.");
     } catch (err) {
       showToast(errorMessage(err));
@@ -4546,6 +4559,7 @@
         closeModal("detailModal");
         await loadAll();
         renderAll();
+        scheduleShowcaseSync();
         showToast("삭제했어요.");
       }
     });
@@ -6666,6 +6680,14 @@
     }
   }
 
+  /* 공개 사진 주소 → 버킷 안 경로 (주소에 붙은 ?v=… 캐시 쿼리는 떼고 읽습니다). */
+  function scPhotoPath(url) {
+    const u = String(url || "").split("?")[0];
+    const tag = `/object/public/${SC_BUCKET}/`;
+    const k = u.indexOf(tag);
+    return k >= 0 ? decodeURIComponent(u.slice(k + tag.length)) : "";
+  }
+
   /* 실크 위 제품 사진을 공개 버킷으로 한 장씩 복사합니다.
      (내 사진은 비공개 버킷에 있어 남이 읽을 수 없으므로, 자랑하기를 켠 것만 공개본을 만듭니다.)
      실패해도 자랑하기 자체는 진행 — 그 제품은 브랜드 이니셜 메달로 보입니다. */
@@ -6681,28 +6703,36 @@
       const type = blob.type && blob.type.indexOf("image/") === 0 ? blob.type : "image/png";
       const ext = type === "image/jpeg" ? "jpg" : type === "image/webp" ? "webp" : "png";
       const path = `${state.user.id}/showcase/${it.id}.${ext}`;
-      const up = await sb.storage.from(SC_BUCKET).upload(path, blob, { upsert: true, contentType: type, cacheControl: "3600" });
+      /* 사진을 바꿔 올리면 같은 경로를 덮어쓰므로, CDN·브라우저 캐시를 남기지 않도록
+         cacheControl 0으로 올리고 주소 끝에 ?v=<시각>을 붙여 새 사본을 가리키게 합니다. */
+      const up = await sb.storage.from(SC_BUCKET).upload(path, blob, { upsert: true, contentType: type, cacheControl: "0" });
       if (up && up.error) {
         console.warn("showcase photo upload failed", up.error);
         return "";
       }
       const pub = sb.storage.from(SC_BUCKET).getPublicUrl(path);
-      return (pub && pub.data && pub.data.publicUrl) || "";
+      const base = (pub && pub.data && pub.data.publicUrl) || "";
+      return base ? `${base}?v=${Date.now()}` : "";
     } catch (e) {
       console.warn("showcase photo failed", e);
       return "";
     }
   }
 
-  /* 내 보석함 올리기 — 지금 실크 위 배치 그대로, 익명 닉네임으로. */
-  async function scPublish() {
-    if (!sb || !state.user) { showToast("로그인하면 내 보석함을 자랑할 수 있어요."); return false; }
+  /* 내 보석함 올리기 — 지금 실크 위 배치 그대로, 익명 닉네임으로.
+     opts.silent = true 이면(자동 갱신) 토스트 없이 조용히 반영만 합니다. */
+  async function scPublish(opts) {
+    const silent = !!(opts && opts.silent);
+    const toast = (msg) => { if (!silent) showToast(msg); };
+    if (!sb || !state.user) { toast("로그인하면 내 보석함을 자랑할 수 있어요."); return false; }
     if (sc.busy) return false;
-    const list = photoOnly(state.items);
+    /* 실크 화보와 같은 기준 — 사진이 있고 편집 × 로 뺀 제품은 공개하지 않습니다. */
+    const list = jbBoxListFor(state.items);
     if (!list.length) {
-      showToast("사진이 있는 소장품을 먼저 보석함에 담아 주세요.");
+      toast("사진이 있는 소장품을 먼저 보석함에 담아 주세요.");
       return false;
     }
+    const prevItems = (sc.mine && Array.isArray(sc.mine.items)) ? sc.mine.items : [];
     sc.busy = true;
     scSyncMine();
     try {
@@ -6742,11 +6772,22 @@
       const res = await sb.from(SC_TABLE).upsert(row, { onConflict: "user_id" }).select("*").maybeSingle();
       if (res && res.error) {
         console.warn("showcase publish failed", res.error);
-        showToast(scMissing(res.error)
+        toast(scMissing(res.error)
           ? "자랑하기는 Supabase 준비(SQL 실행) 후에 켜져요."
           : "지금은 올리지 못했어요. 잠시 뒤 다시 시도해 주세요.");
         return false;
       }
+      /* 공개 버킷에 남은 옛 사본 정리 — 사진 교체(확장자 변경)·숨김·삭제로 더 이상 쓰지 않는 파일 */
+      try {
+        const keep = {};
+        out.forEach((p) => { const path = scPhotoPath(p.photo); if (path) keep[path] = 1; });
+        const stale = [];
+        prevItems.forEach((p) => {
+          const path = scPhotoPath(p && p.photo);
+          if (path && !keep[path] && stale.indexOf(path) < 0) stale.push(path);
+        });
+        if (stale.length) await sb.storage.from(SC_BUCKET).remove(stale);
+      } catch (cleanErr) { console.warn("showcase stale photo cleanup failed", cleanErr); }
       sc.mine = Object.assign({}, row, (res && res.data) || {});
       sc.loaded = true;
       const prevRow = scRowById(sc.mine.id);
@@ -6754,12 +6795,12 @@
       sc.rows = [Object.assign({ like_count: prevCount, example: false }, sc.mine)]
         .concat(sc.rows.filter((r) => String(r.id) !== String(sc.mine.id) && r.user_id !== state.user.id));
       scCacheSave();
-      showToast("내 보석함을 익명으로 올렸어요. 금액은 보이지 않아요.");
+      toast("내 보석함을 익명으로 올렸어요. 금액은 보이지 않아요.");
       renderShowcase();
       return true;
     } catch (e) {
       console.warn("showcase publish failed", e);
-      showToast("지금은 올리지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+      toast("지금은 올리지 못했어요. 잠시 뒤 다시 시도해 주세요.");
       return false;
     } finally {
       sc.busy = false;
@@ -6784,12 +6825,9 @@
       }
       /* 내리면 공개 사진도 함께 지웁니다 — 주소를 아는 사람이 다시 볼 수 없도록. */
       try {
-        const paths = (((sc.mine && sc.mine.items) || [])).map((it) => {
-          const u = String((it && it.photo) || "");
-          const tag = `/object/public/${SC_BUCKET}/`;
-          const k = u.indexOf(tag);
-          return k >= 0 ? decodeURIComponent(u.slice(k + tag.length)) : "";
-        }).filter(Boolean);
+        const paths = (((sc.mine && sc.mine.items) || []))
+          .map((it) => scPhotoPath(it && it.photo))
+          .filter(Boolean);
         if (paths.length) await sb.storage.from(SC_BUCKET).remove(paths);
       } catch (e) { /* 사진을 못 지워도 피드에서는 내려갑니다 */ }
       sc.mine = Object.assign({}, sc.mine || {}, { is_public: false });
@@ -6805,6 +6843,51 @@
     } finally {
       sc.busy = false;
       scSyncMine();
+    }
+  }
+
+  /* ---------------------------------------------- Showcase 자동 갱신
+     '내 보석함 자랑하기'가 이미 켜져 있는 계정에 한해, 사진 교체·새 AI 누끼·
+     보석함 배치/숨김 저장 뒤에 공개 사본(scPublish)을 백그라운드로 다시 맞춥니다.
+     · 서버의 is_public 이 true 일 때만 올립니다(다른 기기에서 내렸으면 건드리지 않음).
+     · 실패해도 조용히 로그만 남기고 앱 동작에는 영향이 없습니다.
+     · 여러 번 불려도 잠시 모았다가 마지막 한 번만 보냅니다(디바운스). */
+  let scAutoTimer = 0;
+  let scAutoRunning = false;
+  let scAutoAgain = false;
+
+  function scheduleShowcaseSync(delay) {
+    const wait = isFinite(delay) ? Math.max(0, Number(delay)) : 1200;
+    if (scAutoTimer) window.clearTimeout(scAutoTimer);
+    scAutoTimer = window.setTimeout(() => {
+      scAutoTimer = 0;
+      runShowcaseSync();
+    }, wait);
+  }
+
+  async function runShowcaseSync() {
+    if (scAutoRunning) { scAutoAgain = true; return; }
+    if (!sb || !state.user) return;
+    scAutoRunning = true;
+    try {
+      /* 이 계정의 보석함이 지금 공개 상태인지 서버에서 먼저 확인합니다. */
+      const res = await sb.from(SC_TABLE).select("*").eq("user_id", state.user.id).maybeSingle();
+      if (res && res.error) { console.warn("showcase auto-sync check failed", res.error); return; }
+      const row = res && res.data;
+      if (!row) return;
+      sc.mine = row;
+      if (!row.is_public) return;
+      if (sc.busy) { scAutoAgain = true; return; }   /* 사용자가 토글을 조작 중이면 잠시 뒤에 */
+      const ok = await scPublish({ silent: true });
+      if (!ok) console.warn("showcase auto-sync skipped or failed");
+    } catch (e) {
+      console.warn("showcase auto-sync failed", e);
+    } finally {
+      scAutoRunning = false;
+      if (scAutoAgain) {
+        scAutoAgain = false;
+        scheduleShowcaseSync(1500);
+      }
     }
   }
 
