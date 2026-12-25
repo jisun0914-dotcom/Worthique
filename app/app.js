@@ -1347,7 +1347,9 @@
        적습니다 (worthique_app_lock_v1). PIN 원본은 저장하거나 콘솔에 남기지 않습니다.
      · 잠금 시점: 로그인 상태로 앱을 열 때 · 백그라운드에서 돌아올 때(2초 이상 머문 경우)
        — 사진 선택/촬영 피커를 쓰느라 잠깐 나갔다 온 경우는 잠그지 않습니다.
-     · 5회 연속 오입력 → 30초 대기. PIN을 잊으면 로그아웃 후 재로그인으로 초기화(서버 데이터 유지). */
+     · 5회 연속 오입력 → 30초 대기. PIN을 잊으면 로그아웃 후 재로그인으로 초기화(서버 데이터 유지).
+     · 안드로이드 앱: 지문·얼굴 생체인증(@aparajita/capacitor-biometric-auth)을 잠금 화면이 열리거나
+       백그라운드에서 돌아올 때 한 번 자동으로 띄우고, 취소·실패하면 4자리 PIN 키패드로 풉니다. */
   const LOCK_KEY = "worthique_app_lock_v1";
   const LOCK_GUARD_KEY = "worthique_app_lock_guard_v1";
   const LOCK_MAX_FAILS = 5;
@@ -1355,6 +1357,7 @@
   const LOCK_RESUME_GRACE_MS = 2000;
   const LOCK_PICKER_GRACE_MS = 120000;   // 피커를 연 뒤 최대 이만큼은 복귀 시 잠금을 한 번 건너뜁니다
   const LOCK_PICKER_DONE_MS = 10000;     // 피커에서 사진을 고르거나 취소한 직후의 복귀도 같은 방식으로 건너뜁니다
+  const LOCK_BIO_GRACE_MS = 1500;        // 생체인증 창을 열고 닫는 사이의 복귀 이벤트로 다시 띄우지 않도록
 
   const lockUi = {
     open: false,
@@ -1365,7 +1368,11 @@
     busy: false,
     timer: null,
     hiddenAt: 0,
-    pickerUntil: 0          // 사진·서류 피커를 쓰는 동안 — 이 시각 전에 돌아오면 잠그지 않습니다
+    pickerUntil: 0,         // 사진·서류 피커를 쓰는 동안 — 이 시각 전에 돌아오면 잠그지 않습니다
+    bioAvailable: false,    // 이 기기에서 지문·얼굴 생체인증을 쓸 수 있는지 (네이티브 앱 전용)
+    bioType: 0,             // 3 = 지문, 4 = 얼굴 (안드로이드 BiometryType)
+    bioBusy: false,         // 생체인증 창이 떠 있는 동안
+    bioPromptAt: 0          // 생체인증 창을 열거나 닫은 시각
   };
 
   function readLockRecord() {
@@ -1461,6 +1468,97 @@
     return lockSameHash(h, rec.hash);
   }
 
+  /* ------------------------------------------------------ 지문·얼굴 생체인증
+     안드로이드 앱에서만 씁니다(@aparajita/capacitor-biometric-auth).
+     · 기기에 지문·얼굴이 등록돼 있으면 잠금 화면(unlock)이 열리거나 백그라운드에서 돌아올 때
+       자동으로 한 번 띄우고, 성공하면 바로 잠금을 풉니다(PIN 오입력 횟수도 초기화).
+     · 취소·실패·미지원·웹 환경에서는 조용히 4자리 PIN 키패드로 폴백합니다.
+     · 키패드 좌하단 지문 버튼(생체인증 가능 기기에서만 표시)으로 언제든 다시 띄울 수 있습니다. */
+  function lockBiometricPlugin() {
+    if (!isNative()) return null;
+    const P = plugin("BiometricAuthNative");
+    return (P && typeof P.checkBiometry === "function" && typeof P.internalAuthenticate === "function") ? P : null;
+  }
+
+  function lockBioLabel() {
+    return lockUi.bioType === 4 ? "얼굴로 잠금 해제" : "지문으로 잠금 해제";
+  }
+
+  function updateLockBioButton() {
+    const btn = $("lockBiometric");
+    if (!btn) return;
+    const show = !!(lockUi.bioAvailable && lockUi.open && lockUi.mode === "unlock");
+    btn.classList.toggle("hidden", !show);
+    btn.setAttribute("aria-label", lockBioLabel());
+    btn.title = lockBioLabel();
+  }
+
+  async function refreshLockBiometric() {
+    const P = lockBiometricPlugin();
+    if (!P) { lockUi.bioAvailable = false; updateLockBioButton(); return false; }
+    try {
+      const info = await P.checkBiometry();
+      lockUi.bioAvailable = !!(info && info.isAvailable);
+      lockUi.bioType = (info && Number(info.biometryType)) || 0;
+    } catch (e) {
+      lockUi.bioAvailable = false;
+    }
+    updateLockBioButton();
+    return lockUi.bioAvailable;
+  }
+
+  async function promptBiometricUnlock() {
+    if (!lockUi.open || lockUi.mode !== "unlock" || lockUi.bioBusy) return false;
+    const P = lockBiometricPlugin();
+    if (!P || !lockUi.bioAvailable) return false;
+    lockUi.bioBusy = true;
+    lockUi.bioPromptAt = Date.now();
+    try {
+      await P.internalAuthenticate({
+        reason: "보석함 잠금을 해제합니다.",
+        androidTitle: "워티크 잠금 해제",
+        androidSubtitle: lockUi.bioType === 4 ? "얼굴을 인식해 주세요." : "지문을 인식해 주세요.",
+        cancelTitle: "PIN 입력",
+        allowDeviceCredential: false,
+        androidConfirmationRequired: true,
+        androidBiometryStrength: 0   /* weak — 지문·얼굴 모두 허용 */
+      });
+      /* 성공 — 잠금 해제 + PIN 오입력 횟수 초기화 */
+      clearLockGuard();
+      stopLockCooldownTicker();
+      lockUi.busy = false;
+      closeLockScreen();
+      refreshAppLockUi();
+      return true;
+    } catch (e) {
+      /* 취소·실패는 조용히 PIN 키패드로 폴백합니다. */
+      const code = (e && e.code) || "";
+      if (code === "biometryNotAvailable" || code === "biometryNotEnrolled") {
+        lockUi.bioAvailable = false;
+        updateLockBioButton();
+      }
+      setLockMsg("");
+      return false;
+    } finally {
+      lockUi.bioBusy = false;
+      lockUi.bioPromptAt = Date.now();
+    }
+  }
+
+  /* 잠금 화면(unlock)이 열리거나 복귀했을 때 자동으로 한 번 띄웁니다. */
+  async function autoBiometricUnlock() {
+    if (!lockUi.open || lockUi.mode !== "unlock" || lockUi.bioBusy) return;
+    if (!lockBiometricPlugin()) return;
+    if (!lockUi.bioAvailable && !(await refreshLockBiometric())) return;
+    if (!lockUi.open || lockUi.mode !== "unlock" || lockUi.bioBusy) return;
+    promptBiometricUnlock();
+  }
+
+  function onLockBioClick() {
+    if (!lockUi.open || lockUi.mode !== "unlock" || lockUi.bioBusy) return;
+    refreshLockBiometric().then((ok) => { if (ok) promptBiometricUnlock(); });
+  }
+
   function lockCooldownRemaining() {
     const g = readLockGuard();
     const rem = g.until ? g.until - Date.now() : 0;
@@ -1474,7 +1572,7 @@
 
   function setLockKeysDisabled(disabled) {
     lockKeyButtons().forEach((k) => {
-      if (k.dataset.key === "cancel") return;
+      if (k.dataset.key === "cancel" || k.dataset.key === "bio") return;
       k.disabled = !!disabled;
     });
   }
@@ -1554,6 +1652,8 @@
     renderLockDots();
     stopLockCooldownTicker();
     syncLockCooldownUi();
+    updateLockBioButton();
+    if (lockUi.mode === "unlock") autoBiometricUnlock();
     return true;
   }
 
@@ -1567,6 +1667,7 @@
     $("appLockScreen").classList.add("hidden");
     $("lockDots").classList.remove("shake");
     setLockMsg("");
+    updateLockBioButton();
   }
 
   function lockPress(key) {
@@ -1775,7 +1876,16 @@
     try {
       App.addListener("appStateChange", (st) => {
         if (st && st.isActive === false) { lockUi.hiddenAt = Date.now(); return; }
-        if (st && st.isActive) lockMaybeOnReturn();
+        if (st && st.isActive) {
+          if (lockUi.open && lockUi.mode === "unlock") {
+            /* 잠금 화면을 띄워 둔 채 돌아오면 생체인증을 다시 한 번 띄웁니다.
+               (생체인증 창을 열고 닫는 사이에 오는 복귀 이벤트는 건너뜁니다) */
+            if (!lockUi.bioBusy && Date.now() - lockUi.bioPromptAt > LOCK_BIO_GRACE_MS) autoBiometricUnlock();
+            lockUi.hiddenAt = 0;
+            return;
+          }
+          lockMaybeOnReturn();
+        }
       });
     } catch (e) {}
   }
@@ -1786,6 +1896,7 @@
       pad.addEventListener("click", (e) => {
         const b = e.target && e.target.closest ? e.target.closest(".lock-key") : null;
         if (!b || b.disabled) return;
+        if (b.dataset.key === "bio") { onLockBioClick(); return; }
         lockPress(b.dataset.key || "");
       });
     }
@@ -7739,6 +7850,7 @@
     debug: { applyTheme, getTheme, renderAiCandidates, applyAiCandidate, handleAiPhoto, renderAll, switchTab,
       jewelPlacement: () => normalizeJbPlaces(jbPlaces), restoreJbPlacesFromUser,
       appLockState: () => ({ enabled: lockEnabledFor(state.user), open: lockUi.open, mode: lockUi.mode, step: lockUi.step,
-        fails: readLockGuard().fails, until: readLockGuard().until }) }
+        fails: readLockGuard().fails, until: readLockGuard().until,
+        bioAvailable: lockUi.bioAvailable, bioType: lockUi.bioType, bioBusy: lockUi.bioBusy, bioPromptAt: lockUi.bioPromptAt }) }
   };
 })();

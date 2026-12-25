@@ -64,4 +64,7 @@
 
     <!-- 🔔 알림 표시 권한 (Android 13+ 는 처음 한 번 물어봅니다) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- 🔐 지문·얼굴 생체인증 (앱 잠금 해제 · @aparajita/capacitor-biometric-auth / androidx.biometric) -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 </manifest>

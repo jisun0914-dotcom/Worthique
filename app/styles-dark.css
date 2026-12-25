@@ -1568,5 +1568,10 @@ html.theme-dark .lock-key-soft {
   color: var(--text-muted);
 }
 html.theme-dark .lock-key-soft:active { background: var(--bg-soft); }
+html.theme-dark .lock-key-bio {
+  background: transparent;
+  color: var(--gold);
+}
+html.theme-dark .lock-key-bio:active { background: var(--bg-soft); }
 html.theme-dark .lock-forgot { color: var(--text-muted); }
 html.theme-dark .lock-forgot:active { color: var(--gold); }

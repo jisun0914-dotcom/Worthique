@@ -4404,6 +4404,20 @@ html.app-lock-pending #appShell { visibility: hidden !important; }
 }
 .lock-key-soft::after { display: none; }
 .lock-key-soft:active { background: var(--bg-soft); }
+/* 키패드 좌하단 — 생체인증(지문·얼굴) 다시 띄우기 버튼. 취소 키와 같은 칸에 겹쳐 둡니다. */
+#lockCancel, #lockBiometric { grid-column: 1; grid-row: 4; }
+.lock-key-bio {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gold-dark);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.lock-key-bio::after { display: none; }
+.lock-key-bio svg { width: 26px; height: 26px; display: block; }
+.lock-key-bio:active { background: var(--bg-soft); }
 .lock-key:disabled { opacity: 0.38; cursor: default; }
 .lock-key:disabled:active { transform: none; }
 .lock-key-hidden { visibility: hidden; pointer-events: none; }
