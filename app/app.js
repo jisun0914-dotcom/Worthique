@@ -1722,12 +1722,6 @@
     openLockScreen("change");
   }
 
-  function onAppLockDisable() {
-    if (lockUi.open || !lockEnabledFor(state.user)) return;
-    if (!lockCryptoOk()) { showToast("이 브라우저에서는 안전한 잠금을 지원하지 않아요."); return; }
-    openLockScreen("disable");
-  }
-
   function onLockForgot() {
     if (!lockUi.open) return;
     const cm = $("confirmModal");
@@ -1798,7 +1792,6 @@
     if ($("btnLockForgot")) $("btnLockForgot").addEventListener("click", onLockForgot);
     if ($("appLockToggle")) $("appLockToggle").addEventListener("click", onAppLockToggle);
     if ($("btnAppLockChange")) $("btnAppLockChange").addEventListener("click", onAppLockChange);
-    if ($("btnAppLockDisable")) $("btnAppLockDisable").addEventListener("click", onAppLockDisable);
 
     document.addEventListener("keydown", (e) => {
       if (!lockUi.open) return;

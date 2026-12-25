@@ -1463,6 +1463,8 @@ html, body {
 .link-row:last-child { border-bottom: none; }
 .link-row .chev { color: var(--text-muted); font-size: 15px; }
 .link-row.danger { color: var(--up); }
+/* 앱 잠금 카드: PIN 변경 줄이 마지막 줄(다크 테마의 헤어라인보다 우선) */
+#appLockActions .link-row:last-child { border-bottom: none; }
 
 /* 서류 */
 .doc-grid { display: flex; gap: 8px; flex-wrap: wrap; }
