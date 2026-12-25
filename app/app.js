@@ -7239,13 +7239,21 @@
     try {
       const built = sceneLayout(list);
       const pieces = built.pieces.map(withPlacement).slice(0, SC_MAX_PIECES);
+      /* 화보 비율 — 카드 쪽(scBoxAr)과 같은 한도(0.95~1.62)로 맞춥니다.
+         한도에 걸려 카드가 더 납작해지면, 자리(y%)도 그 비율만큼 다시 맞춰야
+         보석함에서와 같은 높이에 옵니다. */
+      const arRaw = (built.height || 116) / 100;
+      const boxAr = Math.min(1.62, Math.max(0.95, arRaw));
+      const yK = arRaw / boxAr;
       /* 금액·구매가·상승률·이름은 담지 않습니다 — 브랜드와 자리, 사진뿐. */
       const out = pieces.map((p) => ({
         brand: p.it.brand || "",
         photo: "",
         x: scRound(p.x, 2),
-        y: scRound(p.y, 2),
-        w: scRound(p.w, 2),
+        y: scRound(p.y * yK, 2),
+        /* 편집에서 두 손가락으로 바꾼 크기(p.scale)를 폭에 접어 넣습니다 —
+           쇼케이스는 배율 없이 폭(--w)만 그리므로, 곱하지 않으면 늘 1.0배로 보입니다. */
+        w: scRound(p.w * (scNum(p.scale, 1) || 1), 2),
         r: scRound(p.rot, 1),
         z: Math.round(scNum(p.z, 1))
       }));
@@ -7263,7 +7271,7 @@
         user_id: state.user.id,
         nickname: scNickname(),
         theme: getTheme() === "dark" ? "dark" : "ivory",
-        box_ar: scRound(Math.min(1.7, Math.max(0.95, (built.height || 116) / 100)), 3),
+        box_ar: scRound(boxAr, 3),
         items: out,
         brands: brands.slice(0, 8),
         item_count: out.length,
